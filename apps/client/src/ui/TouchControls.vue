@@ -77,6 +77,7 @@ const panelOpen = computed(
     store.character ||
     store.party ||
     store.journal ||
+    store.codex ||
     !!store.talk ||
     !!store.screen,
 )
@@ -117,6 +118,9 @@ watch(panelOpen, (open) => {
       </button>
       <button class="mbtn" aria-label="Journal" @click="store.journal = !store.journal">
         <img :src="iconUrl('icon_book')" alt="" />
+      </button>
+      <button class="mbtn" aria-label="Codex" @click="store.codex = !store.codex">
+        <img :src="iconUrl('icon_codex')" alt="" />
       </button>
       <button class="mbtn" aria-label="Fullscreen" @click="fullscreen">
         <img :src="iconUrl('icon_full')" alt="" />

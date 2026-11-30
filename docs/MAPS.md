@@ -38,6 +38,11 @@ Tileset tile property **`terrain`** (string) opts a tile into per-pixel edge ble
 - Tile property **`shape`** = `round` on occluding tiles (rocks, stumps): sun shadows are round instead of a full tile.
 - NPC opening hours live in `shared/data/npcs.ts` (`hours`), not in the map.
 
+## Gathering & crafting (Phase 11)
+- Objects of class **`node`**, name = node type from `shared/data/crafting.ts` `NODES`: `copper_vein`, `iron_vein`, `sunroot`, `moonpetal`, `oak_tree`. Personal per player: each regrows on its own timer after you gather it.
+- Objects of class **`station`**: `alchemy` (alchemy table) or `cooking` (campfire). Brunhild handles gems at her forge.
+- Fishing needs no objects: any water at least 3 px from the shore, in front of the player.
+
 ## Lights
 - **On tiles** (torches, braziers, crystals): tileset tile property **`light`** (type *color*) makes every placed copy emit light from the tile center. Optional: `light_radius` (px, default 96), `light_intensity` (default 1), `light_flicker` (bool, default true).
 - **Free-placed:** point object of class **`light`** with optional properties `color` (color), `radius`, `intensity`, `flicker`.

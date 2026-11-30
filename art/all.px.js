@@ -2,3 +2,4 @@
 include("ui.px.js")
 include("hud.px.js")
 include("town.px.js")
+include("crafting.px.js")

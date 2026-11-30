@@ -15,6 +15,12 @@ import { generateItem, itemMods, type Item, type LootLuck } from '../items/items
 import { acceptQuest, type QuestDef, type QuestState } from '../quests/quests'
 import { combatStats, type CombatStats } from '../sim/stats'
 import { partyMods, unlockCompanion, type Companion } from '../companions/companions'
+import {
+  bestiaryBonus,
+  buffMods,
+  createCraftingState,
+  type CraftingState,
+} from '../crafting/crafting'
 
 export const ATTRS = ['str', 'dex', 'vit', 'int', 'spi'] as const
 export type Attr = (typeof ATTRS)[number]
@@ -40,7 +46,7 @@ export const MAX_SKILL_RANK = 5
 /** Per skill rank: damage bonus. */
 export const SKILL_RANK_DMG = 0.15
 
-export interface Character {
+export interface Character extends CraftingState {
   level: number
   xp: number
   attrPoints: number
@@ -104,6 +110,7 @@ export function createCharacter(seed: string | number = 'starter'): Character {
     party: [],
     charms: 0,
     shards: 0,
+    ...createCraftingState(),
   }
 }
 
@@ -212,6 +219,7 @@ export function computeStats(c: Character): CombatStats {
   }
   for (const b of setBonuses(c)) b.mods.forEach(add)
   partyMods(c).forEach(add)
+  buffMods(c).forEach(add) // the caller prunes expired buffs first
   for (const id of PLAYER_SKILLS) {
     const rank = c.skillRanks[id] ?? 0
     if (rank) (skill[id] ??= { cd: 1, dmg: 1 }).dmg *= 1 + rank * SKILL_RANK_DMG
@@ -249,6 +257,12 @@ export function computeStats(c: Character): CombatStats {
     goldFind: v('goldFind'),
     lightRadius: v('lightRadius'),
     skill,
+    // Bestiary: bonus damage against monster kinds you've hunted a lot.
+    vs: Object.fromEntries(
+      Object.entries(c.bestiary)
+        .map(([k, n]) => [k, 1 + bestiaryBonus(n) / 100] as const)
+        .filter(([, m]) => m > 1),
+    ),
   }
 }
 

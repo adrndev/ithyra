@@ -26,6 +26,8 @@ export interface CombatStats extends Stats {
   goldFind: number
   lightRadius: number
   skill: Partial<Record<SkillId, { cd: number; dmg: number }>>
+  /** Damage multiplier against a unit kind (bestiary). */
+  vs?: Partial<Record<string, number>>
 }
 
 export const combatStats = (s: Stats): CombatStats => ({

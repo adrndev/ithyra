@@ -114,13 +114,22 @@ const options = computed(() => {
         openScreen('companions')
       },
     })
-  if (npc.value?.role === 'smith')
+  if (npc.value?.role === 'smith') {
     out.push({ label: 'I need the forge', icon: 'scrap', act: () => openScreen('smith') })
+    out.push({
+      label: 'Cut some gems',
+      icon: 'gem_ruby',
+      act: () => {
+        store.station = 'jeweler'
+        openScreen('craft')
+      },
+    })
+  }
   out.push({ label: 'Farewell', act: close })
   return out
 })
 
-function openScreen(s: 'shop' | 'smith' | 'companions') {
+function openScreen(s: 'shop' | 'smith' | 'companions' | 'craft') {
   store.screen = s
   store.talk = null
 }

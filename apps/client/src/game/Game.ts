@@ -8,6 +8,34 @@ import {
   TextureSource,
 } from 'pixi.js'
 import {
+  addSocket,
+  biteDelay,
+  checkAchievements,
+  craft,
+  createReel,
+  createRng,
+  FISH,
+  gather,
+  GATHER_TIME,
+  insertGem,
+  MATERIALS,
+  NODES,
+  noteItem,
+  pruneBuffs,
+  recordCatch,
+  recordKill,
+  reforge,
+  removeGem,
+  rollFish,
+  setTitle,
+  stepReel,
+  TOOLS,
+  upgradeTool,
+  ACHIEVEMENTS,
+  BUFFS,
+  type Reel,
+  type Station,
+  type Tool,
   ambientAt,
   dayPhase,
   elementMods,
@@ -154,17 +182,36 @@ const NIGHT_MF = 10
 const REGION = 'mossvale'
 
 /** Something the player can talk to or use with F. */
-export type Interactable = { kind: 'npc'; id: string } | { kind: 'board' } | { kind: 'stash' }
+export type Interactable =
+  | { kind: 'npc'; id: string }
+  | { kind: 'board' }
+  | { kind: 'stash' }
+  | { kind: 'station'; id: Station }
+  | { kind: 'node'; key: string }
 const INTERACT_TALK = 22
 
 type LevelId = { kind: 'overworld' } | { kind: 'dungeon'; seed: string; depth: number }
 interface Prop {
-  kind: 'entrance' | 'portal' | 'chest' | 'opened' | 'board' | 'stash' | 'decor'
+  kind:
+    'entrance' | 'portal' | 'chest' | 'opened' | 'board' | 'stash' | 'decor' | 'node' | 'station'
   sprite: Sprite
   x: number
   y: number
   chestId?: number
+  /** Gathering node type (data/crafting NODES) or station id. */
+  name?: string
 }
+/** Depleted look per profession while a node regrows. */
+const DEPLETED: Record<string, string> = {
+  mining: 'rock_depleted',
+  herbalism: 'plant_depleted',
+  woodcutting: 'stump',
+}
+const STATION_SPRITE: Record<string, string> = { alchemy: 'alchemy_table', cooking: 'campfire' }
+/** Fishing: cast reach in front of the player, bite window. */
+const CAST_MIN = 14
+const CAST_MAX = 44
+const BITE_WINDOW = 0.9
 const POTION_COOLDOWN = 3
 const POTION_HEAL = 0.5
 /** Rarities that get a light beam + ground light. */
@@ -259,6 +306,21 @@ export interface HudSnapshot {
   followers: { name: string; portrait: string; level: number; bond: number }[]
   shards: number
   weather: string
+  /** Gathering channel / fishing state for the HUD (reel bar). */
+  activity:
+    | null
+    | { kind: 'gather'; label: string; frac: number }
+    | {
+        kind: 'fish'
+        phase: string
+        fish?: number
+        zone?: number
+        size?: number
+        progress?: number
+      }
+  /** Active buffs: icon, name, seconds left. */
+  buffs: { icon: string; name: string; left: number }[]
+  title: string | null
   /** Something to talk to / use with F is in reach (touch shows its button lit). */
   canInteract: boolean
   /** Active world event for the tracker (dir = screen angle toward it, null when on screen). */
@@ -317,6 +379,24 @@ export class Game {
   private views = new Map<number, View>()
   private projectiles = new Map<number, Sprite>()
   private npcs: View[] = []
+  /** Gathering channel or fishing in progress (holds the player still). */
+  activity:
+    | null
+    | { kind: 'gather'; t: number; total: number; key: string; node: string }
+    | {
+        kind: 'fish'
+        phase: 'wait' | 'bite' | 'reel'
+        t: number
+        x: number
+        y: number
+        fish?: { id: string; size: number }
+        reel?: Reel
+      } = null
+  /** Node key (x,y) → game time it regrows. Personal per player, like most MMOs. */
+  private nodeReadyAt = new Map<string, number>()
+  private bobber: Sprite | null = null
+  // shortcut: client-side rolls until Phase 5 moves gathering/fishing/crafting to the server.
+  private rng = createRng(Date.now())
   /** Following companions: visual only, trailing the player (they never fight). */
   private followers: Follower[] = []
   char: Character = createCharacter()
@@ -540,6 +620,9 @@ export class Game {
         this.npcViews.set(o.name, v)
       }
       if (o.type === 'board') this.addProp('board', 'bounty_board', o.x, o.y)
+      if (o.type === 'node' && NODES[o.name]) this.addProp('node', o.name, o.x, o.y).name = o.name
+      if (o.type === 'station' && STATION_SPRITE[o.name])
+        this.addProp('station', STATION_SPRITE[o.name]!, o.x, o.y).name = o.name
       if (o.type === 'stash') this.addProp('stash', 'stash', o.x, o.y)
       if (o.type === 'prop') this.addProp('decor', o.name, o.x, o.y)
       if (o.type === 'dungeon') this.addProp('entrance', 'crypt_entrance', o.x, o.y)
@@ -655,9 +738,17 @@ export class Game {
       if (d < bestD) [best, bestD] = [{ kind: 'npc', id }, d]
     }
     for (const pr of this.props) {
-      if (pr.kind !== 'board' && pr.kind !== 'stash') continue
+      if (!['board', 'stash', 'node', 'station'].includes(pr.kind)) continue
+      if (pr.kind === 'node' && !this.nodeReady(pr)) continue
       const d = Math.hypot(pr.x - p.x, pr.y - p.y)
-      if (d < bestD) [best, bestD] = [{ kind: pr.kind }, d]
+      if (d >= bestD) continue
+      bestD = d
+      best =
+        pr.kind === 'node'
+          ? { kind: 'node', key: `${pr.x},${pr.y}` }
+          : pr.kind === 'station'
+            ? { kind: 'station', id: pr.name as Station }
+            : { kind: pr.kind as 'board' | 'stash' }
     }
     this.near = best
   }
@@ -702,9 +793,13 @@ export class Game {
     const at =
       near?.kind === 'npc'
         ? this.npcViews.get(near.id)!.root.position
-        : near
-          ? this.props.find((pr) => pr.kind === near.kind)!.sprite.position
-          : null
+        : near?.kind === 'node'
+          ? this.props.find((pr) => `${pr.x},${pr.y}` === near.key)!.sprite.position
+          : near?.kind === 'station'
+            ? this.props.find((pr) => pr.name === near.id)!.sprite.position
+            : near
+              ? this.props.find((pr) => pr.kind === near.kind)!.sprite.position
+              : null
     this.prompt.visible = !!at && !this.sim.player.dead
     if (at) this.prompt.position.set(Math.round(at.x + 12), Math.round(at.y - 18))
   }
@@ -886,8 +981,9 @@ export class Game {
     stepWorld(
       this.sim,
       {
-        x: i.axis('left', 'right'),
-        y: i.axis('up', 'down'),
+        // Gathering and fishing hold the player still (moving cancels them in stepActivity).
+        x: this.activity ? 0 : i.axis('left', 'right'),
+        y: this.activity ? 0 : i.axis('up', 'down'),
         dodge: i.consume('dodge'),
         aimX,
         aimY,
@@ -904,7 +1000,17 @@ export class Game {
     this.pickUp()
     this.interact()
     this.updateNear()
-    if (this.input.consume('interact') && this.near) this.onInteract(this.near)
+    this.stepActivity(SIM_DT)
+    if (this.input.consume('interact')) {
+      const n = this.near
+      if (this.activity) {
+        // F during a bite hooks the fish; while waiting it reels the line back in.
+        if (this.activity.kind === 'fish' && this.activity.phase === 'bite') this.hookFish()
+        else if (this.activity.kind === 'fish' && this.activity.phase === 'wait') this.endActivity()
+      } else if (n?.kind === 'node') this.startGather(n.key)
+      else if (n) this.onInteract(n)
+      else this.startFishing()
+    }
   }
 
   /** Walk-over pickup; items only while the bag has room. */
@@ -919,7 +1025,10 @@ export class Game {
     const taken = pickUpDrops(this.sim, p.m.x, p.m.y, radius, (d) => {
       if (DROP_TTL - d.ttl < PICKUP_DELAY) return false // let fresh loot be seen before it's grabbed
       if (d.loot.kind !== 'item') return true
-      if (addToBag(this.char, d.loot.item)) return true
+      if (addToBag(this.char, d.loot.item)) {
+        noteItem(this.char, d.loot.item)
+        return true
+      }
       full = true
       return false
     })
@@ -981,6 +1090,10 @@ export class Game {
 
   /** Clock-driven state: weather, sim conditions, loot bonuses, lightning, NPC hours, events. */
   private updateWorld(dt: number) {
+    if (pruneBuffs(this.char, Date.now() / 1000)) {
+      this.applyStats()
+      this.onToast('A buff wore off')
+    }
     const night = isNight(this.timeOfDay)
     const seconds = (this.worldDay + this.timeOfDay) * DAY_SECONDS
     const wx = this.outdoors
@@ -1153,11 +1266,165 @@ export class Game {
     }
     const name = WORLD_EVENTS[ev.kind].name
     if (ev.status === 'won') {
+      this.char.counters.events++
       const xp = 80 * ev.level
       this.grantXp(xp)
       this.partyKill(xp)
       this.onToast(`${name} complete! +${xp} xp`, 'reward')
     } else this.onToast(`${name} failed`)
+  }
+
+  // --- gathering, fishing, crafting (Phase 11) ---
+  private nodeReady(pr: Prop) {
+    return (this.nodeReadyAt.get(`${pr.x},${pr.y}`) ?? 0) <= this.time
+  }
+
+  private startGather(key: string) {
+    const pr = this.props.find((x) => `${x.x},${x.y}` === key)
+    const def = pr?.name ? NODES[pr.name] : undefined
+    if (!pr || !def) return
+    if (this.char.professions[def.prof].level < def.level)
+      return this.onToast(`${def.name} needs ${def.prof} level ${def.level}`)
+    const tool = (Object.keys(TOOLS) as Tool[]).find((t) => TOOLS[t] === def.prof)!
+    const total = GATHER_TIME / (1 + 0.15 * (this.char.tools[tool] - 1))
+    this.activity = { kind: 'gather', t: 0, total, key, node: pr.name! }
+  }
+
+  /** F with nothing else in reach: cast if there's water in front of you. */
+  private startFishing() {
+    const p = this.sim.player.m
+    const [fx, fy] = DIR_VEC[p.facing]
+    const T = this.level.map.tileSize
+    const W = this.level.map.width * T
+    for (let d = CAST_MIN; d <= CAST_MAX; d += 3) {
+      const x = Math.round(p.x + fx * d)
+      const y = Math.round(p.y - 4 + fy * d)
+      if (x < 0 || y < 0 || x >= W || y >= this.level.map.height * T) break
+      // Water at least 3 px from the shore, so the bobber sits on open water.
+      if ((this.level.water[(y * W + x) * 4] ?? 0) < 3) continue
+      this.activity = {
+        kind: 'fish',
+        phase: 'wait',
+        t: biteDelay(this.rng, this.char.tools.rod),
+        x,
+        y,
+      }
+      this.bobber ??= this.makeBobber()
+      this.bobber.visible = true
+      this.fx.sparks(x, y, [0.8, 0.9, 1], 6, 30, -20, 0.3)
+      return
+    }
+  }
+
+  private makeBobber() {
+    const s = new Sprite(Texture.from(iconCanvas('bobber')))
+    s.anchor.set(0.5, 1)
+    this.entityLayer.addChild(s)
+    return s
+  }
+
+  private hookFish() {
+    const a = this.activity
+    if (a?.kind !== 'fish' || a.phase !== 'bite') return
+    const cond = {
+      night: isNight(this.timeOfDay),
+      rain: this.weather.params.rain > 0.3,
+      storm: this.weather.params.lightning > 0.05,
+    }
+    a.fish = rollFish(this.rng, cond, this.char.professions.fishing.level, this.char.tools.rod)
+    a.reel = createReel(a.fish.id, this.char.tools.rod, this.rng)
+    a.phase = 'reel'
+  }
+
+  private endActivity(msg?: string) {
+    this.activity = null
+    if (this.bobber) this.bobber.visible = false
+    if (msg) this.onToast(msg)
+  }
+
+  /** Channels and fishing phases; moving (or dodging) cancels anything but reeling. */
+  private stepActivity(dt: number) {
+    const a = this.activity
+    if (!a) return
+    const i = this.input
+    const moving = i.axis('left', 'right') !== 0 || i.axis('up', 'down') !== 0
+    if (this.sim.player.dead || (moving && !(a.kind === 'fish' && a.phase === 'reel')))
+      return this.endActivity()
+    if (a.kind === 'gather') {
+      if ((a.t += dt) < a.total) return
+      const res = gather(this.char, a.node, this.rng, isNight(this.timeOfDay))
+      this.endActivity()
+      if (!res.ok) return this.onToast(res.reason)
+      const def = NODES[a.node]!
+      this.nodeReadyAt.set(a.key, this.time + def.respawn)
+      const [x, y] = a.key.split(',').map(Number) as [number, number]
+      this.fx.sparks(x, y - 6, [0.9, 0.85, 0.6], 12, 40, -40, 0.5)
+      this.onToast(res.drops.map(([id, n]) => `+${n} ${MATERIALS[id]!.name}`).join(' · '), 'reward')
+      if (res.profLevels)
+        this.onToast(`${def.prof} level ${this.char.professions[def.prof].level}!`, 'reward')
+      this.grantXp(res.xp)
+      this.achievements()
+      return
+    }
+    if (a.phase === 'wait' && (a.t -= dt) <= 0) {
+      a.phase = 'bite'
+      a.t = BITE_WINDOW
+      this.fx.sparks(a.x, a.y, [0.8, 0.9, 1], 10, 40, -30, 0.4)
+    } else if (a.phase === 'bite' && (a.t -= dt) <= 0) this.endActivity('It got away…')
+    else if (a.phase === 'reel') {
+      const out = stepReel(a.reel!, i.isDown('interact'), dt)
+      if (out === 'lost') this.endActivity('The fish slipped the hook')
+      if (out !== 'won') return
+      const { id, size } = a.fish!
+      const levels = recordCatch(this.char, id, size)
+      this.endActivity()
+      this.fx.sparks(a.x, a.y, [0.6, 0.85, 1], 24, 60, -60, 0.7)
+      this.onToast(`Caught ${MATERIALS[id]!.name} · ${size} kg!`, 'reward')
+      if (levels) this.onToast(`fishing level ${this.char.professions.fishing.level}!`, 'reward')
+      this.grantXp(FISH[id]!.xp)
+      this.achievements()
+    }
+  }
+
+  /** Announces newly earned achievements. */
+  private achievements() {
+    for (const id of checkAchievements(this.char)) {
+      const a = ACHIEVEMENTS[id]!
+      this.onToast(`Achievement: ${a.name}${a.title ? ` · title "${a.title}"` : ''}`, 'reward')
+    }
+    this.emitCharacter()
+  }
+
+  // API for crafting / smith panels
+  craft(id: string) {
+    if (!craft(this.char, id, Date.now() / 1000)) return
+    this.applyStats()
+    this.achievements()
+  }
+  private itemAt(loc: ItemLoc) {
+    return 'bag' in loc ? this.char.bag[loc.bag] : this.char.equipment[loc.equip]
+  }
+  addSocket(loc: ItemLoc) {
+    const it = this.itemAt(loc)
+    if (it && addSocket(this.char, it)) this.applyStats()
+  }
+  insertGem(loc: ItemLoc, i: number, gem: string) {
+    const it = this.itemAt(loc)
+    if (it && insertGem(this.char, it, i, gem)) this.applyStats()
+  }
+  removeGem(loc: ItemLoc, i: number) {
+    const it = this.itemAt(loc)
+    if (it && removeGem(this.char, it, i)) this.applyStats()
+  }
+  reforge(loc: ItemLoc, affix: number) {
+    const it = this.itemAt(loc)
+    if (it && reforge(this.char, it, affix, this.rng)) this.applyStats()
+  }
+  upgradeTool(t: Tool) {
+    if (upgradeTool(this.char, t)) this.emitCharacter()
+  }
+  setTitle(achievement: string | null) {
+    if (setTitle(this.char, achievement)) this.emitCharacter()
   }
 
   // --- followers ---
@@ -1457,6 +1724,8 @@ export class Game {
         } else {
           this.grantXp(e.xp)
           this.partyKill(e.xp)
+          recordKill(this.char, e.kind, e.kind === 'boss')
+          this.achievements()
           this.quest({ type: 'kill', kind: e.kind, elite: e.elite })
           if (e.kind === 'boss') this.quest({ type: 'boss' })
           this.views.get(e.unit)?.root.destroy({ children: true })
@@ -1813,6 +2082,15 @@ export class Game {
   private renderProps() {
     const bossAlive = this.sim.units.some((u) => u.def.ai?.type === 'boss' && !u.dead)
     for (const pr of this.props) {
+      if (pr.kind === 'node') {
+        // Swap to the depleted look while it regrows (texture changes only on state flips).
+        const want = this.nodeReady(pr) ? pr.name! : DEPLETED[NODES[pr.name!]!.prof]!
+        if (pr.sprite.label !== want) {
+          pr.sprite.label = want
+          pr.sprite.texture = Texture.from(iconCanvas(want))
+        }
+        continue
+      }
       if (pr.kind !== 'portal') continue
       pr.sprite.visible = !bossAlive
       pr.sprite.scale.set(1 + 0.05 * Math.sin(this.time * 4), 1)
@@ -1920,6 +2198,39 @@ export class Game {
 
   private drawHpBars() {
     const g = this.hpBars.clear()
+    const pv = this.views.get(this.sim.player.id)
+    const a = this.activity
+    if (a && pv) {
+      if (a.kind === 'gather') {
+        // Channel bar over the player.
+        const x = pv.root.x - 10
+        const y = pv.root.y - 30
+        g.rect(x - 1, y - 1, 22, 4).fill(0x1a0f0a)
+        g.rect(x, y, Math.max(1, Math.round((20 * a.t) / a.total)), 2).fill(0xffe070)
+      } else {
+        // Fishing line from the rod tip to the bobber, which dips on a bite.
+        const dip =
+          a.phase === 'bite' ? 2 + Math.round(Math.sin(this.time * 30)) : a.phase === 'reel' ? 1 : 0
+        const bob = Math.round(Math.sin(this.time * 3)) * (a.phase === 'wait' ? 1 : 0)
+        this.bobber?.position.set(a.x, a.y + dip + bob)
+        if (this.bobber) this.bobber.zIndex = a.y
+        const [fx, fy] = DIR_VEC[this.sim.player.m.facing]
+        g.moveTo(pv.root.x + fx * 6, pv.root.y - 16 + fy * 4)
+          .quadraticCurveTo(
+            (pv.root.x + a.x) / 2,
+            Math.min(pv.root.y, a.y) - 14,
+            a.x,
+            a.y - 4 + dip,
+          )
+          .stroke({ color: 0xe8e0c8, width: 1, alpha: 0.7 })
+        if (a.phase === 'bite')
+          g.circle(a.x, a.y - 1, 3 + Math.sin(this.time * 20)).stroke({
+            color: 0xffffff,
+            width: 1,
+            alpha: 0.8,
+          })
+      }
+    }
     for (const u of this.sim.units) {
       if (u.team !== 'enemy' || u.dead) continue
       const v = this.views.get(u.id)!
@@ -2029,6 +2340,29 @@ export class Game {
       shards: this.char.shards,
       weather: this.outdoors ? WEATHER[this.weather.kind].name : '',
       canInteract: !!this.near,
+      activity: (() => {
+        const a = this.activity
+        if (!a) return null
+        if (a.kind === 'gather')
+          return { kind: 'gather', label: NODES[a.node]!.name, frac: a.t / a.total }
+        const r = a.reel
+        return r
+          ? {
+              kind: 'fish',
+              phase: a.phase,
+              fish: r.fish,
+              zone: r.zone,
+              size: r.size,
+              progress: r.progress,
+            }
+          : { kind: 'fish', phase: a.phase }
+      })(),
+      buffs: this.char.buffs.map((b) => ({
+        icon: BUFFS[b.id]!.icon,
+        name: BUFFS[b.id]!.name,
+        left: Math.max(0, Math.round(b.until - Date.now() / 1000)),
+      })),
+      title: this.char.title,
       event: (() => {
         const ev = this.event
         if (!ev || ev.status !== 'active') return null

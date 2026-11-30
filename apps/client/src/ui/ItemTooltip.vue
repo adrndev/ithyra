@@ -73,6 +73,9 @@ const style = computed(() => ({
   color: var(--ink-dim);
   font-size: 13px;
 }
+.gem {
+  color: #8ff0ff;
+}
 .big {
   font-size: 16px;
   color: #fff;

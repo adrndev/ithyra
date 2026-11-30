@@ -7,6 +7,8 @@ import {
   STAT_LABELS,
   type CombatStats,
   type Item,
+  gemMods,
+  MATERIALS,
 } from '@ithyra/shared'
 
 export interface Line {
@@ -52,6 +54,18 @@ export function itemLines(item: Item, equippedSets: Record<string, number> = {})
       cls: 'affix',
     })
   if (item.legendary) lines.push({ text: LEGENDARIES[item.legendary].power, cls: 'power' })
+  for (const g of item.sockets ?? [])
+    lines.push(
+      g
+        ? {
+            text: `◆ ${MATERIALS[g]!.name}: ${Object.entries(gemMods(g))
+              .map(([k, v]) => STAT_LABELS[k as keyof typeof STAT_LABELS].replace('{v}', String(v)))
+              .join(', ')}`,
+            cls: 'gem',
+          }
+        : { text: '◇ Empty socket', cls: 'off' },
+    )
+  if (item.reforges) lines.push({ text: `Reforged ×${item.reforges}`, cls: 'off' })
   if (item.set) {
     const set = SETS[item.set.id]
     const n = equippedSets[item.set.id] ?? 0

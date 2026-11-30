@@ -47,7 +47,9 @@ const rows = computed(() => [
 <template>
   <aside class="panel px-panel" aria-label="Character">
     <header>
-      <div class="px-title"><span>Warden</span></div>
+      <div class="px-title">
+        <span>Warden{{ c.title ? ` ${c.title}` : '' }}</span>
+      </div>
       <button
         class="px-btn close"
         aria-label="Close character sheet"

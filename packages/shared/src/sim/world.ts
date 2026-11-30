@@ -331,7 +331,8 @@ function damage(
 ) {
   if (target.dead || target.m.state === 'roll') return // rolling = i-frames
   const el = w.elementMult[skill.element ?? 'physical'] ?? 1
-  const coef = skill.coef * (src.stats.skill[skill.id as SkillId]?.dmg ?? 1) * el
+  const vs = src.stats.vs?.[target.kind] ?? 1
+  const coef = skill.coef * (src.stats.skill[skill.id as SkillId]?.dmg ?? 1) * el * vs
   const { amount, crit } = rollDamage(src.stats, target.stats, coef, w.rng)
   target.hp -= amount
   if (src.stats.lifeSteal && !src.dead)

@@ -17,7 +17,8 @@ game.onCharacter = (c, s) => {
 game.onToast = (text, kind) => store.showToast(text, kind)
 game.onInteract = (t) => {
   if (t.kind === 'stash') store.screen = 'stash'
-  else [store.talk, store.screen] = [t, null]
+  else if (t.kind === 'station') [store.screen, store.station] = ['craft', t.id]
+  else if (t.kind === 'npc' || t.kind === 'board') [store.talk, store.screen] = [t, null]
 }
 game.onLevelUp = (level) => store.showToast(`Level ${level}! · New points (C)`, 'reward')
 // Dev-only handle for automated visual tests (teleport, set time, trigger fx).

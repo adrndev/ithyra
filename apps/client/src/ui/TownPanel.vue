@@ -1,7 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
+  BASES,
   CHARM_PRICE,
+  hasMats,
+  MATERIALS,
+  MAX_TOOL,
+  maxSockets,
+  reforgeCost,
+  socketCost,
+  STAT_LABELS,
+  TOOL_NAMES,
+  toolCost,
+  UNSOCKET_GOLD,
+  type Tool,
   owns,
   shopCompanions,
   TRAITS,
@@ -43,6 +55,12 @@ const currency = (d: CompanionDef) => src(d).currency
 const price = (d: CompanionDef) => src(d).price
 const wallet = (d: CompanionDef) =>
   currency(d) === 'gold' ? c.value.gold : currency(d) === 'scrap' ? c.value.scrap : c.value.shards
+/** Cut gems in the pouch, for empty sockets. */
+const gems = computed(() =>
+  Object.keys(MATERIALS).filter(
+    (m) => MATERIALS[m]!.kind === 'gem' && (c.value.materials[m] ?? 0) > 0,
+  ),
+)
 const equipped = computed(() => EQUIP_SLOTS.map((s) => c.value.equipment[s] ?? null))
 
 // Forge: pick an item (bag or equipped) to upgrade or salvage.
@@ -163,11 +181,90 @@ const close = () => (store.screen = null)
                   <img :src="iconUrl('scrap')" alt="" /> Salvage (+{{ scrapFor(pickedItem) }})
                 </button>
               </div>
+              <h4>Sockets</h4>
+              <div class="sockets">
+                <button
+                  v-for="(g, si) in pickedItem.sockets ?? []"
+                  :key="si"
+                  class="px-slot sock"
+                  :title="
+                    g ? `${MATERIALS[g]!.name}: take out (${UNSOCKET_GOLD} gold)` : 'Empty socket'
+                  "
+                  @click="g && gameApi().removeGem(picked!, si)"
+                >
+                  <img v-if="g" :src="iconUrl(MATERIALS[g]!.icon)" alt="" />
+                </button>
+                <button
+                  v-if="(pickedItem.sockets?.length ?? 0) < maxSockets(BASES[pickedItem.base].slot)"
+                  class="px-button"
+                  :disabled="
+                    c.gold < socketCost(pickedItem).gold || c.scrap < socketCost(pickedItem).scrap
+                  "
+                  @click="gameApi().addSocket(picked!)"
+                >
+                  Add socket · {{ socketCost(pickedItem).gold }}g
+                  {{ socketCost(pickedItem).scrap }} scrap
+                </button>
+              </div>
+              <div v-if="pickedItem.sockets?.includes(null) && gems.length" class="gems">
+                <button
+                  v-for="g in gems"
+                  :key="g"
+                  class="px-button"
+                  :title="`Set ${MATERIALS[g]!.name}`"
+                  @click="gameApi().insertGem(picked!, pickedItem.sockets!.indexOf(null), g)"
+                >
+                  <img :src="iconUrl(MATERIALS[g]!.icon)" alt="" />{{ c.materials[g] }}
+                </button>
+              </div>
+              <template v-if="pickedItem.affixes.length && !pickedItem.legendary">
+                <h4>
+                  Reforge · {{ reforgeCost(pickedItem).gold }}g
+                  {{ reforgeCost(pickedItem).scrap }} scrap
+                </h4>
+                <div class="affixes">
+                  <button
+                    v-for="(af, ai) in pickedItem.affixes"
+                    :key="ai"
+                    class="px-button"
+                    :disabled="
+                      c.gold < reforgeCost(pickedItem).gold ||
+                      c.scrap < reforgeCost(pickedItem).scrap
+                    "
+                    @click="gameApi().reforge(picked!, ai)"
+                  >
+                    {{ STAT_LABELS[af.stat].replace('{v}', String(af.value)) }}
+                  </button>
+                </div>
+              </template>
             </div>
           </div>
           <p v-else class="hint">
-            Pick an item: upgrade gear with scrap, or salvage bag items into scrap.
+            Pick an item: upgrade, socket gems, reforge an affix, or salvage it into scrap.
           </p>
+          <div class="px-divider" />
+          <h3>Tools</h3>
+          <div v-for="(tier, t) in c.tools" :key="t" class="tool">
+            <span>{{ TOOL_NAMES[t as Tool] }} {{ tier }}</span>
+            <template v-if="tier < MAX_TOOL">
+              <small
+                >{{ toolCost(tier).gold }}g ·
+                {{
+                  Object.entries(toolCost(tier).mats)
+                    .map(([m, n]) => `${n} ${MATERIALS[m]!.name}`)
+                    .join(', ')
+                }}</small
+              >
+              <button
+                class="px-button"
+                :disabled="c.gold < toolCost(tier).gold || !hasMats(c, toolCost(tier).mats)"
+                @click="gameApi().upgradeTool(t as Tool)"
+              >
+                Upgrade
+              </button>
+            </template>
+            <small v-else>Masterwork</small>
+          </div>
         </template>
 
         <template v-else-if="screen === 'companions'">
@@ -234,6 +331,36 @@ const close = () => (store.screen = null)
 </template>
 
 <style scoped>
+h4 {
+  margin: 8px 0 2px;
+  font: 11px var(--font-title);
+  color: var(--ink-dim);
+}
+.sockets,
+.gems,
+.affixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.sock {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  cursor: pointer;
+}
+.tool {
+  display: grid;
+  grid-template-columns: 110px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.tool small {
+  color: var(--ink-dim);
+  font-size: 12px;
+}
 .merc {
   display: flex;
   align-items: center;

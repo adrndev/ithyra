@@ -15,6 +15,7 @@ import {
   type Slot,
   type StatKey,
 } from '../data/items'
+import { gemMods } from '../data/crafting'
 
 export interface ItemAffix {
   stat: StatKey
@@ -34,6 +35,10 @@ export interface Item {
   /** Blacksmith upgrades (+1…+5): each adds 10% to implicit and affix values. */
   upgrade?: number
   set?: { id: SetId; piece: string }
+  /** Gem sockets (blacksmith adds them; gem material ids or null for empty). */
+  sockets?: (string | null)[]
+  /** Times reforged (cost doubles). */
+  reforges?: number
 }
 
 /** Bad-luck protection state, persisted per character. */
@@ -69,9 +74,19 @@ function weightedPick<T extends { weight: number }>(rng: Rng, list: T[]): T {
 
 const DECIMAL_STATS = new Set<StatKey>(['hpRegen'])
 
-function rollAffixes(rng: Rng, slot: Slot, ilvl: number, count: number): ItemAffix[] {
+/** Rolls `count` distinct affixes for a slot; `exclude` stats are never picked (reforge). */
+export function rollAffixes(
+  rng: Rng,
+  slot: Slot,
+  ilvl: number,
+  count: number,
+  exclude: StatKey[] = [],
+): ItemAffix[] {
   let pool = AFFIXES.filter(
-    (a) => (a.slots === 'any' || a.slots.includes(slot)) && a.tiers[0]![0] <= ilvl,
+    (a) =>
+      (a.slots === 'any' || a.slots.includes(slot)) &&
+      a.tiers[0]![0] <= ilvl &&
+      !exclude.includes(a.stat),
   )
   const out: ItemAffix[] = []
   for (let n = 0; n < count && pool.length; n++) {
@@ -181,5 +196,6 @@ export function itemMods(item: Item): Mods[] {
   if ('implicit' in base) mods.push(scale(base.implicit))
   mods.push(scale(Object.fromEntries(item.affixes.map((a) => [a.stat, a.value]))))
   if (item.legendary) mods.push(LEGENDARIES[item.legendary].mods) // powers don't scale
+  for (const g of item.sockets ?? []) if (g) mods.push(gemMods(g)) // gems don't scale either
   return mods
 }

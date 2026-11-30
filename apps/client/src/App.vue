@@ -10,6 +10,8 @@ import JournalPanel from './ui/JournalPanel.vue'
 import QuestTracker from './ui/QuestTracker.vue'
 import PartyPanel from './ui/PartyPanel.vue'
 import TouchControls from './ui/TouchControls.vue'
+import CraftPanel from './ui/CraftPanel.vue'
+import CodexPanel from './ui/CodexPanel.vue'
 import { useGameStore } from './stores/game'
 
 const store = useGameStore()
@@ -18,8 +20,9 @@ function onKey(e: KeyboardEvent) {
   else if (e.code === 'KeyC') store.character = !store.character
   else if (e.code === 'KeyJ') store.journal = !store.journal
   else if (e.code === 'KeyU') store.party = !store.party
+  else if (e.code === 'KeyO') store.codex = !store.codex
   else if (e.code === 'Escape') {
-    store.inventory = store.character = store.journal = store.party = false
+    store.inventory = store.character = store.journal = store.party = store.codex = false
     store.talk = store.screen = null
   }
 }
@@ -67,7 +70,9 @@ onBeforeUnmount(() => {
       <PartyPanel v-if="store.party && store.char" />
       <QuestTracker v-if="store.char" />
       <DialoguePanel v-if="store.talk && store.char" :key="JSON.stringify(store.talk)" />
-      <TownPanel v-if="store.screen && store.char" />
+      <TownPanel v-if="store.screen && store.screen !== 'craft' && store.char" />
+      <CraftPanel v-if="store.screen === 'craft' && store.char" />
+      <CodexPanel v-if="store.codex && store.char" />
     </div>
     <div v-show="portrait" class="rotate px-panel">Turn your phone sideways to play</div>
   </div>

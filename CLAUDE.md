@@ -49,6 +49,7 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 ## Current status
 
 - **Ithyra is an MMO** (zone channels, party instances, server-authoritative sim, personal loot, PvE first; see GDD §11 and TECH_DESIGN "MMO architecture"). Design every feature for many players sharing a world: no client pause, shared time/weather/events, server-validated economy. Companions are a non-combat **collection** (quests, drops, taming, shops in gold/scrap/Rift Shards); up to 2 follow (walkers A*, fliers) and boost the player.
+- **Phase 11 done** (gathering nodes + tools, fishing minigame, alchemy/cooking/gem cutting, sockets/gems/reforge, buffs, bestiary, codex, achievements/titles; O codex). **Phone support** (touch controls, device-pixel scaling; dev build published as a private claude.ai artifact for the user's phone — republish after changes).
 - **Phase 9 done** (shared world clock, weather state machine + visuals, sun/cloud shadows, fog, puddles, lightning, night spawns, elemental weather mods, world events rift/thief/caravan, procedural ambience; M mute). Phases 6–8 and terrain blending done. **Next: Phase 5 — MMO foundation** when the user is back on a PC (zone server + netcode first; persistence behind a `Store` interface, Mongo once reachable). Until then: work that doesn't need it.
 - Mongo is not reachable in the cloud container (no Docker daemon, mongodb downloads blocked); server runs with `db: down`.
 - Sprite specs: 16×16 tiles, 32×32 characters, 4 directions (details still open in `docs/ASSETS.md`).

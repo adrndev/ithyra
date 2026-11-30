@@ -130,11 +130,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] Item bases for tiers 2–3, +15 legendaries, +2 sets
 - **DoD:** level 1→30 playable path with all 4 classes.
 
-## Phase 11 — Crafting, gathering, fishing, collections
-- [ ] Gathering nodes + tools; materials
-- [ ] Fishing minigame (water tiles, fish table by region/weather/time)
-- [ ] Crafting stations: blacksmith reforge/reroll/socket, jeweler gems, alchemist potions/elixirs, cook food buffs
-- [ ] Bestiary (kill bonuses), codex, achievements & titles
+## Phase 11 — Crafting, gathering, fishing, collections ✅
+- [x] Gathering nodes + tools; materials (pouch), professions
+- [x] Fishing minigame (water tiles, fish table by region/weather/time)
+- [x] Crafting stations: blacksmith reforge/socket, jeweler gems, alchemist potions/elixirs, cook food buffs
+- [x] Bestiary (kill bonuses), codex, achievements & titles
+- Deferred: enchanter (affix value reroll), crafting gear bases, server-side rolls (Phase 5), more regions' nodes/fish
 - **DoD:** a session can be spent purely fishing/crafting and still progresses the character.
 
 ## Phase 12 — Endgame & grind

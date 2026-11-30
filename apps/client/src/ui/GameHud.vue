@@ -30,8 +30,8 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
         {{ hud.snap.quality }}
       </div>
       <div class="hint hud-desktop">
-        WASD move · mouse aim · Space roll · 1 potion · I bag · C character · U company · G tame ·
-        F4 quality
+        WASD move · mouse aim · Space roll · 1 potion · F use/fish · I bag · C character · U company
+        · O codex · G tame
       </div>
       <div v-if="hud.snap.debug" class="debug">
         entities {{ hud.snap.entities }} · chunks {{ hud.snap.chunks }} · lights
@@ -50,6 +50,46 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
           <div class="bond" :title="`Bond ${f.bond} / 10`">
             <img :src="iconUrl('bond_heart')" alt="" />{{ f.bond }}
           </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="hud.snap.buffs.length" class="buffs">
+      <div v-for="b in hud.snap.buffs" :key="b.icon" class="buff" :title="b.name">
+        <img :src="iconUrl(b.icon)" alt="" />
+        <small>{{ Math.ceil(b.left / 60) }}m</small>
+      </div>
+    </div>
+
+    <div v-if="hud.snap.activity" class="activity" role="status">
+      <template v-if="hud.snap.activity.kind === 'gather'">
+        <div class="px-banner info small">{{ hud.snap.activity.label }}…</div>
+      </template>
+      <template v-else-if="hud.snap.activity.phase === 'wait'">
+        <div class="px-banner info small">Waiting for a bite…</div>
+      </template>
+      <template v-else-if="hud.snap.activity.phase === 'bite'">
+        <div class="px-banner small">Bite! Press F</div>
+      </template>
+      <div v-else class="reel px-tooltip">
+        <div class="px-bar track">
+          <div
+            class="zone"
+            :style="{
+              left: `${hud.snap.activity.zone! * 100}%`,
+              width: `${hud.snap.activity.size! * 100}%`,
+            }"
+          />
+          <img
+            class="fishmark"
+            :src="iconUrl('fish_perch')"
+            alt=""
+            :style="{ left: `${hud.snap.activity.fish! * 100}%` }"
+          />
+        </div>
+        <div class="px-bar hp small">
+          <div class="fill" :style="{ width: `${hud.snap.activity.progress! * 100}%` }" />
+          <span class="label">Hold F to reel</span>
         </div>
       </div>
     </div>
@@ -144,6 +184,61 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
 </template>
 
 <style scoped>
+.buffs {
+  position: fixed;
+  left: 10px;
+  bottom: 96px;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+}
+.buff {
+  display: grid;
+  justify-items: center;
+  font-size: 11px;
+  text-shadow: 1px 1px 0 #000;
+}
+.buff img {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+}
+.activity {
+  position: fixed;
+  left: 50%;
+  bottom: 120px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.px-banner.small {
+  height: 36px;
+  font-size: 13px;
+}
+.reel {
+  width: 300px;
+  display: grid;
+  gap: 4px;
+}
+.track {
+  position: relative;
+  height: 30px;
+}
+.zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(255, 210, 90, 0.35);
+  border-left: 2px solid #ffe070;
+  border-right: 2px solid #ffe070;
+}
+.fishmark {
+  position: absolute;
+  top: 1px;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  image-rendering: pixelated;
+}
 .shards {
   color: #8ff0ff;
 }

@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RARITIES, type EquipSlot, type Item, type ItemLoc, type Rarity } from '@ithyra/shared'
+import {
+  MATERIALS,
+  RARITIES,
+  type EquipSlot,
+  type Item,
+  type ItemLoc,
+  type Rarity,
+} from '@ithyra/shared'
 import { gameApi, useGameStore } from '../stores/game'
 import { iconUrl } from './icons'
 import { rarityColor, statDiff, type Line } from './itemText'
@@ -52,6 +59,19 @@ function drop(e: DragEvent, to: ItemLoc | 'discard') {
   if (!from) return
   if (to === 'discard') gameApi().discard(from)
   else gameApi().moveItem(from, to)
+}
+/** Material pouch: everything with a count, in catalog order. */
+const mats = computed(() =>
+  Object.keys(MATERIALS).filter((id) => (char.value.materials[id] ?? 0) > 0),
+)
+// Touch: first tap shows the tooltip, a second tap on the same item equips it.
+let lastTap = { i: -1, t: 0 }
+function tapBag(e: PointerEvent, it: Item | null, i: number) {
+  if (e.pointerType !== 'touch') return
+  const again = lastTap.i === i && performance.now() - lastTap.t < 1500
+  lastTap = { i, t: performance.now() }
+  if (again && it) useBag(i)
+  else show(e, it, i)
 }
 const useBag = (i: number) => {
   gameApi().equipFromBag(i)
@@ -115,6 +135,7 @@ const setFilter = () => gameApi().setLootFilter(filter.value)
         @mouseleave="hover = null"
         @dblclick="useBag(i)"
         @contextmenu.prevent="useBag(i)"
+        @pointerup="tapBag($event, it, i)"
       >
         <template v-if="it">
           <img :src="iconUrl(it.base)" :alt="it.name" />
@@ -122,6 +143,15 @@ const setFilter = () => gameApi().setLootFilter(filter.value)
         </template>
       </div>
     </div>
+    <template v-if="mats.length">
+      <div class="px-divider" />
+      <div class="mats">
+        <div v-for="id in mats" :key="id" class="px-slot mat" :title="MATERIALS[id]!.name">
+          <img :src="iconUrl(MATERIALS[id]!.icon)" :alt="MATERIALS[id]!.name" />
+          <span class="n">{{ char.materials[id] }}</span>
+        </div>
+      </div>
+    </template>
     <footer>
       <span class="gold"><img :src="iconUrl('gold')" alt="" />{{ char.gold }}</span>
       <div class="discard" @dragover.prevent @drop="drop($event, 'discard')">
@@ -133,6 +163,23 @@ const setFilter = () => gameApi().setLootFilter(filter.value)
 </template>
 
 <style scoped>
+.mats {
+  display: grid;
+  grid-template-columns: repeat(8, 44px);
+  gap: 2px;
+}
+.mat {
+  width: 44px;
+  height: 44px;
+}
+.mat .n {
+  position: absolute;
+  right: -6px;
+  bottom: -8px;
+  font: 600 13px var(--font-body);
+  color: #fff4dc;
+  text-shadow: 2px 2px 0 #1b1420;
+}
 .panel {
   position: fixed;
   right: 10px;

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { Character, CombatStats } from '@ithyra/shared'
+import type { Character, CombatStats, Station } from '@ithyra/shared'
 import type { Game, Interactable } from '../game/Game'
 
 let game: Game | null = null
@@ -18,11 +18,14 @@ export const useGameStore = defineStore('game', {
     /** Open conversation (NPC or bounty board). */
     talk: null as Interactable | null,
     /** Open town screen. */
-    screen: null as null | 'shop' | 'smith' | 'stash' | 'companions',
+    screen: null as null | 'shop' | 'smith' | 'stash' | 'companions' | 'craft',
+    /** Open crafting station. */
+    station: 'alchemy' as Station,
     /** NPC whose companion shop is open. */
     vendor: null as string | null,
     journal: false,
     party: false,
+    codex: false,
     toastKind: 'info' as 'info' | 'reward',
   }),
   actions: {
