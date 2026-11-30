@@ -56,6 +56,7 @@ export function createLightingFilter(map: GameMap) {
 export function createGradeFilter() {
   const uniforms = new UniformGroup({
     uVignette: { value: 0.35, type: 'f32' },
+    uAberration: { value: 0, type: 'f32' },
   })
   const filter = new Filter({
     glProgram: GlProgram.from({ vertex: defaultFilterVert, fragment: gradeFrag, name: 'grade' }),

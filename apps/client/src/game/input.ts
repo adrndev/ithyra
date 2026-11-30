@@ -5,6 +5,10 @@ export const bindings = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   dodge: ['Space'],
+  slash: ['Mouse0', 'KeyJ'],
+  bash: ['Mouse2', 'KeyK'],
+  whirlwind: ['KeyQ'],
+  slam: ['KeyE'],
   pause: ['KeyP', 'Escape'],
   debug: ['F3', 'Backquote'],
   quality: ['F4'],
@@ -29,9 +33,28 @@ export class Input {
     if (!e.repeat) this.pressed.add(action)
   }
   private onUp = (e: KeyboardEvent) => this.held.delete(e.code)
+  private onMouseDown = (e: MouseEvent) => {
+    this.held.add(`Mouse${e.button}`)
+    const action = actionOf(`Mouse${e.button}`)
+    if (action) this.pressed.add(action)
+  }
+  private onMouseUp = (e: MouseEvent) => this.held.delete(`Mouse${e.button}`)
+  private onMouseMove = (e: MouseEvent) => {
+    this.mouseX = e.clientX
+    this.mouseY = e.clientY
+  }
+  private onContextMenu = (e: Event) => e.preventDefault()
+  /** Last pointer position in client (CSS) pixels. */
+  mouseX = 0
+  mouseY = 0
   private onBlur = () => this.held.clear() // avoid stuck keys after alt-tab
 
-  constructor() {
+  /** Mouse buttons only count when pressed over `surface` (the game view), not over UI. */
+  constructor(private surface: HTMLElement) {
+    surface.addEventListener('mousedown', this.onMouseDown)
+    surface.addEventListener('contextmenu', this.onContextMenu)
+    window.addEventListener('mouseup', this.onMouseUp)
+    window.addEventListener('mousemove', this.onMouseMove)
     window.addEventListener('keydown', this.onDown)
     window.addEventListener('keyup', this.onUp)
     window.addEventListener('blur', this.onBlur)
@@ -55,6 +78,10 @@ export class Input {
   }
 
   destroy() {
+    this.surface.removeEventListener('mousedown', this.onMouseDown)
+    this.surface.removeEventListener('contextmenu', this.onContextMenu)
+    window.removeEventListener('mouseup', this.onMouseUp)
+    window.removeEventListener('mousemove', this.onMouseMove)
     window.removeEventListener('keydown', this.onDown)
     window.removeEventListener('keyup', this.onUp)
     window.removeEventListener('blur', this.onBlur)

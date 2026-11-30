@@ -42,17 +42,16 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - Deferred: hit chromatic aberration → Phase 3 (needs hits); normal maps → when real sprites arrive (only if they ship normal maps); sun-direction shadows → Phase 9.
 - **DoD:** met — `docs/screenshots/phase2-*.png`. Perf only checked on CPU software rendering (~20 FPS high / 30 low); verify on a real GPU.
 
-## Phase 3 — Combat & enemies
-- [ ] Entity storage that scales (ECS or typed actor lists) + spatial hash for entity queries/collision
-- [ ] Mouse input (world-space aim), camera shake, hit chromatic aberration
-- [ ] Stats component, damage formula & mitigation in `shared/combat` (+ unit tests)
-- [ ] Hitboxes/hurtboxes, melee arcs, projectiles, AoE
-- [ ] Status effects framework (burn, chill/freeze, shock, poison, bleed, stun, slow, blind)
-- [ ] Enemy AI: state machine archetypes (chaser, ranged kiter, charger, summoner, exploder); aggro, leash, simple pathfinding (A* on tile grid, flowfield for crowds)
-- [ ] Feedback: hit-stop, knockback, flash, damage numbers, particles, light flash, screen shake
-- [ ] Player death/respawn; enemy death → XP placeholder
-- [ ] 1 class playable (Warden) with basic attack + 3 skills
-- **DoD:** fight packs of 3 enemy types in the test map; it feels punchy.
+## Phase 3 — Combat & enemies ✅
+- [x] Shared sim `shared/sim/world.ts`: units, skills (windup → effect → recovery), projectiles, knockback, i-frames on roll, dodge-cancel of attack recovery, deaths, enemy spawners (25 s respawn when player is away)
+- [x] `rollDamage` (coef, crit, armor mitigation scaling with attacker level) + statuses (stun, slow, burn) — tested
+- [x] Enemy AI: melee chaser (slime), ranged kiter with LOS (pyromancer, burning firebolts), telegraphed charger (boar); aggro on sight/hit, leash → go home & heal; BFS flow field toward the player (no corner cutting) + DDA line of sight
+- [x] Warden kit: Slash (LMB, aimed), Shield Bash (RMB, dash + stun), Whirlwind (Q), Ground Slam (E, slow); 0.3 s input buffer
+- [x] Feedback: hit-stop, knockback, white flash, pixel-font damage numbers (crit 2×, stacking), additive sparks/embers, transient hit lights, screen shake (trauma²), hurt chromatic aberration, enemy windup red pulse, status tints, HP bars
+- [x] Player HP/skills/XP HUD; death overlay + respawn after 3 s; XP counter (leveling in Phase 4)
+- [x] Mouse input with world-space aim; dev hook `window.__game` for deterministic visual tests (`tools/visual/*.cjs`)
+- Deferred: summoner/exploder archetypes → Phase 6 content; spatial hash (shortcut noted in `separate()`); death animations (need real sprites).
+- **DoD:** met — `docs/screenshots/phase3-*.png`.
 
 ## Phase 4 — Character progression, items & inventory
 - [ ] Data schemas (zod) + JSON: item bases, affixes (tiers), rarities, legendaries (5 to start), sets (1)

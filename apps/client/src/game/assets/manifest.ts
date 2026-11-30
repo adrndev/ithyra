@@ -3,18 +3,25 @@ import type { Dir, MoveState } from '@ithyra/shared'
 // Game code references characters only by these keys. When the real spritesheets arrive,
 // entries gain a sheet + row/frame layout; until then frames are drawn as placeholders.
 // Frames are 32×32 with the feet at bottom-center.
+// body: placeholder silhouette size inside the frame.
 export const characters = {
-  player: { color: '#4fa3ff' },
-  npc: { color: '#d9a441' },
-} as const
+  warden: { color: '#4fa3ff', body: [12, 20] },
+  npc: { color: '#d9a441', body: [12, 20] },
+  slime: { color: '#5fd35a', body: [14, 10] },
+  pyromancer: { color: '#d8d0c0', body: [10, 20] },
+  boar: { color: '#8a5a3c', body: [20, 12] },
+} as const satisfies Record<string, { color: string; body: readonly [number, number] }>
 
 export type CharKey = keyof typeof characters
 
-export const anims: Record<MoveState, { frames: number; fps: number }> = {
+export type AnimState = MoveState | 'attack'
+
+export const anims: Record<AnimState, { frames: number; fps: number }> = {
+  attack: { frames: 2, fps: 10 },
   idle: { frames: 2, fps: 2 },
   walk: { frames: 4, fps: 8 },
   roll: { frames: 4, fps: 16 },
 }
 
 export const FRAME = 32
-export type { Dir, MoveState }
+export type { Dir }

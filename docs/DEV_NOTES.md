@@ -4,6 +4,18 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 6: Phase 3 done (combat)
+- Sim is fully in `shared` (server-ready): `createWorld/stepWorld/respawnPlayer`, data in `shared/data/{skills,units}.ts` (typed TS modules; move to JSON+zod only if non-dev authoring is needed).
+- Client: `Game.ts` maps sim units → views (body + additive flash sprite), consumes `sim.events` for feedback; `render/Fx.ts` owns all juice.
+- **Bugs found via screenshot analysis (not by tests):**
+  - Rings/swooshes "missing" → they existed but were 1px and 2–3 frames long at low FPS. Now 2px, longer, ease-out. Verified with freeze-frames.
+  - A skill tapped during another skill's recovery was silently dropped → 0.3 s input buffer.
+  - Simultaneous damage numbers merged into "1117" → box-based stacking.
+  - Slam flash blew out the player → softer, warmer, half haze.
+  - Night too dark to see enemies outside light → night ambient raised to (0.13, 0.15, 0.3).
+- **Testing technique:** headless SwiftShader runs at ~10–15 FPS, so time-based screenshots miss short effects. Use `window.__game` (dev only): teleport (`sim.player.m.x/y`), wait on a sim condition with rAF, then set `paused = true` and screenshot. Scripts in `tools/visual/`. Hide overlays with an injected style. Build contact sheets with `montage`.
+- **Next:** Phase 4 — items, loot, inventory, leveling.
+
 ## 2026-11-30 — Session 5: lighting polish (user feedback)
 - User asked for **"glowy"** lights and reported **walls shadowing other walls**. User also asked: *always test with screenshots and analyze them deeply* → `tools/visual-check.cjs`.
 - Fixes, each verified on screenshots:

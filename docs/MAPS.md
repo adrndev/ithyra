@@ -37,6 +37,7 @@ Tileset tile property **`water = true`**: the tile renders as animated water (de
 | `spawn` | `player` | Player start. **Required.** Use a point object; it marks the feet position. |
 | `npc` | any | Placeholder NPC (real NPC data in Phase 7). |
 | `light` | any | Light source, see above. |
+| `enemy` | unit kind: `slime`, `pyromancer`, `boar` | Enemy spawn point; respawns 25 s after death once the player is away. Unknown kinds fail with an error listing valid ones. |
 
 Custom properties on objects are kept, so later phases can read them (dialogue id, shop id, etc.).
 

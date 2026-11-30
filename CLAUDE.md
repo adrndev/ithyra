@@ -23,7 +23,7 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 
 - **Coding style = Ponytail** (`.claude/skills/ponytail/SKILL.md`, always on): smallest complete change, reuse before writing, no speculative abstractions, one small test for non-trivial logic, `shortcut: <limit>, <when to upgrade>` comments. Use `/ponytail-review` before committing bigger changes.
 - **Shared logic is pure:** no DOM/Pixi/Node APIs in `packages/shared`. No `Math.random()` there — use `shared/rng` seeded streams.
-- **Content is data:** items, affixes, monsters, loot tables, quests, dialogue, biomes live in JSON under `packages/shared/src/data`, validated by zod schemas. No balance numbers hardcoded in systems; formulas live in `shared/balance`.
+- **Content is data:** skills, units (and later items, affixes, loot tables, quests, dialogue, biomes) live in typed modules under `packages/shared/src/data` (JSON + zod only where non-code authoring is needed). No balance numbers hardcoded in systems; formulas live in `shared/balance`.
 - **Server is authoritative** for loot, gold, XP and anything economic. Client only requests; never trust client-sent items/stats.
 - **Assets via logical keys** in `apps/client/src/game/assets/manifest.ts`. Placeholders now; user's spritesheets later.
 - **Shaders:** GLSL in `apps/client/src/game/render/*.frag`, start with `precision highp float;`, imported with `?raw`.
@@ -36,7 +36,7 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 
 1. Read `IMPLEMENTATION_PLAN.md` and the top of `DEV_NOTES.md`.
 2. Pick the next unchecked items of the current phase.
-3. Implement + test. **Always verify visually**: run `pnpm dev`, take screenshots (`tools/visual-check.cjs` or a custom Playwright script with the SwiftShader args), and analyze them critically (what's wrong, not just that it renders). User requirement.
+3. Implement + test. **Always verify visually**: run `pnpm dev`, take screenshots (`tools/visual/*.cjs`, or a custom Playwright script with the SwiftShader args; use the dev hook `window.__game` to teleport/freeze for deterministic frames — see DEV_NOTES Session 6), and analyze them critically (what's wrong, not just that it renders). User requirement.
 4. Tick boxes in the plan, add a DEV_NOTES entry, update **Current status** below, commit & push.
 
 ## Commands
@@ -46,6 +46,6 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 
 ## Current status
 
-- **Phase 2 done** (lights, tile shadows, water reflections, bloom, grade, day/night ambient, quality presets). Next: **Phase 3 — combat & enemies**.
+- **Phase 3 done** (combat sim in shared, Warden kit, 3 enemy types, full hit feedback). Next: **Phase 4 — items, loot, inventory, leveling**.
 - Mongo is not reachable in the cloud container (no Docker daemon, mongodb downloads blocked); server runs with `db: down`.
 - Sprite specs: 16×16 tiles, 32×32 characters, 4 directions (details still open in `docs/ASSETS.md`).

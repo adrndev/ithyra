@@ -1,4 +1,4 @@
-// Visual check: node tools/visual-check.cjs <outdir> <prefix> (with `pnpm dev` running).
+// Visual check: node tools/visual/lighting.cjs <outdir> <prefix> (with `pnpm dev` running).
 // Route on test-field: ruin at night, then the lake's north shore at night. Analyze the screenshots, don't just take them.
 const { chromium } = require('playwright')
 const [SP, pre] = process.argv.slice(2)

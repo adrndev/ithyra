@@ -55,3 +55,35 @@ export function moveBox(g: Grid, b: Box, dx: number, dy: number) {
     moveAxis(g, b, 0, dy / steps)
   }
 }
+
+/** True if no tile flagged in `blocks` lies strictly between the tiles of a and b (grid DDA). */
+export function lineClear(
+  g: Grid,
+  blocks: Uint8Array,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): boolean {
+  const s = g.tileSize
+  let cx = Math.floor(ax / s)
+  let cy = Math.floor(ay / s)
+  const ex = Math.floor(bx / s)
+  const ey = Math.floor(by / s)
+  const dx = (bx - ax) / s
+  const dy = (by - ay) / s
+  const stx = Math.sign(dx)
+  const sty = Math.sign(dy)
+  const tdx = stx ? 1 / Math.abs(dx) : Infinity
+  const tdy = sty ? 1 / Math.abs(dy) : Infinity
+  let tmx = stx ? (stx > 0 ? cx + 1 - ax / s : ax / s - cx) * tdx : Infinity
+  let tmy = sty ? (sty > 0 ? cy + 1 - ay / s : ay / s - cy) * tdy : Infinity
+  while (cx !== ex || cy !== ey) {
+    if (tmx < tmy) [tmx, cx] = [tmx + tdx, cx + stx]
+    else [tmy, cy] = [tmy + tdy, cy + sty]
+    if (cx === ex && cy === ey) return true
+    if (cx < 0 || cy < 0 || cx >= g.width || cy >= g.height || blocks[cy * g.width + cx])
+      return false
+  }
+  return true
+}

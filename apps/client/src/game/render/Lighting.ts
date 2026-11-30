@@ -30,6 +30,10 @@ export class Lighting {
       : [this.lighting.filter, this.grade.filter]
   }
 
+  set aberration(px: number) {
+    this.grade.u.uAberration = px
+  }
+
   /** camX/camY: world position of the top-left screen pixel. */
   /** `haze: 0` turns off a light's in-air glow (carried lights would fog their carrier). */
   update(

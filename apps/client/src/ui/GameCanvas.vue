@@ -6,6 +6,8 @@ import { useHudStore } from '../stores/hud'
 const host = useTemplateRef<HTMLDivElement>('host')
 const hud = useHudStore()
 const game = new Game()
+// Dev-only handle for automated visual tests (teleport, set time, trigger fx).
+if (import.meta.env.DEV) Object.assign(window, { __game: game })
 let ready: Promise<void> | undefined
 const fit = () => game.fit(window.innerWidth, window.innerHeight)
 
