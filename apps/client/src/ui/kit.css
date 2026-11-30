@@ -19,6 +19,10 @@ body {
   color: var(--ink);
   -webkit-font-smoothing: none;
   font-smooth: never;
+  /* Pixelify's "fi" ligature reads as "A" ("Aghter"). Not reset by the `font` shorthand. */
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0;
 }
 
 .px-panel,
@@ -27,6 +31,7 @@ body {
 .px-bar,
 .px-key,
 .px-tooltip,
+.px-button,
 .px-banner {
   border-style: solid;
   border-color: transparent;
@@ -128,6 +133,12 @@ body {
 .px-bar.boss {
   --fill: var(--px-fill_boss);
 }
+.px-bar.bond {
+  --fill: var(--px-fill_bond);
+}
+.px-bar.ally {
+  --fill: var(--px-fill_ally);
+}
 
 /* Key badge: 9×9 art, slice 3. */
 .px-key {
@@ -166,6 +177,45 @@ body {
   filter: brightness(1.3);
 }
 .px-btn:focus-visible {
+  outline: 2px solid var(--ink-gold);
+  outline-offset: 2px;
+}
+
+/* Text button: 12×12 art, slice 4. `.on` = selected/toggled. */
+.px-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-width: 8px;
+  border-image: var(--px-button) 4 fill / 8px stretch;
+  padding: 0 4px;
+  margin: 0;
+  background: none;
+  color: var(--ink);
+  font: 14px var(--font-body);
+  line-height: 18px;
+  cursor: pointer;
+}
+.px-button:hover:not(:disabled) {
+  border-image-source: var(--px-button_hover);
+  color: var(--ink-gold);
+}
+.px-button.on {
+  border-image-source: var(--px-button_on);
+  color: #1b1420;
+}
+.px-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.px-button img {
+  width: 20px;
+  height: 20px;
+  margin: -2px 0;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.px-button:focus-visible {
   outline: 2px solid var(--ink-gold);
   outline-offset: 2px;
 }

@@ -7,6 +7,12 @@ import type { Dir, MoveState } from '@ithyra/shared'
 export const characters = {
   warden: { color: '#4fa3ff', body: [12, 20] },
   npc: { color: '#d9a441', body: [12, 20] },
+  // companions
+  brann: { color: '#b06a3a', body: [14, 17] },
+  lys: { color: '#62c08a', body: [10, 21] },
+  fighter: { color: '#9aa4b8', body: [12, 20] },
+  archer: { color: '#7fae5a', body: [11, 20] },
+  cleric: { color: '#e8e0b8', body: [11, 20] },
   slime: { color: '#5fd35a', body: [14, 10] },
   pyromancer: { color: '#d8d0c0', body: [10, 20] },
   boar: { color: '#8a5a3c', body: [20, 12] },

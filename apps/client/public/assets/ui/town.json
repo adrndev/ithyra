@@ -82,8 +82,128 @@
     },
     "portrait_fisher": {
       "frame": {
+        "x": 132,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      }
+    },
+    "portrait_brann": {
+      "frame": {
         "x": 0,
         "y": 33,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      }
+    },
+    "portrait_lys": {
+      "frame": {
+        "x": 33,
+        "y": 33,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      }
+    },
+    "portrait_innkeeper": {
+      "frame": {
+        "x": 66,
+        "y": 33,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      }
+    },
+    "portrait_merc_fighter": {
+      "frame": {
+        "x": 99,
+        "y": 33,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      }
+    },
+    "portrait_merc_archer": {
+      "frame": {
+        "x": 132,
+        "y": 33,
+        "w": 32,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 32,
+        "h": 32
+      }
+    },
+    "portrait_merc_cleric": {
+      "frame": {
+        "x": 0,
+        "y": 66,
         "w": 32,
         "h": 32
       },
@@ -103,7 +223,7 @@
     "marker_quest": {
       "frame": {
         "x": 33,
-        "y": 33,
+        "y": 66,
         "w": 4,
         "h": 9
       },
@@ -123,7 +243,7 @@
     "marker_turnin": {
       "frame": {
         "x": 38,
-        "y": 33,
+        "y": 66,
         "w": 7,
         "h": 9
       },
@@ -143,7 +263,7 @@
     "marker_bounty": {
       "frame": {
         "x": 46,
-        "y": 33,
+        "y": 66,
         "w": 4,
         "h": 9
       },
@@ -162,7 +282,7 @@
     },
     "prompt_f": {
       "frame": {
-        "x": 0,
+        "x": 51,
         "y": 66,
         "w": 11,
         "h": 11
@@ -182,8 +302,8 @@
     },
     "bounty_board": {
       "frame": {
-        "x": 12,
-        "y": 66,
+        "x": 0,
+        "y": 99,
         "w": 26,
         "h": 28
       },
@@ -202,8 +322,8 @@
     },
     "stash": {
       "frame": {
-        "x": 39,
-        "y": 66,
+        "x": 27,
+        "y": 99,
         "w": 22,
         "h": 12
       },
@@ -222,8 +342,8 @@
     },
     "anvil": {
       "frame": {
-        "x": 62,
-        "y": 66,
+        "x": 50,
+        "y": 99,
         "w": 22,
         "h": 9
       },
@@ -242,8 +362,8 @@
     },
     "scrap": {
       "frame": {
-        "x": 0,
-        "y": 95,
+        "x": 73,
+        "y": 99,
         "w": 18,
         "h": 18
       },
@@ -259,6 +379,66 @@
         "w": 18,
         "h": 18
       }
+    },
+    "bond_heart": {
+      "frame": {
+        "x": 92,
+        "y": 99,
+        "w": 9,
+        "h": 9
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 9,
+        "h": 9
+      },
+      "sourceSize": {
+        "w": 9,
+        "h": 9
+      }
+    },
+    "charm": {
+      "frame": {
+        "x": 0,
+        "y": 128,
+        "w": 16,
+        "h": 16
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sourceSize": {
+        "w": 16,
+        "h": 16
+      }
+    },
+    "paw": {
+      "frame": {
+        "x": 17,
+        "y": 128,
+        "w": 7,
+        "h": 7
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 7,
+        "h": 7
+      },
+      "sourceSize": {
+        "w": 7,
+        "h": 7
+      }
     }
   },
   "meta": {
@@ -266,8 +446,8 @@
     "image": "town.png",
     "format": "RGBA8888",
     "size": {
-      "w": 131,
-      "h": 113
+      "w": 164,
+      "h": 144
     },
     "scale": "1"
   }

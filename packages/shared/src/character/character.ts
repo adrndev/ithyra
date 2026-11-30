@@ -14,6 +14,7 @@ import { createRng } from '../rng/rng'
 import { generateItem, itemMods, type Item, type LootLuck } from '../items/items'
 import { acceptQuest, type QuestDef, type QuestState } from '../quests/quests'
 import { combatStats, type CombatStats } from '../sim/stats'
+import { partyMods, recruitStory, type Companion, type Pet } from '../companions/companions'
 
 export const ATTRS = ['str', 'dex', 'vit', 'int', 'spi'] as const
 export type Attr = (typeof ATTRS)[number]
@@ -58,6 +59,13 @@ export interface Character {
   scrap: number
   /** Recently sold items, newest first. */
   buyback: Item[]
+  companions: Companion[]
+  /** Active companion ids (max PARTY_SIZE). */
+  party: string[]
+  pet: Pet | null
+  /** Taming Charms. */
+  charms: number
+  tavern: { day: string; list: Companion[] }
 }
 
 export type ItemLoc = { bag: number } | { equip: EquipSlot }
@@ -91,6 +99,11 @@ export function createCharacter(seed: string | number = 'starter'): Character {
     stash: Array<Item | null>(STASH_SIZE).fill(null),
     scrap: 0,
     buyback: [],
+    companions: [],
+    party: [],
+    pet: null,
+    charms: 0,
+    tavern: { day: '', list: [] },
   }
 }
 
@@ -198,6 +211,7 @@ export function computeStats(c: Character): CombatStats {
     if (item) itemMods(item).forEach(add)
   }
   for (const b of setBonuses(c)) b.mods.forEach(add)
+  partyMods(c).forEach(add)
   for (const id of PLAYER_SKILLS) {
     const rank = c.skillRanks[id] ?? 0
     if (rank) (skill[id] ??= { cd: 1, dmg: 1 }).dmg *= 1 + rank * SKILL_RANK_DMG
@@ -273,5 +287,6 @@ export function turnInQuest(c: Character, q: QuestDef, seed: string) {
       if (i >= 0) c.stash[i] = item
     }
   }
-  return { levels, item }
+  const companion = q.rewards.companion ? recruitStory(c, q.rewards.companion) : undefined
+  return { levels, item, companion }
 }

@@ -24,12 +24,39 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
         {{ hud.snap.quality }}
       </div>
       <div class="hint">
-        WASD move · mouse aim · Space roll · 1 potion · I bag · C character · F4 quality
+        WASD move · mouse aim · Space roll · 1 potion · I bag · C character · U company · G tame ·
+        F4 quality
       </div>
       <div v-if="hud.snap.debug" class="debug">
         entities {{ hud.snap.entities }} · chunks {{ hud.snap.chunks }} · lights
         {{ hud.snap.lights }} · tile {{ hud.snap.player.tx }},{{ hud.snap.player.ty }} ·
         {{ hud.snap.player.state }}
+      </div>
+    </div>
+
+    <div v-if="hud.snap.party.length" class="partyframes">
+      <div
+        v-for="m in hud.snap.party"
+        :key="m.id"
+        class="pframe px-tooltip"
+        :class="{ downed: m.downed }"
+      >
+        <img class="face" :src="iconUrl(m.portrait)" alt="" />
+        <div class="pinfo">
+          <div class="pname">
+            {{ m.name }} <small>Lv {{ m.level }}</small>
+          </div>
+          <div class="px-bar ally small" :aria-label="`${m.name} health`">
+            <div
+              class="fill"
+              :style="{ width: m.downed ? `${m.revive * 100}%` : `${(100 * m.hp) / m.maxHp}%` }"
+            />
+            <span class="label">{{ m.downed ? 'DOWNED · hold F' : `${m.hp}` }}</span>
+          </div>
+        </div>
+      </div>
+      <div v-if="hud.snap.pet" class="petline">
+        <img :src="iconUrl('paw')" alt="" />{{ hud.snap.pet }}
       </div>
     </div>
 
@@ -97,6 +124,61 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
 </template>
 
 <style scoped>
+.partyframes {
+  position: fixed;
+  left: 10px;
+  top: 64px;
+  display: grid;
+  gap: 4px;
+  pointer-events: none;
+}
+.pframe {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 190px;
+}
+.pframe .face {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.pframe.downed .face {
+  filter: grayscale(1) brightness(0.6);
+}
+.pinfo {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+}
+.pname {
+  font-size: 13px;
+  text-shadow: 1px 1px 0 #000;
+}
+.pname small {
+  color: var(--ink-gold);
+}
+.pframe .px-bar {
+  height: 16px;
+}
+.pframe .label {
+  font-size: 11px;
+}
+.pframe.downed .px-bar {
+  --fill: var(--px-fill_xp);
+}
+.petline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-dim);
+  text-shadow: 1px 1px 0 #000;
+}
+.petline img {
+  width: 16px;
+  image-rendering: pixelated;
+}
 .topleft {
   position: fixed;
   top: 8px;

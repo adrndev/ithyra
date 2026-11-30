@@ -69,7 +69,7 @@ const options = computed(() => {
   if (v.kind === 'turnin')
     return [
       {
-        label: `Claim: ${v.q.rewards.xp} xp · ${v.q.rewards.gold} gold${v.q.rewards.item ? ` · ${v.q.rewards.item} item` : ''}`,
+        label: `Claim: ${v.q.rewards.xp} xp · ${v.q.rewards.gold} gold${v.q.rewards.item ? ` · ${v.q.rewards.item} item` : ''}${v.q.rewards.companion ? ` · ${NPCS[v.q.rewards.companion].name} joins you` : ''}`,
         icon: 'gold',
         act: () => (gameApi().turnIn(v.q.id), (view.value = { kind: 'menu' })),
       },
@@ -98,13 +98,19 @@ const options = computed(() => {
   }
   if (npc.value?.role === 'vendor')
     out.push({ label: 'Show me your wares', icon: 'gold', act: () => openScreen('shop') })
+  if (npc.value?.role === 'tavern')
+    out.push({
+      label: 'Who is looking for work?',
+      icon: 'bond_heart',
+      act: () => openScreen('tavern'),
+    })
   if (npc.value?.role === 'smith')
     out.push({ label: 'I need the forge', icon: 'scrap', act: () => openScreen('smith') })
   out.push({ label: 'Farewell', act: close })
   return out
 })
 
-function openScreen(s: 'shop' | 'smith') {
+function openScreen(s: 'shop' | 'smith' | 'tavern') {
   store.screen = s
   store.talk = null
 }

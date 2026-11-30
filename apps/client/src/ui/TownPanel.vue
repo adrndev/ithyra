@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
+  CHARM_PRICE,
+  COMPANION_CLASSES,
+  PARTY_SIZE,
+  TRAITS,
   EQUIP_SLOTS,
   itemTitle,
   itemValue,
@@ -20,7 +24,12 @@ import ItemGrid from './ItemGrid.vue'
 const store = useGameStore()
 const c = computed(() => store.char!)
 const screen = computed(() => store.screen!)
-const TITLES = { shop: "Tobin's Wares", smith: "Brunhild's Forge", stash: 'Stash' }
+const TITLES = {
+  shop: "Tobin's Wares",
+  smith: "Brunhild's Forge",
+  stash: 'Stash',
+  tavern: 'The Sleepy Lantern',
+}
 const stock = computed(() => {
   void store.char // re-read when the character (gold, bag) changes
   return [...gameApi().stock]
@@ -93,6 +102,17 @@ const close = () => (store.screen = null)
           >
             <img :src="iconUrl('potion')" alt="" /> Health potion · {{ POTION_PRICE }} gold
           </button>
+          <button
+            class="buy-potion"
+            :disabled="c.gold < CHARM_PRICE"
+            title="Tames a weakened slime or boar (press G next to it)"
+            @click="gameApi().buyCharm()"
+          >
+            <img :src="iconUrl('charm')" alt="" /> Taming Charm · {{ CHARM_PRICE }} gold ({{
+              c.charms
+            }}
+            owned)
+          </button>
           <h3>Buy back</h3>
           <ItemGrid
             v-if="c.buyback.length"
@@ -138,12 +158,62 @@ const close = () => (store.screen = null)
           </p>
         </template>
 
+        <template v-else-if="screen === 'tavern'">
+          <h3>Looking for work</h3>
+          <div v-for="(m, i) in c.tavern.list" :key="m.id" class="merc">
+            <img class="face" :src="iconUrl(COMPANION_CLASSES[m.cls].portrait)" alt="" />
+            <div class="who">
+              <b>{{ m.name }}</b>
+              <small>Lv {{ m.level }} {{ COMPANION_CLASSES[m.cls].name }}</small>
+              <div class="traits">
+                <span
+                  v-for="t in m.traits"
+                  :key="t"
+                  class="trait"
+                  :class="{ bad: t === 'frail' || t === 'clumsy' }"
+                  :title="TRAITS[t].desc"
+                  >{{ TRAITS[t].name }}</span
+                >
+              </div>
+            </div>
+            <button class="px-button" :disabled="c.gold < (m.cost ?? 0)" @click="gameApi().hire(i)">
+              <img :src="iconUrl('gold')" alt="" />{{ m.cost }}
+            </button>
+          </div>
+          <p v-if="!c.tavern.list.length" class="hint">
+            Everyone signed on. New faces come at dawn.
+          </p>
+        </template>
+
         <template v-else>
           <h3>Stash</h3>
           <ItemGrid :items="c.stash" :cols="5" @use="useStash" />
         </template>
       </div>
-      <div class="bag">
+      <div v-if="screen === 'tavern'" class="bag">
+        <h3>Your company · party {{ c.party.length }} / {{ PARTY_SIZE }}</h3>
+        <div v-for="m in c.companions" :key="m.id" class="merc">
+          <img class="face" :src="iconUrl(COMPANION_CLASSES[m.cls].portrait)" alt="" />
+          <div class="who">
+            <b>{{ m.name }}</b>
+            <small>Lv {{ m.level }} {{ COMPANION_CLASSES[m.cls].name }}</small>
+          </div>
+          <button
+            class="px-button"
+            :class="{ on: c.party.includes(m.id) }"
+            :disabled="!c.party.includes(m.id) && c.party.length >= PARTY_SIZE"
+            @click="gameApi().toggleParty(m.id)"
+          >
+            {{ c.party.includes(m.id) ? 'In party' : 'Rest' }}
+          </button>
+          <button v-if="!m.story" class="px-button" @click="gameApi().dismiss(m.id)">
+            Dismiss
+          </button>
+        </div>
+        <p v-if="!c.companions.length" class="hint">Hire someone to start your company.</p>
+        <p class="hint">U opens the company sheet: gear, tactics, talents, gifts.</p>
+      </div>
+      <div v-else class="bag">
         <h3>Your bag</h3>
         <ItemGrid
           :items="c.bag"
@@ -174,6 +244,41 @@ const close = () => (store.screen = null)
 </template>
 
 <style scoped>
+.merc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  min-width: 300px;
+}
+.face {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+  border: 2px solid #7a4e10;
+}
+.who {
+  display: grid;
+  flex: 1;
+}
+.who small {
+  color: var(--ink-dim);
+  font-size: 12px;
+}
+.traits {
+  display: flex;
+  gap: 4px;
+}
+.trait {
+  padding: 0 4px;
+  background: #1e3a28;
+  color: #9fe8b0;
+  font-size: 12px;
+}
+.trait.bad {
+  background: #3a1e24;
+  color: #ff9a9a;
+}
 .town {
   position: fixed;
   left: 50%;

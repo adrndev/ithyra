@@ -25,7 +25,8 @@ export interface QuestDef {
   done: string
   /** Completed in order. */
   objectives: Objective[]
-  rewards: { xp: number; gold: number; item?: Rarity }
+  /** `companion`: a story companion joins on turn-in. */
+  rewards: { xp: number; gold: number; item?: Rarity; companion?: 'brann' | 'lys' }
   requires?: string[]
   minLevel?: number
 }

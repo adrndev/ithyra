@@ -56,6 +56,28 @@ export const QUESTS: QuestDef[] = [
     objectives: [{ type: 'depth', depth: 3 }, { type: 'boss' }],
     rewards: { xp: 800, gold: 300, item: 'epic' },
   },
+  // Story companions (GDD 5.1): turning these in recruits them.
+  {
+    id: 'c1',
+    kind: 'side',
+    name: 'Shield and Stone',
+    giver: 'brann',
+    text: 'You want a shield at your back? Then show me you can hold a line. Six boars, no running.',
+    done: 'Ha! You did not run once. Brann Stonejaw walks with you, Wayfarer.',
+    objectives: [{ type: 'kill', kind: 'boar', count: 6 }],
+    rewards: { xp: 250, gold: 40, companion: 'brann' },
+  },
+  {
+    id: 'c2',
+    kind: 'side',
+    name: 'A Ranger’s Errand',
+    giver: 'lys',
+    requires: ['m2'],
+    text: 'My brother went into the crypt and did not come back. Reach the second floor and I will follow your light.',
+    done: 'His trail ends there… then I will end what took him. My bow is yours.',
+    objectives: [{ type: 'depth', depth: 2 }],
+    rewards: { xp: 300, gold: 50, companion: 'lys' },
+  },
   {
     id: 's1',
     kind: 'side',

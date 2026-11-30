@@ -12,6 +12,7 @@ export const bindings = {
   pause: ['KeyP'],
   potion: ['Digit1'],
   interact: ['KeyF'],
+  tame: ['KeyG'],
   debug: ['F3', 'Backquote'],
   quality: ['F4'],
   timeFast: ['KeyT'],

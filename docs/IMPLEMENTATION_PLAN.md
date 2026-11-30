@@ -103,14 +103,15 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - Deferred: NPC schedules (Phase 9), fast travel/waypoints (needs a 2nd region, Phase 10), branching story dialogue graphs (with Act 2 content), persistence (Phase 5).
 - **DoD:** met — `docs/screenshots/phase7-*.png`.
 
-## Phase 8 — Companions
-- [ ] Companion entity + AI (follow, combat roles, tactics presets + rules)
-- [ ] Companion equipment, leveling, skill tree (small), downed/revive
-- [ ] Bond system + gifts + bond passives
-- [ ] Tavern: mercenary hiring (random traits/stats), dismiss, roster at camp
-- [ ] 2 story companions with recruitment quests (Brann, Lys)
-- [ ] Pets: taming item, pickup radius, MF bonus
-- [ ] Companion panel UI; party HUD frames
+## Phase 8 — Companions ✅
+- [x] Companion entity + AI (follow, combat roles, tactics presets + rules)
+- [x] Companion equipment, leveling, skill tree (small), downed/revive
+- [x] Bond system + gifts + bond passives
+- [x] Tavern: mercenary hiring (random traits/stats), dismiss, roster at camp
+- [x] 2 story companions with recruitment quests (Brann, Lys)
+- [x] Pets: taming item, pickup radius, MF bonus
+- [x] Companion panel UI; party HUD frames
+- Deferred: bond-10 combo ability, companion personal quests, 3rd party slot (lvl 40), companions' own sprites (placeholders)
 - **DoD:** adventure with 2 companions who fight sensibly, level up, wear gear, and gain bond.
 
 ## Phase 9 — World systems: day/night, weather, events

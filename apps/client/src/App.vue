@@ -8,6 +8,7 @@ import DialoguePanel from './ui/DialoguePanel.vue'
 import TownPanel from './ui/TownPanel.vue'
 import JournalPanel from './ui/JournalPanel.vue'
 import QuestTracker from './ui/QuestTracker.vue'
+import PartyPanel from './ui/PartyPanel.vue'
 import { useGameStore } from './stores/game'
 
 const store = useGameStore()
@@ -15,8 +16,9 @@ function onKey(e: KeyboardEvent) {
   if (e.code === 'KeyI' || e.code === 'KeyB') store.inventory = !store.inventory
   else if (e.code === 'KeyC') store.character = !store.character
   else if (e.code === 'KeyJ') store.journal = !store.journal
+  else if (e.code === 'KeyU') store.party = !store.party
   else if (e.code === 'Escape') {
-    store.inventory = store.character = store.journal = false
+    store.inventory = store.character = store.journal = store.party = false
     store.talk = store.screen = null
   }
 }
@@ -30,6 +32,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   <InventoryPanel v-if="store.inventory && store.char" />
   <CharacterPanel v-if="store.character && store.char" />
   <JournalPanel v-if="store.journal && store.char" />
+  <PartyPanel v-if="store.party && store.char" />
   <QuestTracker v-if="store.char" />
   <DialoguePanel v-if="store.talk && store.char" :key="JSON.stringify(store.talk)" />
   <TownPanel v-if="store.screen && store.char" />

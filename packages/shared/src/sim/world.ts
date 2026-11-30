@@ -6,6 +6,7 @@ import { buildFlowField, flowDir, type FlowField } from '../world/flowfield'
 import { createMover, DIR_VEC, dirOf, stepMover, type Intent, type Mover } from './player'
 import { CHESTS, rollLoot, type ChestTier, type LootDrop } from '../items/loot'
 import type { EliteAffix } from '../dungeon/generate'
+import type { Role, Tactic } from '../data/companions'
 import type { LootLuck } from '../items/items'
 import { combatStats, rollDamage, type CombatStats } from './stats'
 import { applyStatus, isStunned, speedMult, tickStatuses, type Status } from './status'
@@ -20,6 +21,19 @@ export interface Action {
   fired: boolean
   /** Ids already hit (dashes hit each target once). */
   hit: number[]
+  /** Heals: the ally it was cast at. */
+  target?: number
+}
+
+/** How a companion unit behaves (set from the companion's sheet, see companions/). */
+export interface CompanionBrain {
+  role: Role
+  tactic: Tactic
+  focusElites: boolean
+  /** [basic attack, special]. */
+  skills: readonly [SkillId, SkillId]
+  /** Formation slot behind the player: 0 = left, 1 = right. */
+  slot: number
 }
 
 export interface Unit {
@@ -45,6 +59,15 @@ export interface Unit {
   elite?: EliteAffix
   /** Boss: the half-health summon already happened. */
   phase2?: boolean
+  /** Enemies: who they are after. Companions: what they are attacking. */
+  target?: number
+  /** Companions only. */
+  brain?: CompanionBrain
+  /** Companions drop to 'downed' instead of dying; revived by the player or after the fight. */
+  downed?: boolean
+  /** Downed: seconds out of combat (auto-revive) and player revive progress. */
+  downT?: number
+  reviveT?: number
 }
 
 export interface Projectile {
@@ -85,6 +108,9 @@ export type SimEvent =
   | { type: 'drop'; drop: Drop }
   | { type: 'chest'; chest: Chest }
   | { type: 'summon'; unit: number; x: number; y: number }
+  | { type: 'heal'; target: number; amount: number; x: number; y: number }
+  | { type: 'downed'; unit: number }
+  | { type: 'revive'; unit: number }
 
 export interface WorldMap extends Grid {
   /** Blocks sight and projectiles (walls, not water). */
@@ -150,12 +176,18 @@ export interface PlayerInput extends Intent {
   aimX: number
   aimY: number
   skill: SkillId | null
+  /** Held interact: revives a downed companion the player stands next to. */
+  revive?: boolean
 }
 
 /** Hit tests use a point this far above the feet (roughly the body center). */
 export const BODY = 6
 const RESPAWN_TIME = 25
 const RESPAWN_MIN_DIST = 220
+/** Companions: auto-revive after this long with no enemy hunting nearby; player revive time. */
+const DOWNED_RECOVER = 6
+const REVIVE_TIME = 1.5
+const REVIVE_RANGE = 22
 const PROJECTILE_RADIUS = 3
 export const DROP_TTL = 180
 
@@ -253,14 +285,59 @@ export function respawnPlayer(w: SimWorld, x: number, y: number) {
     kbY: 0,
   })
   Object.assign(p.m, { x, y, state: 'idle' })
-  for (const u of w.units)
-    if (u.team === 'enemy') Object.assign(u, { aggro: false, returning: true })
+  for (const u of w.units) {
+    if (u.team === 'enemy') Object.assign(u, { aggro: false, returning: true, target: undefined })
+    if (u.brain) {
+      revive(u, 1)
+      Object.assign(u.m, { x, y, state: 'idle' })
+    }
+  }
 }
 
-const alive = (w: SimWorld, team: Team) => w.units.filter((u) => u.team === team && !u.dead)
+function revive(u: Unit, frac: number) {
+  Object.assign(u, {
+    downed: false,
+    downT: 0,
+    reviveT: 0,
+    hp: Math.max(1, Math.round(u.stats.maxHp * frac)),
+    statuses: [],
+    action: null,
+    target: undefined,
+  })
+}
+
+/** Adds a companion to the player's side. */
+export function addCompanion(
+  w: SimWorld,
+  kind: UnitKind,
+  x: number,
+  y: number,
+  stats: CombatStats,
+  brain: CompanionBrain,
+): Unit {
+  const u = spawnUnit(w, kind, 'player', x, y, stats.level)
+  u.brain = brain
+  setUnitStats(u, stats)
+  u.hp = stats.maxHp
+  return u
+}
+
+/** Units that can fight: alive and not downed. */
+const alive = (w: SimWorld, team: Team) =>
+  w.units.filter((u) => u.team === team && !u.dead && !u.downed)
+const dist = (a: Unit, b: Unit) => Math.hypot(a.m.x - b.m.x, a.m.y - b.m.y)
+const sees = (w: SimWorld, a: Unit, b: Unit) =>
+  lineClear(w.map, w.map.occluder, a.m.x, a.m.y - BODY, b.m.x, b.m.y - BODY)
 const foesOf = (w: SimWorld, u: Unit) => alive(w, u.team === 'player' ? 'enemy' : 'player')
 
-function tryCast(w: SimWorld, u: Unit, id: SkillId, tx: number, ty: number): boolean {
+function tryCast(
+  w: SimWorld,
+  u: Unit,
+  id: SkillId,
+  tx: number,
+  ty: number,
+  target?: number,
+): boolean {
   if (
     u.action ||
     u.dead ||
@@ -274,7 +351,7 @@ function tryCast(w: SimWorld, u: Unit, id: SkillId, tx: number, ty: number): boo
   const len = Math.hypot(dx, dy)
   if (len < 0.001) [dx, dy] = DIR_VEC[u.m.facing]
   else [dx, dy] = [dx / len, dy / len]
-  u.action = { skill: SKILLS[id], t: 0, dx, dy, fired: false, hit: [] }
+  u.action = { skill: SKILLS[id], t: 0, dx, dy, fired: false, hit: [], target }
   u.cooldowns[id] = SKILLS[id].cooldown * (1 - u.stats.cdr) * (u.stats.skill[id]?.cd ?? 1)
   u.m.facing = dirOf(dx, dy)
   w.events.push({ type: 'windup', unit: u.id, skill: id })
@@ -289,7 +366,7 @@ function damage(
   fromX: number,
   fromY: number,
 ) {
-  if (target.dead || target.m.state === 'roll') return // rolling = i-frames
+  if (target.dead || target.downed || target.m.state === 'roll') return // rolling = i-frames
   const coef = skill.coef * (src.stats.skill[skill.id as SkillId]?.dmg ?? 1)
   const { amount, crit } = rollDamage(src.stats, target.stats, coef, w.rng)
   target.hp -= amount
@@ -304,7 +381,11 @@ function damage(
   target.kbY += (dy / len) * skill.knockback
   if (skill.status) applyStatus(target.statuses, skill.status)
   if (isStunned(target.statuses)) target.action = null // stuns interrupt casts
-  if (target.team === 'enemy') [target.aggro, target.returning] = [true, false]
+  if (target.team === 'enemy') {
+    ;[target.aggro, target.returning] = [true, false]
+    // Taunts pull attention; otherwise an idle enemy turns on whoever hit it.
+    if (skill.taunt || target.target === undefined) target.target = src.id
+  }
   w.events.push({
     type: 'hit',
     target: target.id,
@@ -353,6 +434,15 @@ function fire(w: SimWorld, u: Unit, a: Action) {
     return
   }
   if (s.kind === 'dash') return // hits happen while moving, in updateAction
+  if (s.kind === 'heal') {
+    const t = w.units.find((x) => x.id === a.target && !x.dead && !x.downed)
+    if (!t || dist(u, t) > s.range + 24) return
+    const coef = s.coef * (u.stats.skill[s.id as SkillId]?.dmg ?? 1)
+    const amount = Math.round(w.rng.range(u.stats.damage[0], u.stats.damage[1]) * coef)
+    t.hp = Math.min(t.stats.maxHp, t.hp + amount)
+    w.events.push({ type: 'heal', target: t.id, amount, x: t.m.x, y: t.m.y - BODY })
+    return
+  }
   const cosHalf = Math.cos(((s.arc ?? 360) / 2) * (Math.PI / 180))
   for (const t of foesOf(w, u)) {
     const dx = t.m.x - cx
@@ -406,86 +496,201 @@ function moveUnit(w: SimWorld, u: Unit, intent: Intent, dt: number) {
   )
 }
 
+const toward = (u: Unit, tx: number, ty: number, speed = 1): Intent => {
+  const dx = tx - u.m.x
+  const dy = ty - u.m.y
+  const d = Math.hypot(dx, dy) || 1
+  return { x: (dx / d) * speed, y: (dy / d) * speed, dodge: false }
+}
+const NONE: Intent = { x: 0, y: 0, dodge: false }
+
+/** Toward the player along the shared flow field (around walls), straight when it fails. */
+function pathToPlayer(w: SimWorld, u: Unit): Intent {
+  const p = w.player
+  if (sees(w, u, p)) return toward(u, p.m.x, p.m.y)
+  const dir = w.flow && flowDir(w.flow, w.map, u.m.x, u.m.y)
+  return dir ? { x: dir[0], y: dir[1], dodge: false } : toward(u, p.m.x, p.m.y)
+}
+
+/** Enemy's current target: keeps it while valid, else the nearest visible player-side unit. */
+function enemyTarget(w: SimWorld, u: Unit): Unit | null {
+  const kept = u.target !== undefined && alive(w, 'player').find((x) => x.id === u.target)
+  if (kept) return kept
+  const ai = u.def.ai!
+  let best: Unit | null = null
+  let bestD = u.aggro ? Infinity : ai.aggro
+  for (const t of alive(w, 'player')) {
+    const d = dist(u, t)
+    if (d < bestD && sees(w, u, t)) [best, bestD] = [t, d]
+  }
+  // Aggroed but nobody in sight: hunt the player (the flow field leads there).
+  if (!best && u.aggro && !w.player.dead) best = w.player
+  u.target = best?.id
+  return best
+}
+
 function enemyIntent(w: SimWorld, u: Unit): Intent {
   const ai = u.def.ai!
-  const p = w.player
-  const none: Intent = { x: 0, y: 0, dodge: false }
-  const toward = (tx: number, ty: number): Intent => {
-    const dx = tx - u.m.x
-    const dy = ty - u.m.y
-    const d = Math.hypot(dx, dy) || 1
-    return { x: dx / d, y: dy / d, dodge: false }
-  }
-
   if (u.returning) {
     if (Math.hypot(u.homeX - u.m.x, u.homeY - u.m.y) < 6)
       Object.assign(u, { returning: false, hp: u.stats.maxHp })
-    return u.returning ? toward(u.homeX, u.homeY) : none
+    return u.returning ? toward(u, u.homeX, u.homeY) : NONE
   }
-  if (p.dead) return none
+  if (w.player.dead) return NONE
 
-  const dist = Math.hypot(p.m.x - u.m.x, p.m.y - u.m.y)
-  const sees = lineClear(w.map, w.map.occluder, u.m.x, u.m.y - BODY, p.m.x, p.m.y - BODY)
-  if (!u.aggro && dist < ai.aggro && sees) u.aggro = true
+  const p = enemyTarget(w, u)
+  if (!p) return NONE
+  const d = dist(u, p)
+  const see = sees(w, u, p)
+  if (!u.aggro && d < ai.aggro && see) u.aggro = true
   if (u.aggro && Math.hypot(u.homeX - u.m.x, u.homeY - u.m.y) > ai.leash) {
-    Object.assign(u, { aggro: false, returning: true })
-    return toward(u.homeX, u.homeY)
+    Object.assign(u, { aggro: false, returning: true, target: undefined })
+    return toward(u, u.homeX, u.homeY)
   }
-  if (!u.aggro) return none
+  if (!u.aggro) return NONE
 
   const chase = (): Intent => {
-    // Straight at the player when the way is clear and close; otherwise follow the flow field.
-    if (sees && dist < 48) return toward(p.m.x, p.m.y)
-    const dir = w.flow && flowDir(w.flow, w.map, u.m.x, u.m.y)
-    return dir ? { x: dir[0], y: dir[1], dodge: false } : toward(p.m.x, p.m.y)
+    // Straight at the target when the way is clear and close; otherwise follow the flow field.
+    if ((see && d < 48) || p !== w.player) return toward(u, p.m.x, p.m.y)
+    return pathToPlayer(w, u)
   }
   const skill = SKILLS[ai.skill]
   const cast = () => tryCast(w, u, ai.skill, p.m.x, p.m.y - BODY)
 
   if (ai.type === 'melee') {
-    if (sees && dist <= skill.range + p.def.radius + u.def.radius) cast()
+    if (see && d <= skill.range + p.def.radius + u.def.radius) cast()
     return chase()
   }
   if (ai.type === 'boss') {
     // Rotation by situation: slam up close, fan at range, charge to close distance.
     const ready = (id: SkillId) => (u.cooldowns[id] ?? 0) <= 0
-    if (dist < 64 && ready('boss_slam')) tryCast(w, u, 'boss_slam', p.m.x, p.m.y - BODY)
-    else if (sees && ready('boss_fan')) tryCast(w, u, 'boss_fan', p.m.x, p.m.y - BODY)
-    else if (sees && dist > 90 && ready('charge')) tryCast(w, u, 'charge', p.m.x, p.m.y - BODY)
+    if (d < 64 && ready('boss_slam')) tryCast(w, u, 'boss_slam', p.m.x, p.m.y - BODY)
+    else if (see && ready('boss_fan')) tryCast(w, u, 'boss_fan', p.m.x, p.m.y - BODY)
+    else if (see && d > 90 && ready('charge')) tryCast(w, u, 'charge', p.m.x, p.m.y - BODY)
     return chase()
   }
   if (ai.type === 'charger') {
-    if (sees && dist <= ai.keep![1]) cast()
+    if (see && d <= ai.keep![1]) cast()
     return chase()
   }
   // ranged: hold a distance band, shoot when in sight
   const [near, far] = ai.keep!
-  if (sees && dist <= skill.range) cast()
-  if (!sees || dist > far) return chase()
-  if (dist < near) {
-    const away = toward(2 * u.m.x - p.m.x, 2 * u.m.y - p.m.y)
-    return away
+  if (see && d <= skill.range) cast()
+  if (!see || d > far) return chase()
+  if (d < near) return toward(u, 2 * u.m.x - p.m.x, 2 * u.m.y - p.m.y)
+  return NONE
+}
+
+/** Companion engagement distances (from the companion / from the player), px. */
+const ENGAGE = { aggressive: 150, defensive: 100, support: 90, follow: 0 } as const
+const LEASH = 200
+const TELEPORT = 420
+
+/** Companion AI: heal, pick a target by tactic, fight by role, else keep formation. */
+function companionIntent(w: SimWorld, u: Unit): Intent {
+  const b = u.brain!
+  const p = w.player
+  if (p.dead) return NONE
+  const dP = dist(u, p)
+  if (dP > TELEPORT) {
+    // Lost (fell behind a door, a long corridor): catch up instantly.
+    Object.assign(u.m, { x: p.m.x, y: p.m.y })
+    u.target = undefined
+    return NONE
   }
-  return none
+  const ready = (id: SkillId) => (u.cooldowns[id] ?? 0) <= 0
+  const [basic, special] = b.skills
+
+  if (b.role === 'healer' && ready('heal') && !u.action) {
+    const thr = b.tactic === 'support' ? 0.8 : 0.55
+    let hurt: Unit | null = null
+    for (const t of alive(w, 'player'))
+      if (
+        t.hp / t.stats.maxHp < thr &&
+        dist(u, t) <= SKILLS.heal.range &&
+        (!hurt || t.hp / t.stats.maxHp < hurt.hp / hurt.stats.maxHp)
+      )
+        hurt = t
+    if (hurt) tryCast(w, u, 'heal', hurt.m.x, hurt.m.y - BODY, hurt.id)
+  }
+
+  if (dP > LEASH) {
+    u.target = undefined
+    return pathToPlayer(w, u)
+  }
+
+  // Keep the current target while it is alive and not dragging us away from the player.
+  const foes = alive(w, 'enemy')
+  let t = foes.find((e) => e.id === u.target && dist(e, p) < LEASH) ?? null
+  if (!t) {
+    const threat = (e: Unit) =>
+      e.target === p.id || e.target === u.id || (e.target !== undefined && e.aggro)
+    const wants = (e: Unit) =>
+      b.tactic === 'aggressive'
+        ? dist(u, e) < ENGAGE.aggressive && (e.aggro || dist(e, p) < ENGAGE.aggressive)
+        : b.tactic === 'follow'
+          ? e.target === u.id
+          : dist(e, p) < ENGAGE[b.tactic] || (threat(e) && dist(e, p) < LEASH * 0.6)
+    let bestScore = Infinity
+    for (const e of foes) {
+      if (!wants(e) || !sees(w, u, e)) continue
+      const score = dist(u, e) - (b.focusElites && e.elite ? 1000 : 0)
+      if (score < bestScore) [t, bestScore] = [e, score]
+    }
+  }
+  u.target = t?.id
+
+  if (t) {
+    const d = dist(u, t)
+    const see = sees(w, u, t)
+    const near = (r: number) => foes.filter((e) => dist(u, e) < r).length
+    const aim = () => [t!.m.x, t!.m.y - BODY] as const
+    if (b.role === 'tank' && ready(special) && (near(50) >= 2 || t.target === p.id))
+      tryCast(w, u, special, ...aim())
+    if (b.role === 'fighter' && ready(special) && near(SKILLS[special].range + 8) >= 2)
+      tryCast(w, u, special, ...aim())
+    if (b.role === 'archer' && ready(special) && see && d <= SKILLS[special].range)
+      tryCast(w, u, special, ...aim())
+    const s = SKILLS[basic]
+    if (b.role === 'tank' || b.role === 'fighter') {
+      if (see && d <= s.range + t.def.radius + u.def.radius) tryCast(w, u, basic, ...aim())
+      return see ? toward(u, t.m.x, t.m.y) : pathToPlayer(w, u)
+    }
+    // Ranged: hold a band; support healers also stay close to the player.
+    if (see && d <= s.range) tryCast(w, u, basic, ...aim())
+    if (b.tactic === 'support' && dP > 56) return pathToPlayer(w, u)
+    if (!see || d > 130) return see ? toward(u, t.m.x, t.m.y) : pathToPlayer(w, u)
+    if (d < 56) return toward(u, 2 * u.m.x - t.m.x, 2 * u.m.y - t.m.y)
+    return NONE
+  }
+
+  // Formation: behind the player, one slot each side.
+  const [fx, fy] = DIR_VEC[p.m.facing]
+  const side = b.slot === 0 ? 1 : -1
+  const gx = p.m.x - fx * 20 - fy * 14 * side
+  const gy = p.m.y - fy * 16 + fx * 12 * side
+  const g = Math.hypot(gx - u.m.x, gy - u.m.y)
+  if (g < 6) return NONE
+  if (!sees(w, u, p)) return pathToPlayer(w, u)
+  return toward(u, gx, gy, Math.min(1, g / 24))
 }
 
 /** Pushes overlapping enemies apart (and off the player) so packs don't stack into one sprite. */
 // shortcut: O(n²) over live units; fine for tens of units, add a spatial hash when rooms hold 100+.
 function separate(w: SimWorld) {
-  const units = w.units.filter((u) => !u.dead)
+  const units = w.units.filter((u) => !u.dead && !u.downed)
   for (let i = 0; i < units.length; i++)
     for (let j = i + 1; j < units.length; j++) {
       const a = units[i]!
       const b = units[j]!
-      if (a.team === 'player' && b.team === 'player') continue
       const dx = b.m.x - a.m.x
       const dy = b.m.y - a.m.y
       const d = Math.hypot(dx, dy)
       const overlap = a.def.radius + b.def.radius - d
       if (overlap <= 0) continue
       const [nx, ny] = d > 0.01 ? [dx / d, dy / d] : [1, 0]
-      // Only enemies get pushed; the player is never shoved around by bodies.
-      const pa = a.team === 'player' ? 0 : b.team === 'player' ? 1 : 0.5
+      // The player is never shoved around by bodies; everyone else splits the push.
+      const pa = a === w.player ? 0 : b === w.player ? 1 : 0.5
       moveBox(w.map, a.m, -nx * overlap * pa, -ny * overlap * pa)
       moveBox(w.map, b.m, nx * overlap * (1 - pa), ny * overlap * (1 - pa))
     }
@@ -534,6 +739,10 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
 
   for (const u of w.units) {
     if (u.dead) continue
+    if (u.downed) {
+      stepDowned(w, u, input, dt)
+      continue
+    }
     for (const id in u.cooldowns) u.cooldowns[id as SkillId]! -= dt
     u.hp = Math.min(u.stats.maxHp, u.hp + u.stats.hpRegen * dt)
     u.dotAcc += tickStatuses(u.statuses, dt)
@@ -556,7 +765,7 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
     if (u === p) {
       if (input.skill) tryCast(w, u, input.skill, input.aimX, input.aimY)
       intent = input
-    } else intent = enemyIntent(w, u)
+    } else intent = u.brain ? companionIntent(w, u) : enemyIntent(w, u)
     moveUnit(w, u, intent, dt)
     updateAction(w, u, dt)
 
@@ -582,7 +791,14 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
     }
 
   for (const u of w.units) {
-    if (u.dead || u.hp > 0) continue
+    if (u.dead || u.downed || u.hp > 0) continue
+    if (u.brain) {
+      Object.assign(u, { downed: true, hp: 0, action: null, downT: 0, reviveT: 0, statuses: [] })
+      u.kbX = u.kbY = 0
+      for (const e of w.units) if (e.target === u.id) e.target = undefined
+      w.events.push({ type: 'downed', unit: u.id })
+      continue
+    }
     Object.assign(u, { dead: true, action: null })
     w.events.push({
       type: 'death',
@@ -627,14 +843,28 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
   }
 }
 
-/** Applies new player stats (gear/level change), keeping the same health fraction. */
-export function setPlayerStats(w: SimWorld, stats: CombatStats) {
+/** Downed companion: recovers once no enemy hunts nearby, or when the player holds interact. */
+function stepDowned(w: SimWorld, u: Unit, input: PlayerInput, dt: number) {
   const p = w.player
-  const frac = p.hp / p.stats.maxHp
-  p.stats = stats
-  p.m.speed = stats.speed
-  if (!p.dead) p.hp = Math.max(1, Math.round(frac * stats.maxHp))
+  const danger = alive(w, 'enemy').some((e) => e.aggro && dist(e, u) < 160)
+  u.downT = danger ? 0 : (u.downT ?? 0) + dt
+  const helping = !!input.revive && !p.dead && dist(p, u) < REVIVE_RANGE
+  u.reviveT = helping ? (u.reviveT ?? 0) + dt : 0
+  if (u.reviveT >= REVIVE_TIME || u.downT >= DOWNED_RECOVER) {
+    revive(u, u.reviveT >= REVIVE_TIME ? 0.5 : 0.3)
+    w.events.push({ type: 'revive', unit: u.id })
+  }
 }
+
+/** Applies new stats (gear/level change), keeping the same health fraction. */
+export function setUnitStats(u: Unit, stats: CombatStats) {
+  const frac = u.hp / u.stats.maxHp
+  u.stats = stats
+  u.m.speed = stats.speed
+  if (!u.dead && !u.downed) u.hp = Math.max(1, Math.round(frac * stats.maxHp))
+}
+
+export const setPlayerStats = (w: SimWorld, stats: CombatStats) => setUnitStats(w.player, stats)
 
 /** Removes and returns the drops within `radius` of (x, y) that `accept` takes. */
 export function pickUpDrops(

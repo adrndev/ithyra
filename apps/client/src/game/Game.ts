@@ -8,6 +8,31 @@ import {
   TextureSource,
 } from 'pixi.js'
 import {
+  activeParty,
+  addCompanion,
+  BOND_PER_KILL,
+  CHARM_PRICE,
+  COMPANION_CLASSES,
+  companionStats,
+  dismissCompanion,
+  equipCompanion,
+  gainBond,
+  gainCompanionXp,
+  giveGift,
+  hireMercenary,
+  PETS,
+  PET_PICKUP,
+  rankTalent as rankCompanionTalent,
+  refreshTavern,
+  setUnitStats,
+  TAME_HP,
+  toggleParty,
+  unequipCompanion,
+  type Companion,
+  type CompanionBrain,
+  type CompSlot,
+  type PetKind,
+  type Tactic,
   addToBag,
   buyBack,
   buyItem,
@@ -38,6 +63,7 @@ import {
   RARITIES,
   RARITY,
   setPlayerStats,
+  DIR_VEC,
   spendAttr,
   unequip,
   xpToNext,
@@ -125,6 +151,11 @@ interface DropView {
   born: number
 }
 
+const brainOf = (c: Companion, slot: number): CompanionBrain => {
+  const cls = COMPANION_CLASSES[c.cls]
+  return { role: cls.role, tactic: c.tactic, focusElites: c.focusElites, skills: cls.skills, slot }
+}
+
 const hexRgb = (hex: string) =>
   [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255) as [number, number, number]
 
@@ -177,6 +208,18 @@ export interface HudSnapshot {
   /** Location label: 'Mossvale' or 'Crypt · Floor 2'. */
   place: string
   boss: { name: string; hp: number; maxHp: number } | null
+  party: {
+    id: string
+    name: string
+    portrait: string
+    level: number
+    hp: number
+    maxHp: number
+    downed: boolean
+    /** Revive progress 0..1 while the player holds F. */
+    revive: number
+  }[]
+  pet: string | null
   /** Remaining cooldown fraction per player skill, 0 = ready. */
   cooldowns: Record<string, number>
   player: { x: number; y: number; tx: number; ty: number; state: string; facing: string }
@@ -213,6 +256,9 @@ export class Game {
   private views = new Map<number, View>()
   private projectiles = new Map<number, Sprite>()
   private npcs: View[] = []
+  /** Companion id → its unit in the current level. */
+  private companionUnits = new Map<string, Unit>()
+  private pet: { view: View; x: number; y: number } | null = null
   char: Character = createCharacter()
   stats: CombatStats = computeStats(this.char)
   /** Called whenever the character sheet changes (inventory, level, points). */
@@ -331,6 +377,8 @@ export class Game {
     this.npcs = []
     this.props = []
     this.npcViews.clear()
+    this.companionUnits.clear()
+    this.pet = null
     for (const m of this.markers.values()) m.destroy()
     this.markers.clear()
     this.entityLayer.removeChildren().forEach((c) => c.destroy({ children: true }))
@@ -402,7 +450,7 @@ export class Game {
     this.applyStats()
     this.sim.player.hp = Math.min(this.sim.player.stats.maxHp, prevHp) // health carries between floors
     for (const o of map.objects) {
-      if (o.type === 'npc') {
+      if (o.type === 'npc' && !this.char.companions.some((c) => c.id === o.name)) {
         const v = this.makeView('npc', o.x, o.y)
         this.npcs.push(v)
         this.npcViews.set(o.name, v)
@@ -415,6 +463,8 @@ export class Game {
     }
     for (const c of this.sim.chests)
       this.addProp('chest', `chest_${c.tier}`, c.x, c.y).chestId = c.id
+    this.spawnParty()
+    this.spawnPet()
     this.explored = new Uint8Array(map.width * map.height)
     this.minimap.width = map.width * 2
     this.minimap.height = map.height * 2
@@ -423,6 +473,7 @@ export class Game {
     this.levelId = id
     if (id.kind === 'dungeon') this.quest({ type: 'depth', depth: id.depth })
     else this.refreshDaily()
+    this.emitCharacter() // the UI snapshot must include today's bounties, stock and tavern
     this.loading = false
     this.onToast(
       id.kind === 'dungeon'
@@ -509,6 +560,7 @@ export class Game {
     }
     if (this.stockDay !== day)
       [this.stock, this.stockDay] = [vendorStock(day, this.char.level), day]
+    refreshTavern(this.char, day)
   }
 
   private updateNear() {
@@ -569,8 +621,13 @@ export class Game {
         : near
           ? this.props.find((pr) => pr.kind === near.kind)!.sprite.position
           : null
-    this.prompt.visible = !!at && !this.sim.player.dead
-    if (at) this.prompt.position.set(Math.round(at.x + 12), Math.round(at.y - 18))
+    const pm = this.sim.player.m
+    const fallen = [...this.companionUnits.values()].find(
+      (u) => u.downed && Math.hypot(u.m.x - pm.x, u.m.y - pm.y) < 22,
+    )
+    const spot = fallen ? this.views.get(fallen.id)?.root.position : at
+    this.prompt.visible = !!spot && !this.sim.player.dead
+    if (spot) this.prompt.position.set(Math.round(spot.x + 12), Math.round(spot.y - 18))
   }
 
   // --- API for town panels ---
@@ -583,6 +640,17 @@ export class Game {
     if (!q) return
     const res = turnInQuest(this.char, q, this.overworldUrl)
     if (!res) return
+    if (res.companion) {
+      // The story companion leaves their spot in town and joins the party.
+      const v = this.npcViews.get(res.companion.id)
+      if (v) {
+        this.npcs = this.npcs.filter((x) => x !== v)
+        v.root.destroy({ children: true })
+        this.npcViews.delete(res.companion.id)
+      }
+      this.spawnParty()
+      this.onToast(`${res.companion.name} joins your company!`, 'reward')
+    }
     if (res.levels) {
       this.applyStats()
       this.sim.player.hp = this.sim.player.stats.maxHp
@@ -665,6 +733,7 @@ export class Game {
       this.potionCd = Math.max(0, this.potionCd - dt)
       this.fullMsgCd = Math.max(0, this.fullMsgCd - dt)
       if (i.consume('potion')) this.drinkPotion()
+      if (i.consume('tame')) this.tame()
       if (this.sim.player.dead && (this.deathTimer -= dt) <= 0) {
         if (this.levelId.kind === 'dungeon') {
           // Dying in a dungeon ends the run: back to town at full health.
@@ -710,6 +779,7 @@ export class Game {
         aimX,
         aimY,
         skill,
+        revive: i.isDown('interact'),
       },
       SIM_DT,
     )
@@ -730,7 +800,8 @@ export class Game {
     if (p.dead) return
     let changed = false
     let full = false
-    const taken = pickUpDrops(this.sim, p.m.x, p.m.y, PICKUP_RADIUS, (d) => {
+    const radius = PICKUP_RADIUS + (this.char.pet ? PET_PICKUP : 0)
+    const taken = pickUpDrops(this.sim, p.m.x, p.m.y, radius, (d) => {
       if (DROP_TTL - d.ttl < PICKUP_DELAY) return false // let fresh loot be seen before it's grabbed
       if (d.loot.kind !== 'item') return true
       if (addToBag(this.char, d.loot.item)) return true
@@ -770,7 +841,179 @@ export class Game {
   private applyStats() {
     this.stats = computeStats(this.char)
     setPlayerStats(this.sim, this.stats)
+    activeParty(this.char).forEach((c, slot) => {
+      const u = this.companionUnits.get(c.id)
+      if (!u) return
+      setUnitStats(u, companionStats(c))
+      u.brain = brainOf(c, slot)
+    })
     this.emitCharacter()
+  }
+
+  // --- companions & pet ---
+  /** (Re)creates the active party's units next to the player, at full health. */
+  private spawnParty() {
+    for (const u of this.companionUnits.values()) {
+      this.sim.units = this.sim.units.filter((x) => x !== u)
+      this.views.get(u.id)?.root.destroy({ children: true })
+      this.views.delete(u.id)
+    }
+    this.companionUnits.clear()
+    const p = this.sim.player.m
+    activeParty(this.char).forEach((c, slot) => {
+      const cls = COMPANION_CLASSES[c.cls]
+      const x = p.x + (slot === 0 ? -14 : 14)
+      const y = isSolid(this.level.map, Math.floor(x / 16), Math.floor((p.y + 10) / 16))
+        ? p.y
+        : p.y + 10
+      const u = addCompanion(this.sim, cls.unit, x, y, companionStats(c), brainOf(c, slot))
+      this.companionUnits.set(c.id, u)
+    })
+  }
+
+  private spawnPet() {
+    this.pet?.view.root.destroy({ children: true })
+    this.pet = null
+    const pet = this.char.pet
+    if (!pet) return
+    const p = this.sim.player.m
+    const view = this.makeView(pet.kind as CharKey, p.x, p.y)
+    view.root.scale.set(0.55)
+    this.pet = { view, x: p.x, y: p.y }
+  }
+
+  private renderPet(dt: number) {
+    const pet = this.pet
+    if (!pet) return
+    const p = this.views.get(this.sim.player.id)!.root.position
+    const [fx, fy] = DIR_VEC[this.sim.player.m.facing]
+    const tx = p.x - fx * 12 + 10
+    const ty = p.y - fy * 10 + 4
+    const dx = tx - pet.x
+    const dy = ty - pet.y
+    const d = Math.hypot(dx, dy)
+    const k = d > 200 ? 1 : Math.min(1, dt * 5)
+    pet.x += dx * k
+    pet.y += dy * k
+    pet.view.root.position.set(Math.round(pet.x), Math.round(pet.y))
+    pet.view.root.zIndex = pet.y
+    const facing =
+      Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
+    this.animate(pet.view, d > 3 ? 'walk' : 'idle', d > 3 ? facing : 'down', -1, dt)
+  }
+
+  /** G: tame the nearest weakened slime or boar with a Taming Charm. */
+  private tame() {
+    const p = this.sim.player
+    if (p.dead) return
+    if (this.char.charms <= 0) return this.onToast('You need a Taming Charm. Tobin sells them.')
+    const u = this.sim.units.find(
+      (x) =>
+        x.team === 'enemy' &&
+        !x.dead &&
+        !x.elite &&
+        x.kind in PETS &&
+        x.hp / x.stats.maxHp < TAME_HP &&
+        Math.hypot(x.m.x - p.m.x, x.m.y - p.m.y) < 40,
+    )
+    if (!u) return this.onToast('Weaken a slime or boar below a third of its health, then tame it.')
+    this.char.charms--
+    this.char.pet = { kind: u.kind as PetKind, name: PETS[u.kind as PetKind].name }
+    u.dead = true // leaves quietly: no death event, no loot
+    this.views.get(u.id)?.root.destroy({ children: true })
+    this.views.delete(u.id)
+    this.fx.sparks(u.m.x, u.m.y - 6, [0.6, 1, 0.7], 30, 60, -40, 0.8)
+    this.fx.ring(u.m.x, u.m.y - 4, 4, 24, [0.6, 1, 0.7], 0.5)
+    this.spawnPet()
+    this.onToast(`Tamed a ${this.char.pet.name}!`, 'reward')
+    this.applyStats()
+  }
+
+  /** Kill xp and bond for everyone in the party. */
+  private partyKill(xp: number) {
+    let changed = false
+    for (const c of activeParty(this.char)) {
+      const u = this.companionUnits.get(c.id)
+      if (!u || u.downed) continue
+      if (gainCompanionXp(c, xp, this.char.level)) {
+        changed = true
+        this.fx.sparks(u.m.x, u.m.y - 10, [1, 0.85, 0.4], 24, 60, -40, 0.8)
+        this.onToast(`${c.name} reached level ${c.level}`, 'reward')
+      }
+      if (gainBond(c, BOND_PER_KILL)) {
+        changed = true
+        this.onToast(`Bond with ${c.name}: ${c.bond}`, 'reward')
+      }
+    }
+    // Companions resting at the tavern still earn half ("camp xp", GDD 5.2).
+    for (const c of this.char.companions)
+      if (!this.char.party.includes(c.id)) gainCompanionXp(c, xp * 0.5, this.char.level)
+    if (changed) this.applyStats()
+  }
+
+  private companionOf(unitId: number): Companion | undefined {
+    for (const [id, u] of this.companionUnits)
+      if (u.id === unitId) return this.char.companions.find((c) => c.id === id)
+  }
+
+  // --- API for the party & tavern panels ---
+  private partyChanged(respawn = false) {
+    if (respawn) this.spawnParty()
+    this.applyStats()
+  }
+  hire(i: number) {
+    const m = hireMercenary(this.char, i)
+    if (m) {
+      this.onToast(`${m.name} joins your company`, 'reward')
+      this.partyChanged(true)
+    }
+  }
+  dismiss(id: string) {
+    if (dismissCompanion(this.char, id)) this.partyChanged(true)
+  }
+  toggleParty(id: string) {
+    if (toggleParty(this.char, id)) this.partyChanged(true)
+  }
+  equipCompanion(id: string, bag: number) {
+    if (equipCompanion(this.char, id, bag)) this.partyChanged()
+  }
+  unequipCompanion(id: string, slot: CompSlot) {
+    if (unequipCompanion(this.char, id, slot)) this.partyChanged()
+  }
+  gift(id: string, bag: number) {
+    const c = this.char.companions.find((x) => x.id === id)
+    const levels = giveGift(this.char, id, bag)
+    if (levels === null || !c) return
+    this.onToast(
+      levels ? `Bond with ${c.name}: ${c.bond}` : `${c.name} appreciates the gift`,
+      'reward',
+    )
+    this.partyChanged()
+  }
+  rankTalent(id: string, talent: string) {
+    const c = this.char.companions.find((x) => x.id === id)
+    if (c && rankCompanionTalent(c, talent)) this.partyChanged()
+  }
+  setTactic(id: string, tactic: Tactic) {
+    const c = this.char.companions.find((x) => x.id === id)
+    if (c) c.tactic = tactic
+    this.partyChanged()
+  }
+  setFocusElites(id: string, on: boolean) {
+    const c = this.char.companions.find((x) => x.id === id)
+    if (c) c.focusElites = on
+    this.partyChanged()
+  }
+  buyCharm() {
+    if (this.char.gold < CHARM_PRICE) return
+    this.char.gold -= CHARM_PRICE
+    this.char.charms++
+    this.emitCharacter()
+  }
+  releasePet() {
+    this.char.pet = null
+    this.spawnPet()
+    this.applyStats()
   }
 
   private emitCharacter() {
@@ -813,7 +1056,7 @@ export class Game {
     const p = this.sim.player
     switch (e.type) {
       case 'hit': {
-        const toPlayer = e.target === p.id
+        const toPlayer = e.target === p.id || !!this.companionOf(e.target)
         fx.number(
           e.x,
           e.y,
@@ -849,6 +1092,7 @@ export class Game {
           fx.shake(0.8)
         } else {
           this.grantXp(e.xp)
+          this.partyKill(e.xp)
           this.quest({ type: 'kill', kind: e.kind, elite: e.elite })
           if (e.kind === 'boss') this.quest({ type: 'boss' })
           this.views.get(e.unit)?.root.destroy({ children: true })
@@ -891,6 +1135,22 @@ export class Game {
         )
         break
       }
+      case 'heal': {
+        fx.number(e.x, e.y, e.amount, 'heal')
+        fx.sparks(e.x, e.y, [0.45, 1, 0.55], 14, 30, -50, 0.6)
+        fx.flash(e.x, e.y, [0.45, 1, 0.55], 40, 0.7, 0.3)
+        break
+      }
+      case 'downed': {
+        const c = this.companionOf(e.unit)
+        if (c) this.onToast(`${c.name} is down! Stand close and hold F`)
+        break
+      }
+      case 'revive': {
+        const u = this.sim.units.find((x) => x.id === e.unit)
+        if (u) fx.sparks(u.m.x, u.m.y - 8, [1, 0.95, 0.6], 20, 50, -40, 0.7)
+        break
+      }
       case 'chest': {
         if (!e.chest.mimic) this.quest({ type: 'chest' })
         break
@@ -907,6 +1167,7 @@ export class Game {
   private render(alpha: number, dt: number) {
     for (const u of this.sim.units) this.renderUnit(u, this.viewOf(u), alpha, dt)
     for (const v of this.npcs) this.animate(v, 'idle', 'down', -1, dt)
+    this.renderPet(dt)
     this.renderProjectiles(dt)
     this.renderDrops()
     this.updateCamera(dt)
@@ -991,6 +1252,12 @@ export class Game {
       )
     v.flashT = Math.max(0, v.flashT - dt)
     v.flash.alpha = v.flashT > 0 ? 1 : 0
+    // Downed companions lie on their side, greyed out, centered on where they fell.
+    const [bw, bh] = characters[v.char].body
+    v.body.angle = v.flash.angle = u.downed ? 90 : 0
+    v.body.position.set(u.downed ? -bh / 2 : 0, u.downed ? -bw / 2 : 0)
+    v.flash.position.copyFrom(v.body.position)
+    if (u.downed) v.body.tint = 0x8080a0
   }
 
   /** frame >= 0 pins a frame (attacks); -1 = time-based animation. */
@@ -1225,6 +1492,24 @@ export class Game {
 
   private drawHpBars() {
     const g = this.hpBars.clear()
+    for (const u of this.companionUnits.values()) {
+      const v = this.views.get(u.id)
+      if (!v) continue
+      const [bw, bh] = characters[v.char].body
+      const x = v.root.x - 7
+      if (u.downed) {
+        // Revive progress while the player holds F next to them, just above the lying body.
+        if (!u.reviveT) continue
+        const y = v.root.y - bw - 6
+        g.rect(x - 1, y - 1, 16, 4).fill(0x1a0f0a)
+        g.rect(x, y, Math.max(1, Math.round((14 * u.reviveT) / 1.5)), 2).fill(0xffe070)
+        continue
+      }
+      const top = v.root.y - bh - 5
+      if (u.hp >= u.stats.maxHp) continue
+      g.rect(x - 1, top - 1, 16, 4).fill(0x0a1a0f)
+      g.rect(x, top, Math.max(1, Math.round((14 * u.hp) / u.stats.maxHp)), 2).fill(0x50d070)
+    }
     for (const u of this.sim.units) {
       if (u.team !== 'enemy' || u.dead) continue
       const v = this.views.get(u.id)!
@@ -1327,6 +1612,20 @@ export class Game {
         const b = this.sim.units.find((u) => u.def.ai?.type === 'boss' && !u.dead)
         return b ? { name: 'The Bone Warden', hp: Math.ceil(b.hp), maxHp: b.stats.maxHp } : null
       })(),
+      party: activeParty(this.char).map((c) => {
+        const u = this.companionUnits.get(c.id)
+        return {
+          id: c.id,
+          name: c.name,
+          portrait: COMPANION_CLASSES[c.cls].portrait,
+          level: c.level,
+          hp: Math.max(0, Math.ceil(u?.hp ?? 0)),
+          maxHp: u?.stats.maxHp ?? 1,
+          downed: !!u?.downed,
+          revive: (u?.reviveT ?? 0) / 1.5,
+        }
+      }),
+      pet: this.char.pet?.name ?? null,
       cooldowns: Object.fromEntries(
         PLAYER_SKILLS.map((id) => {
           const full = SKILLS[id].cooldown * (1 - pu.stats.cdr) * (pu.stats.skill[id]?.cd ?? 1)

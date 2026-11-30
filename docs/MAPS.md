@@ -42,7 +42,7 @@ Tileset tile property **`terrain`** (string) opts a tile into per-pixel edge ble
 | Class (Type) | Name | Meaning |
 |---|---|---|
 | `spawn` | `player` | Player start. **Required.** Use a point object; it marks the feet position. |
-| `npc` | `elder` / `guard` / `trader` / `smith` / `fisher` | Town NPC; behavior and dialogue from `shared/data/npcs.ts`. |
+| `npc` | `elder` / `guard` / `trader` / `smith` / `fisher` / `innkeeper` / `brann` / `lys` | Town NPC; behavior and dialogue from `shared/data/npcs.ts`. `innkeeper` runs the tavern (mercenaries); `brann`/`lys` are story companions and vanish from the map once recruited. |
 | `board` | any | Bounty board (F opens daily bounties). |
 | `stash` | any | Stash chest (F opens the stash). |
 | `prop` | pxl sprite name (e.g. `anvil`) | Decorative prop drawn from the art sheets. |

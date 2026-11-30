@@ -18,8 +18,9 @@ export const useGameStore = defineStore('game', {
     /** Open conversation (NPC or bounty board). */
     talk: null as Interactable | null,
     /** Open town screen. */
-    screen: null as null | 'shop' | 'smith' | 'stash',
+    screen: null as null | 'shop' | 'smith' | 'stash' | 'tavern',
     journal: false,
+    party: false,
     toastKind: 'info' as 'info' | 'reward',
   }),
   actions: {

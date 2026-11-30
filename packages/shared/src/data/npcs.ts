@@ -4,7 +4,7 @@ export interface NpcDef {
   title: string
   /** pxl portrait key (art/town.px.js). */
   portrait: string
-  role: 'quests' | 'vendor' | 'smith' | 'bounty' | 'chatter'
+  role: 'quests' | 'vendor' | 'smith' | 'bounty' | 'chatter' | 'tavern'
   greeting: string
   /** Flavor lines picked at random after the greeting. */
   lines: string[]
@@ -62,6 +62,31 @@ export const NPCS = {
       'Saw something glowing under the lake last night.',
       'Patience, Wayfarer. The lake gives to those who wait.',
     ],
+  },
+  innkeeper: {
+    name: 'Mags',
+    title: 'The Sleepy Lantern',
+    portrait: 'portrait_innkeeper',
+    role: 'tavern',
+    greeting: 'Swords for hire, ale for the rest. Pick your company, Wayfarer.',
+    lines: ['New faces drift in every dawn.', 'Treat them well and they stick around.'],
+  },
+  // Story companions wait in town until recruited (quests c1, c2).
+  brann: {
+    name: 'Brann',
+    title: 'Dwarven Shieldbearer',
+    portrait: 'portrait_brann',
+    role: 'quests',
+    greeting: 'Stone does not move. Neither do I.',
+    lines: ['My shield has outlived three kings.', 'Boars. Hate boars.'],
+  },
+  lys: {
+    name: 'Lys',
+    title: 'Elven Ranger',
+    portrait: 'portrait_lys',
+    role: 'quests',
+    greeting: 'Quietly, Wayfarer. Something listens beneath this town.',
+    lines: ['Arrows do not miss. Archers do.', 'The crypt air smells of old magic.'],
   },
 } as const satisfies Record<string, NpcDef>
 export type NpcId = keyof typeof NPCS

@@ -38,6 +38,66 @@ sprite("portrait_fisher", { w: 32, h: 32 }, ...bust("u", "k"),
   poly([2, 10, 16, 4, 30, 10, 26, 11, 6, 11], "y"), poly([9, 9, 10, 3, 22, 3, 23, 9], "y"),
   hline(9, 8, 15, "Y"), hline(3, 10, 27, "Y"), dither(11, 16, 10, 5, "c", "e", 0.5), hline(15, 18, 3, "t"))
 
+// Companions (Phase 8)
+sprite("portrait_brann", { w: 32, h: 32 }, ...bust("M", "m"),
+  // dwarf: wide braided red-brown beard down to the chest, horned iron cap, broad pauldrons
+  poly([8, 11, 9, 5, 16, 2, 23, 5, 24, 11], "m"), poly([9, 10, 10, 6, 16, 3, 22, 6, 23, 10], "M"), hline(9, 4, 14, "s"),
+  line(8, 9, 4, 4, "e", 2), line(24, 9, 28, 4, "e", 2), px(4, 3, "E"), px(28, 3, "E"),
+  poly([9, 15, 23, 15, 24, 22, 19, 29, 13, 29, 8, 22], "r"), poly([10, 16, 22, 16, 22, 21, 18, 27, 14, 27, 10, 21], "o"),
+  vline(13, 22, 6, "y"), vline(19, 22, 6, "y"), hline(14, 17, 5, "R"), px(13, 13, "k"), px(19, 13, "k"),
+  rect(2, 25, 7, 5, "s"), rect(23, 25, 7, 5, "s"), hline(2, 25, 7, "w"), hline(23, 25, 7, "w"))
+
+sprite("portrait_lys", { w: 32, h: 32 }, ...bust("g", "G"),
+  // elf: long silver-blond hair, pointed ears, green hood down on the shoulders, quiver strap
+  poly([7, 24, 8, 8, 16, 3, 24, 8, 25, 24, 22, 12, 10, 12], "E"), hline(11, 5, 10, "w"), vline(9, 13, 10, "e"), vline(23, 13, 10, "e"),
+  poly([5, 13, 8, 12, 8, 16], "c"), poly([27, 13, 24, 12, 24, 16], "c"), px(5, 13, "C"), px(27, 13, "C"),
+  px(13, 13, "g"), px(19, 13, "g"), hline(15, 18, 3, "C"),
+  line(9, 32, 21, 25, "l", 1), rect(22, 22, 3, 3, "y"))
+
+sprite("portrait_innkeeper", { w: 32, h: 32 }, ...bust("q", "R"),
+  // plump innkeeper: auburn bun, rosy cheeks, apron collar, tankard
+  circ(16, 4, 4, "r"), poly([8, 14, 9, 7, 16, 5, 23, 7, 24, 14, 21, 9, 11, 9], "r"), px(15, 2, "o"),
+  px(11, 16, "Q"), px(21, 16, "Q"), hline(14, 18, 5, "t"),
+  poly([10, 32, 12, 26, 20, 26, 22, 32], "E"),
+  rect(25, 23, 5, 7, "s"), rect(26, 24, 3, 5, "y"), hline(25, 22, 5, "w"))
+
+sprite("portrait_merc_fighter", { w: 32, h: 32 }, ...bust("u", "m"),
+  // sellsword: short black hair, scar, leather collar, steel gorget
+  poly([9, 12, 10, 6, 16, 4, 22, 6, 23, 12, 21, 8, 11, 8], "k"), line(19, 10, 21, 15, "Q", 1),
+  rect(11, 24, 10, 3, "M"), hline(11, 24, 10, "s"))
+
+sprite("portrait_merc_archer", { w: 32, h: 32 }, ...bust("G", "g"),
+  // bowhand: brown hood up, feather, bow stave over the shoulder
+  poly([7, 22, 8, 7, 16, 2, 24, 7, 25, 22, 22, 10, 10, 10], "l"), hline(10, 4, 12, "n"),
+  line(26, 2, 29, 9, "E", 1), px(28, 3, "Q"),
+  line(4, 30, 8, 18, "b", 1), line(8, 18, 6, 10, "b", 1))
+
+sprite("portrait_merc_cleric", { w: 32, h: 32 }, ...bust("E", "e"),
+  // hedge cleric: white cowl, gold circlet with a gem, holy symbol
+  poly([7, 24, 8, 8, 16, 2, 24, 8, 25, 24, 22, 11, 10, 11], "E"), hline(10, 9, 13, "y"), px(16, 9, "U"),
+  vline(16, 25, 5, "y"), hline(14, 27, 5, "y"))
+
+// --- companion & pet UI icons (16×16) ------------------------------------------
+sprite("bond_heart", { outline: "k" }, `
+  .QQ.QQ.
+  QaQQQQQ
+  QaQQQQQ
+  QQQQQQq
+  .QQQQq.
+  ..QQq..
+  ...q...`)
+sprite("charm", { w: 16, h: 16 },
+  // taming charm: a bone token on a cord, a green leaf rune
+  line(4, 1, 8, 5, "l", 1), line(12, 1, 8, 5, "l", 1),
+  circ(8, 9, 5, "k"), circ(8, 9, 4, "e"), circ(8, 9, 3, "E"),
+  line(6, 11, 10, 7, "g", 1), px(8, 9, "G"), px(7, 8, "G"), px(9, 10, "G"))
+sprite("paw", { outline: "k" }, `
+  .n.n.
+  n.n.n
+  .nnn.
+  nnnnn
+  .nnn.`)
+
 // --- quest markers (above NPC heads) -----------------------------------------
 sprite("marker_quest", { outline: "k" }, `
   zy
@@ -98,4 +158,4 @@ sprite("scrap", { w: 16, h: 16, outline: "k" },
   line(2, 6, 9, 2, "r", 2), px(8, 2, "o"),
   ring(11, 8, 3, "m"), circ(11, 8, 1, "M"), px(10, 5, "w"), px(5, 10, "w"))
 
-sheet("town", ["portrait_*", "marker_*", "prompt_f", "bounty_board", "stash", "anvil", "scrap"], { pad: 1 })
+sheet("town", ["portrait_*", "marker_*", "prompt_f", "bounty_board", "stash", "anvil", "scrap", "bond_heart", "charm", "paw"], { pad: 1 })

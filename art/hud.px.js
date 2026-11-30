@@ -59,6 +59,8 @@ sprite("bar", { w: 24, h: 12 },
 sprite("fill_hp", { w: 2, h: 6 }, grid(0, 0, "aa\nQQ\nQQ\nqq\nqq\nRR"))
 sprite("fill_xp", { w: 2, h: 6 }, grid(0, 0, "zz\nyy\nyy\nYY\nYY\nDD"))
 sprite("fill_boss", { w: 2, h: 6 }, grid(0, 0, "PP\npp\npp\nqq\nqq\nRR"))
+sprite("fill_bond", { w: 2, h: 6 }, grid(0, 0, "PP\naa\naa\nQQ\nQQ\nqq"))
+sprite("fill_ally", { w: 2, h: 6 }, grid(0, 0, "hh\nGG\nGG\ngg\ngg\nkk"))
 sprite("fill_cd", { w: 2, h: 2 }, grid(0, 0, "j.\n.j"))
 
 // Key badge: 9×9, slice 3. Little stone keycap.
@@ -121,5 +123,12 @@ for (const base of ["iron_sword", "wooden_shield", "leather_cap", "leather_vest"
   "leather_boots", "cord_belt", "bone_amulet", "copper_ring", "tin_lantern"])
   sprite("ghost_" + base, { base, swap: GHOST })
 
-sheet("hud", ["panel", "title", "slot", "slot_equip", "bar", "fill_*", "key", "btn_*", "tooltip", "banner*",
+// Text button: 12×12, slice 4. Raised plum face in a brass rim; hover lightens, "on" is a gold face.
+sprite("button", { w: 12, h: 12 },
+  rect(0, 0, 12, 12, "k"), rect(1, 1, 10, 10, "Y"), rect(2, 2, 8, 8, "V"),
+  hline(2, 2, 8, "i"), hline(2, 9, 8, "v"), vline(9, 3, 6, "v"), px(1, 1, "y"), px(10, 1, "y"))
+sprite("button_hover", { base: "button", swap: { V: "x", Y: "y" } })
+sprite("button_on", { base: "button", swap: { V: "Y", i: "y", v: "D", Y: "z" } })
+
+sheet("hud", ["panel", "title", "slot", "slot_equip", "bar", "fill_*", "key", "btn_*", "button*", "tooltip", "banner*",
   "divider", "gem", "badge", "skull", "ghost_*"], { pad: 1 })

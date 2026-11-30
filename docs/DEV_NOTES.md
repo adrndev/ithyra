@@ -4,6 +4,16 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 12: Phase 8 done (companions, tavern, pets)
+- Data: `shared/data/companions.ts` (classes brann/lys/fighter/archer/cleric, roles tank/fighter/archer/healer, 2×3 talents per role, traits incl. party-wide ones, bond perks, pets). Logic: `shared/companions/companions.ts` (stats, xp capped at player level, bond, gifts, gear slots weapon/armor/2 trinkets, talents with tier gates, daily tavern, hire/dismiss/party, story recruit). `partyMods()` feeds party traits + pet into the player's `computeStats` (MF/GF).
+- Sim: companions are `team: 'player'` units with a `brain`; `companionIntent` = heal (healer) → target by tactic (aggressive/defensive/support/follow, focus elites) → role fighting (tank taunts, fighter whirlwinds, archer volleys, ranged keep a band) → formation behind the player; teleport when >420 px away. Enemies now pick a target (`enemyTarget`): sticky, nearest visible party member; taunt skills (`taunt: true`) steal it. New skill kind `heal`.
+- Downed instead of dead: `downed` units are skipped by targeting/projectiles/separation; auto-revive at 30% after 6 s with no hunting enemy nearby, or the player holds F next to them for 1.5 s (50%). Events: heal, downed, revive.
+- Gotcha (again): setting hp to exactly 0 in tests doesn't down/kill — regen ticks first. Use a negative value.
+- Gotcha: Pixelify Sans' "fi" ligature looks like "A" ("Aghter"). `font-feature-settings: 'liga' 0` on body (the `font` shorthand resets `font-variant-ligatures`, not feature settings).
+- Gotcha: the UI snapshot must be re-emitted after `refreshDaily()` (tavern list was empty in the UI).
+- Kit: new `px-button` (9-slice art, `.on` state) and `fill_bond`/`fill_ally` bar fills. Portraits for Brann, Lys, Mags the innkeeper and three merc classes; icons bond_heart, charm, paw.
+- Keys: U company sheet, G tame. Visual test: `tools/visual/party.cjs`.
+
 ## 2026-11-30 — Session 11: terrain blending + rounded water (user request)
 - `apps/client/src/game/map/terrain.ts`: ground layers with `terrain` tiles are baked per pixel at load. Per pixel: cubic B-spline (5×5 tiles) weight per neighbor gid → pick terrain (value-noise wobble scaled by `terrain_rough`, skipped when one side clearly wins) → pick variant within it (noise + own-tile bonus `OWN` so lone flower tiles survive). Kernel is separable per gid (`rows`) for speed; 1px rim pass for `terrain_edge`.
 - Water: the shader no longer scans tiles. loadMap builds a per-pixel water mask (blended result) → `waterField` (exact EDT, Felzenszwalb) → texture `uWater`: R = px to shore, G = px run to north shore (reflection mirror line). Depth, foam and reflections now follow the rounded shoreline.
