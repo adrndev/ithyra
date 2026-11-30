@@ -4,6 +4,18 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 4: Phase 2 done
+- Lighting/shadows/water/bloom/grade working; quality presets on F4; time fast-forward on T.
+- **Decisions / gotchas:**
+  - Shadows via DDA grid walk in the lighting shader instead of polar shadow maps: tiles are the occluders, so it's exact, simple, single pass.
+  - Fragment shaders must declare `precision highp float;` — Pixi's default vertex uses highp and the program fails to link otherwise (and world coords need highp).
+  - App forces `preference: 'webgl'` (shaders are GLSL only; no WGSL versions).
+  - Point-light intensity × (1 − 0.8·ambient luminance), or daytime characters blow out under bloom.
+  - Lights from collision-only/hidden layers are ignored (parser).
+  - Added dependency: `pixi-filters` (bloom). Headless check needs chromium args `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
+  - Perf unknown on real GPUs (container is CPU-only).
+- **Next:** Phase 3 — combat & enemies.
+
 ## 2026-11-30 — Session 3: Phase 1 done
 - User: maps and dungeon rooms will be made in **Tiled, exported JSON**. Conventions written to `docs/MAPS.md` (keep it in sync when adding map features).
 - Shared: `world/tiled.ts` (parser, validates + gives actionable errors), `world/collision.ts` (feet-box vs tile grid), `sim/player.ts` + `sim/balance.ts`. 12 tests.

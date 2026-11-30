@@ -7,6 +7,8 @@ export const bindings = {
   dodge: ['Space'],
   pause: ['KeyP', 'Escape'],
   debug: ['F3', 'Backquote'],
+  quality: ['F4'],
+  timeFast: ['KeyT'],
 } satisfies Record<string, string[]>
 
 export type Action = keyof typeof bindings

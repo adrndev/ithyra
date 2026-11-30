@@ -22,15 +22,25 @@ Two ways, both can be combined:
 
 Characters collide with a small box at their feet (10×6 px), so they can overlap the top half of walls. That's how the top-down perspective is meant to work. Press **F3** in game to see solid tiles (red) and hitboxes (green).
 
+## Water
+Tileset tile property **`water = true`**: the tile renders as animated water (depth tint, shore foam, sparkles, and reflections of whatever stands on the shore *above* it). Water lets light through. Add `collides = true` too if it should block walking (deep water).
+
+## Lights
+- **On tiles** (torches, braziers, crystals): tileset tile property **`light`** (type *color*) makes every placed copy emit light from the tile center. Optional: `light_radius` (px, default 96), `light_intensity` (default 1), `light_flicker` (bool, default true).
+- **Free-placed:** point object of class **`light`** with optional properties `color` (color), `radius`, `intensity`, `flicker`.
+- Walls (tiles with `collides`, except water) cast shadows. Lights on a wall tile still shine out.
+- Lights fade out in daylight automatically; design night scenes with them.
+
 ## Objects (object layer, any name)
 | Class (Type) | Name | Meaning |
 |---|---|---|
 | `spawn` | `player` | Player start. **Required.** Use a point object; it marks the feet position. |
 | `npc` | any | Placeholder NPC (real NPC data in Phase 7). |
+| `light` | any | Light source, see above. |
 
 Custom properties on objects are kept, so later phases can read them (dialogue id, shop id, etc.).
 
 ## Not supported yet
 - Flipped/rotated tiles render unflipped.
-- Animated tiles (planned with water in Phase 2).
+- Tiled tile animations (water is animated by the shader instead).
 - Image layers, isometric/hex maps.

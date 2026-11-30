@@ -11,6 +11,7 @@
   "dependencies": {
     "@ithyra/shared": "workspace:*",
     "pinia": "^4.1.0",
+    "pixi-filters": "^6.1.5",
     "pixi.js": "^8.23.0",
     "vue": "^3.5.46"
   },

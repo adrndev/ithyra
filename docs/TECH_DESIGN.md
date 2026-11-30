@@ -84,20 +84,18 @@ ithyra/
 
 **Internal resolution:** 480×270 (16:9), 16×16 tiles → 30×17 tiles visible. Everything rendered into low-res render textures, then integer-upscaled (nearest) to the canvas. Sub-pixel camera smoothing via "render 1 extra tile border + shift the upscaled quad by fractional offset" to avoid jitter while staying pixel-perfect.
 
-Pass order per frame:
+As built (Phase 2), one filter chain on the world container (`apps/client/src/game/render/`):
 
-1. **Albedo pass** → `albedoRT` (480×270): tilemap layers (ground, water-bed, walls, decorations), entities y-sorted, foreground.
-2. **Normal pass (optional, quality ≥ High)** → `normalRT`: same sprites with normal-map textures (generated from sprites with a tool, e.g. Laigter, or auto-derived height from luminance). Fallback: flat normals.
-3. **Occluder pass** → `occluderRT`: walls/tall objects drawn as solid mask (from tile metadata `castsShadow`).
-4. **Shadow casting:** for each visible light (cap ~32, sorted by importance):
-   - 1D polar shadow map technique: sample `occluderRT` along rays in a light-local square → 1D distance texture (Nx1) → render light quad testing distance. Cheap, works on WebGL2, crisp pixel shadows.
-   - Lights batched into an atlas of shadow maps (one row per light).
-5. **Light accumulation** → `lightRT`: ambient (time-of-day/weather/biome color) + additive light sprites (radial falloff, color, flicker, optional cookie texture) with shadows; normal-mapped diffuse when available. Quantize light falloff into ~6 bands for pixel-art look ("stepped" lighting à la Core Keeper).
-6. **Water pass:** water tiles marked in a `waterMaskRT`. Reflection = re-render entities/props above water flipped vertically around their base line into `reflectionRT`; water shader samples it with noise-based distortion (scrolling 2 noise textures), adds depth tint, edge foam (from mask distance), caustics, specular sparkle from lights, rain ripple rings during rain. Pixel-snapped UVs to keep it pixel-art.
-7. **Composite:** `albedo * light` + emissive (glowing items, eyes, lava from `emissiveRT`).
-8. **Weather/atmosphere:** fog (noise, height-less), cloud shadows (scrolling noise multiplied into ambient), rain/snow particles (rendered at low-res, some with light interaction), lightning flash.
-9. **Post-processing:** bloom (threshold on emissive+bright, downsample chain, low-res), color grading via 3D LUT (blend between day/dusk/night/dungeon LUTs), vignette, subtle chromatic aberration on hit, screen shake offset, optional film grain / CRT-lite.
-10. **Upscale** to screen + **Vue UI** (DOM) above the canvas. Damage numbers & world-space labels rendered in Pixi at low res for consistency.
+1. **World** (tiles in cached chunks + y-sorted sprites) renders unlit into the filter input: this is the albedo.
+2. **Lighting filter** (`lighting.frag`), per low-res pixel:
+   - ambient from the time-of-day curve + up to 32 point lights (uniform array), stepped falloff;
+   - **shadows**: grid walk (Amanatides–Woo DDA) from the light's tile to the pixel's tile through a per-tile data texture (R = occluder, G = water). Exact, crisp tile shadows; no extra render passes;
+   - **water**: for water tiles, scan the tile mask for shore distance → depth tint + foam; mirror the albedo about the north shoreline with pixel-snapped noise wobble; sparkles scaled by local light.
+3. **Bloom** (pixi-filters AdvancedBloom) on bright pixels.
+4. **Grade** (`grade.frag`): time-of-day saturation + vignette.
+5. Sub-pixel camera offset via CSS translate; Vue UI on top. Debug overlay is outside the filter chain (unlit).
+
+Possible later upgrades if needed: per-pixel occluders for props/entities (occluder render texture), emissive layer, LUT grading, normal maps.
 
 **Quality presets:** Low (no shadows, no reflections, no bloom), Medium (shadows for 8 lights, reflections), High (all, 32 lights, normal maps), Ultra (more particles, higher-res light RT ×2).
 

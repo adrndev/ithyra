@@ -71,6 +71,16 @@ export interface MapObject {
   props: Record<string, unknown>
 }
 
+export interface MapLight {
+  x: number
+  y: number
+  radius: number
+  /** Linear RGB, 0..1. */
+  color: [number, number, number]
+  intensity: number
+  flicker: boolean
+}
+
 export interface GameMap {
   width: number
   height: number
@@ -79,8 +89,12 @@ export interface GameMap {
   /** Render order; `above` layers draw over entities. gid 0 = empty. */
   tileLayers: { name: string; gids: number[]; above: boolean }[]
   objects: MapObject[]
-  /** 1 = blocks movement, indexed y * width + x. */
+  /** Per-tile flags, indexed y * width + x. */
   solid: Uint8Array
+  water: Uint8Array
+  /** Blocks light: solid and not water. */
+  occluder: Uint8Array
+  lights: MapLight[]
 }
 
 // shortcut: flip/rotate flags are stripped, so flipped tiles render unflipped; honor them when the art needs it.
@@ -91,6 +105,32 @@ const props = (list?: TiledProperty[]) =>
 
 function flatten(layers: TiledLayer[]): TiledLayer[] {
   return layers.flatMap((l) => (l.type === 'group' ? flatten(l.layers ?? []) : [l]))
+}
+
+/** Tiled colors are "#rrggbb" or "#aarrggbb" (alpha ignored). */
+export function parseColor(hex: string): [number, number, number] {
+  const m = /^#(?:[0-9a-f]{2})?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
+  if (!m) throw new Error(`Bad color "${hex}", expected #rrggbb`)
+  return [m[1], m[2], m[3]].map((h) => parseInt(h!, 16) / 255) as [number, number, number]
+}
+
+/** Light from `light*` properties (tiles: light, light_radius, ...; objects: color, radius, ...). */
+function readLight(
+  x: number,
+  y: number,
+  color: unknown,
+  radius: unknown,
+  intensity: unknown,
+  flicker: unknown,
+): MapLight {
+  return {
+    x,
+    y,
+    color: parseColor(String(color ?? '#ffffff')),
+    radius: Number(radius ?? 96),
+    intensity: Number(intensity ?? 1),
+    flicker: flicker !== false,
+  }
 }
 
 /** `external` maps each tileset `source` path (as written in the map) to its loaded .tsj JSON. */
@@ -118,6 +158,9 @@ export function parseTiledMap(
 
   const size = map.width * map.height
   const solid = new Uint8Array(size)
+  const water = new Uint8Array(size)
+  const lights: MapLight[] = []
+  const T = map.tilewidth
   const tileLayers: GameMap['tileLayers'] = []
   const objects: MapObject[] = []
 
@@ -129,33 +172,53 @@ export function parseTiledMap(
           `Layer "${layer.name}": set Tile Layer Format to CSV (compressed data is not supported)`,
         )
       const gids = layer.data.map((g) => g & GID_MASK)
+      // Collision-only layers are never drawn; hidden layers are skipped too. Neither emits light.
+      const drawn = lp.collision !== true && layer.visible !== false
       gids.forEach((gid, i) => {
-        if (gid && (lp.collision === true || tileProps.get(gid)?.collides === true)) solid[i] = 1
+        if (!gid) return
+        const tp = tileProps.get(gid)
+        if (lp.collision === true || tp?.collides === true) solid[i] = 1
+        if (tp?.water === true) water[i] = 1
+        if (drawn && tp?.light !== undefined) {
+          const cx = ((i % map.width) + 0.5) * T
+          const cy = (Math.floor(i / map.width) + 0.5) * T
+          lights.push(
+            readLight(cx, cy, tp.light, tp.light_radius, tp.light_intensity, tp.light_flicker),
+          )
+        }
       })
-      // Collision-only layers are never drawn; hidden layers are skipped too.
-      if (lp.collision !== true && layer.visible !== false)
-        tileLayers.push({ name: layer.name, gids, above: lp.above === true })
+      if (drawn) tileLayers.push({ name: layer.name, gids, above: lp.above === true })
     } else if (layer.type === 'objectgroup') {
-      for (const o of layer.objects ?? [])
-        objects.push({
-          name: o.name,
-          type: o.type || o.class || '',
-          x: o.x,
-          y: o.y,
-          width: o.width,
-          height: o.height,
-          props: props(o.properties),
-        })
+      for (const o of layer.objects ?? []) {
+        const p = props(o.properties)
+        const type = o.type || o.class || ''
+        if (type === 'light')
+          lights.push(readLight(o.x, o.y, p.color, p.radius, p.intensity, p.flicker))
+        else
+          objects.push({
+            name: o.name,
+            type,
+            x: o.x,
+            y: o.y,
+            width: o.width,
+            height: o.height,
+            props: p,
+          })
+      }
     }
   }
 
+  const occluder = solid.map((v, i) => (v && !water[i] ? 1 : 0))
   return {
     width: map.width,
     height: map.height,
-    tileSize: map.tilewidth,
+    tileSize: T,
     tilesets,
     tileLayers,
     objects,
     solid,
+    water,
+    occluder,
+    lights,
   }
 }

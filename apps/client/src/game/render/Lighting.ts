@@ -1,0 +1,76 @@
+import type { Filter } from 'pixi.js'
+import { AdvancedBloomFilter } from 'pixi-filters'
+import { ambientAt, type GameMap, type MapLight } from '@ithyra/shared'
+import { VIEW_H, VIEW_W } from '../constants'
+import { createGradeFilter, createLightingFilter, MAX_LIGHTS } from './filters'
+import { QUALITY, type Quality } from './quality'
+
+/** Owns the post-render filter chain: lighting/shadows/water → bloom → color grade. */
+export class Lighting {
+  private lighting
+  private grade = createGradeFilter()
+  private bloom = new AdvancedBloomFilter({
+    threshold: 0.7,
+    bloomScale: 0.9,
+    brightness: 1,
+    blur: 3,
+    quality: 4,
+  })
+  quality: Quality = 'high'
+  visibleLights = 0
+
+  constructor(map: GameMap) {
+    this.lighting = createLightingFilter(map)
+  }
+
+  get filters(): Filter[] {
+    const q = QUALITY[this.quality]
+    return q.bloom
+      ? [this.lighting.filter, this.bloom, this.grade.filter]
+      : [this.lighting.filter, this.grade.filter]
+  }
+
+  /** camX/camY: world position of the top-left screen pixel. */
+  update(camX: number, camY: number, time: number, timeOfDay: number, lights: readonly MapLight[]) {
+    const q = QUALITY[this.quality]
+    const u = this.lighting.u
+    const ambient = ambientAt(timeOfDay)
+    u.uCam[0] = camX
+    u.uCam[1] = camY
+    u.uAmbient.set(ambient.color)
+    u.uTime = time
+    u.uShadows = Number(q.shadows)
+    u.uReflections = Number(q.reflections)
+    this.grade.u.uSaturation = ambient.saturation
+
+    // Keep the lights touching the view, nearest to its center first.
+    const cx = camX + VIEW_W / 2
+    const cy = camY + VIEW_H / 2
+    const visible = lights
+      .filter(
+        (l) =>
+          l.x + l.radius > camX &&
+          l.x - l.radius < camX + VIEW_W &&
+          l.y + l.radius > camY &&
+          l.y - l.radius < camY + VIEW_H,
+      )
+      .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))
+      .slice(0, Math.min(q.maxLights, MAX_LIGHTS))
+
+    // Lights matter in the dark; in daylight they'd just overexpose, so fade them with ambient brightness.
+    const [ar, ag, ab] = ambient.color
+    const dim = 1 - 0.8 * (0.299 * ar + 0.587 * ag + 0.114 * ab)
+    const data = u.uLights
+    visible.forEach((l, i) => {
+      // Two out-of-phase sines per light read as fire; radius wobble shifts the stepped rings.
+      const s = l.x * 0.13 + l.y * 0.07
+      const flick = l.flicker ? Math.sin(time * 9 + s) * Math.sin(time * 5.3 + s * 2) : 0
+      data.set(
+        [l.x, l.y, l.radius + flick * 3, l.intensity * dim * (1 + flick * 0.12), ...l.color, 0],
+        i * 8,
+      )
+    })
+    u.uLightCount = visible.length
+    this.visibleLights = visible.length
+  }
+}

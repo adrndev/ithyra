@@ -31,20 +31,20 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - Deferred: ECS + spatial hash → Phase 3 (when many enemies need queries/collision); mouse aim, camera shake/deadzone → Phase 3.
 - **DoD:** met — `docs/screenshots/phase1.png`.
 
-## Phase 2 — Lighting, shadows, water, post-processing (the look)
-- [ ] Render pipeline refactor into passes (albedo, emissive, occluder, light, composite, post)
-- [ ] Point lights (color, radius, intensity, flicker, stepped falloff), light components on entities
-- [ ] 2D shadow casting (1D polar shadow maps from occluder RT)
-- [ ] Ambient light + day/night ambient curve hookup (temporary clock)
-- [ ] Water shader: mask, flipped reflection RT, noise distortion, depth tint, edge foam, light sparkles
-- [ ] Post: bloom (low-res chain), 3D LUT color grading with blending, vignette, hit chromatic aberration
-- [ ] Normal-map support (optional path) + flat fallback
-- [ ] Graphics quality presets + settings store
-- **DoD:** night scene with torches casting shadows across walls, player walks past a lake with live reflections, bloom on emissives, presets switch at runtime. Screenshot saved to `docs/screenshots/`.
+## Phase 2 — Lighting, shadows, water, post-processing (the look) ✅
+- [x] Filter chain on the world at 482×272: lighting (lights + shadows + water) → bloom (pixi-filters AdvancedBloom) → grade (saturation + vignette)
+- [x] Point lights: color, radius, intensity, flicker, stepped falloff (5 bands); from tile props, `light` objects, and the player's lantern; culled to view, nearest first
+- [x] Shadows: per-pixel grid walk (DDA) through a tile occluder texture; walls facing a light stay lit
+- [x] Ambient day/night curve (`shared/world/time.ts`, 24-min day, T = fast forward); lights fade in daylight
+- [x] Water: tile mask, north-shore mirror reflection with pixel wobble, depth tint, foam, sparkles
+- [x] Quality presets low/medium/high (F4)
+- Changed: LUT grading → parametric grade (no LUT art yet); emissive pass → bright lit pixels feed bloom.
+- Deferred: hit chromatic aberration → Phase 3 (needs hits); normal maps → when real sprites arrive (only if they ship normal maps); sun-direction shadows → Phase 9.
+- **DoD:** met — `docs/screenshots/phase2-*.png`. Perf only checked on CPU software rendering (~20 FPS high / 30 low); verify on a real GPU.
 
 ## Phase 3 — Combat & enemies
 - [ ] Entity storage that scales (ECS or typed actor lists) + spatial hash for entity queries/collision
-- [ ] Mouse input (world-space aim), camera shake
+- [ ] Mouse input (world-space aim), camera shake, hit chromatic aberration
 - [ ] Stats component, damage formula & mitigation in `shared/combat` (+ unit tests)
 - [ ] Hitboxes/hurtboxes, melee arcs, projectiles, AoE
 - [ ] Status effects framework (burn, chill/freeze, shock, poison, bleed, stun, slow, blind)

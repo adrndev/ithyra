@@ -7,7 +7,17 @@ import { createRng } from '../packages/shared/src/rng/rng'
 const OUT = 'apps/client/public/maps'
 const T = 16
 const COLS = 8
-const tiles = ['grass', 'grass2', 'dirt', 'stone', 'wall', 'water', 'rock', 'flowers'] as const
+const tiles = [
+  'grass',
+  'grass2',
+  'dirt',
+  'stone',
+  'wall',
+  'water',
+  'rock',
+  'flowers',
+  'torch',
+] as const
 const collides = new Set(['wall', 'water', 'rock'])
 const rng = createRng('placeholder')
 
@@ -28,6 +38,7 @@ const base: Record<(typeof tiles)[number], number[]> = {
   water: [40, 90, 150],
   rock: [63, 122, 58],
   flowers: [63, 122, 58],
+  torch: [0, 0, 0],
 }
 tiles.forEach((name, i) => {
   const ox = (i % COLS) * T
@@ -52,6 +63,13 @@ tiles.forEach((name, i) => {
           [220, 110, 150],
           [240, 240, 240],
         ])
+      if (name === 'torch') {
+        // transparent tile: wooden post with a flame on top
+        if (x >= 7 && x <= 8 && y >= 7 && y <= 14) set(ox + x, oy + y, [90, 60, 35])
+        else if (Math.hypot(x - 7.5, y - 5) < 2.6)
+          set(ox + x, oy + y, y < 4 ? [255, 240, 160] : [255, 150, 50])
+        continue
+      }
       set(ox + x, oy + y, c)
     }
 })
@@ -101,7 +119,16 @@ writeFileSync(
     tiles: tiles.map((n, id) => ({
       id,
       type: n,
-      ...(collides.has(n) && { properties: [{ name: 'collides', type: 'bool', value: true }] }),
+      properties: [
+        ...(collides.has(n) ? [{ name: 'collides', type: 'bool', value: true }] : []),
+        ...(n === 'water' ? [{ name: 'water', type: 'bool', value: true }] : []),
+        ...(n === 'torch'
+          ? [
+              { name: 'light', type: 'color', value: '#ffffa050' },
+              { name: 'light_radius', type: 'int', value: 110 },
+            ]
+          : []),
+      ],
     })),
   }),
 )
@@ -135,6 +162,20 @@ for (let i = 0; i < 40; i++) {
   if (ground[y * MW + x] === gid('grass') && Math.abs(x - 32) > 3 && !walls[y * MW + x])
     put(walls, x, y, gid('rock'))
 }
+const torches = [
+  [11, 27],
+  [20, 27],
+  [11, 33],
+  [20, 33],
+  [28, 19],
+  [36, 22],
+  [20, 19],
+  [44, 22],
+  [42, 4],
+  [50, 16],
+  [38, 14],
+]
+for (const [x, y] of torches) put(walls, x!, y!, gid('torch'))
 
 const layer = (id: number, name: string, data: number[]) => ({
   id,
@@ -148,10 +189,18 @@ const layer = (id: number, name: string, data: number[]) => ({
   visible: true,
   data,
 })
-const obj = (id: number, name: string, type: string, tx: number, ty: number) => ({
+const obj = (
+  id: number,
+  name: string,
+  type: string,
+  tx: number,
+  ty: number,
+  properties: unknown[] = [],
+) => ({
   id,
   name,
   type,
+  properties,
   x: tx * T + T / 2,
   y: ty * T + T,
   width: 0,
@@ -175,7 +224,7 @@ writeFileSync(
     tileheight: T,
     compressionlevel: -1,
     nextlayerid: 4,
-    nextobjectid: 5,
+    nextobjectid: 7,
     tilesets: [{ firstgid: 1, source: 'tilesets/placeholder.tsj' }],
     layers: [
       layer(1, 'ground', ground),
@@ -194,6 +243,12 @@ writeFileSync(
           obj(2, 'elder', 'npc', 15, 30),
           obj(3, 'guard', 'npc', 16, 25),
           obj(4, 'trader', 'npc', 36, 18),
+          obj(5, 'fisher', 'npc', 46, 4),
+          obj(6, 'crystal', 'light', 54, 17, [
+            { name: 'color', type: 'color', value: '#ff70b0ff' },
+            { name: 'radius', type: 'int', value: 90 },
+            { name: 'flicker', type: 'bool', value: false },
+          ]),
         ],
       },
     ],

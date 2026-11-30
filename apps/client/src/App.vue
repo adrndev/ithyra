@@ -8,10 +8,15 @@ const hud = useHudStore()
 <template>
   <GameCanvas />
   <div v-if="hud.snap" class="hud">
-    <div>Ithyra · {{ hud.snap.fps }} FPS</div>
-    <div class="hint">WASD/arrows move · Space roll · P pause · F3 debug</div>
+    <div>Ithyra · {{ hud.snap.fps }} FPS · {{ hud.snap.clock }} · {{ hud.snap.quality }}</div>
+    <div class="hint">
+      WASD/arrows move · Space roll · P pause · T fast time · F4 quality · F3 debug
+    </div>
     <div v-if="hud.snap.debug" class="debug">
-      <div>entities {{ hud.snap.entities }} · chunks {{ hud.snap.chunks }}</div>
+      <div>
+        entities {{ hud.snap.entities }} · chunks {{ hud.snap.chunks }} · lights
+        {{ hud.snap.lights }}
+      </div>
       <div>pos {{ hud.snap.player.x }},{{ hud.snap.player.y }}</div>
       <div>tile {{ hud.snap.player.tx }},{{ hud.snap.player.ty }}</div>
       <div>{{ hud.snap.player.state }} {{ hud.snap.player.facing }}</div>

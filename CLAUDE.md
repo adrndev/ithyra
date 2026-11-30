@@ -26,6 +26,7 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 - **Content is data:** items, affixes, monsters, loot tables, quests, dialogue, biomes live in JSON under `packages/shared/src/data`, validated by zod schemas. No balance numbers hardcoded in systems; formulas live in `shared/balance`.
 - **Server is authoritative** for loot, gold, XP and anything economic. Client only requests; never trust client-sent items/stats.
 - **Assets via logical keys** in `apps/client/src/game/assets/manifest.ts`. Placeholders now; user's spritesheets later.
+- **Shaders:** GLSL in `apps/client/src/game/render/*.frag`, start with `precision highp float;`, imported with `?raw`.
 - **Pixel-perfect:** render the world at 480×270 into render textures, nearest-neighbor integer upscale. Snap sprite positions to whole pixels at render time.
 - Vue must not deep-reactive-wrap game objects (use `markRaw`/`shallowRef`, push snapshots to Pinia).
 - Tests for every shared-logic module (Vitest). Run `pnpm test` and `pnpm lint` before committing.
@@ -45,6 +46,6 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 
 ## Current status
 
-- **Phase 1 done** (loop, input, Tiled maps, collision, movement/roll, camera, debug F3). Next: **Phase 2 — lighting, shadows, water, post-processing**.
+- **Phase 2 done** (lights, tile shadows, water reflections, bloom, grade, day/night ambient, quality presets). Next: **Phase 3 — combat & enemies**.
 - Mongo is not reachable in the cloud container (no Docker daemon, mongodb downloads blocked); server runs with `db: down`.
 - Sprite specs: 16×16 tiles, 32×32 characters, 4 directions (details still open in `docs/ASSETS.md`).
