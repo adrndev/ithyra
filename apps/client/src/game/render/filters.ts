@@ -39,6 +39,7 @@ export function createLightingFilter(map: GameMap) {
     uShadows: { value: 1, type: 'f32' },
     uReflections: { value: 1, type: 'f32' },
     uLightCount: { value: 0, type: 'f32' },
+    uSaturation: { value: 1, type: 'f32' },
     uLights: { value: new Float32Array(MAX_LIGHTS * 8), type: 'vec4<f32>', size: MAX_LIGHTS * 2 },
   })
   const filter = new Filter({
@@ -54,7 +55,6 @@ export function createLightingFilter(map: GameMap) {
 
 export function createGradeFilter() {
   const uniforms = new UniformGroup({
-    uSaturation: { value: 1, type: 'f32' },
     uVignette: { value: 0.35, type: 'f32' },
   })
   const filter = new Filter({

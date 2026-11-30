@@ -50,12 +50,13 @@ export class Game {
   private scene = new Container()
   private debugGfx = new Graphics()
   private lighting!: Lighting
-  private lanternLight: MapLight = {
+  private lanternLight: MapLight & { haze: number } = {
+    haze: 0,
     x: 0,
     y: 0,
-    radius: 72,
-    color: [1, 0.85, 0.6],
-    intensity: 0.75,
+    radius: 80,
+    color: [1, 0.88, 0.7],
+    intensity: 0.5,
     flicker: true,
   }
   private time = 0

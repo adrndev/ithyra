@@ -36,7 +36,7 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 
 1. Read `IMPLEMENTATION_PLAN.md` and the top of `DEV_NOTES.md`.
 2. Pick the next unchecked items of the current phase.
-3. Implement + test; verify visually (Playwright screenshot) for rendering work.
+3. Implement + test. **Always verify visually**: run `pnpm dev`, take screenshots (`tools/visual-check.cjs` or a custom Playwright script with the SwiftShader args), and analyze them critically (what's wrong, not just that it renders). User requirement.
 4. Tick boxes in the plan, add a DEV_NOTES entry, update **Current status** below, commit & push.
 
 ## Commands

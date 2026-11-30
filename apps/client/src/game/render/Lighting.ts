@@ -10,11 +10,11 @@ export class Lighting {
   private lighting
   private grade = createGradeFilter()
   private bloom = new AdvancedBloomFilter({
-    threshold: 0.7,
-    bloomScale: 0.9,
+    threshold: 0.72,
+    bloomScale: 1.4,
     brightness: 1,
-    blur: 3,
-    quality: 4,
+    blur: 4,
+    quality: 5,
   })
   quality: Quality = 'high'
   visibleLights = 0
@@ -31,7 +31,14 @@ export class Lighting {
   }
 
   /** camX/camY: world position of the top-left screen pixel. */
-  update(camX: number, camY: number, time: number, timeOfDay: number, lights: readonly MapLight[]) {
+  /** `haze: 0` turns off a light's in-air glow (carried lights would fog their carrier). */
+  update(
+    camX: number,
+    camY: number,
+    time: number,
+    timeOfDay: number,
+    lights: readonly (MapLight & { haze?: number })[],
+  ) {
     const q = QUALITY[this.quality]
     const u = this.lighting.u
     const ambient = ambientAt(timeOfDay)
@@ -41,7 +48,7 @@ export class Lighting {
     u.uTime = time
     u.uShadows = Number(q.shadows)
     u.uReflections = Number(q.reflections)
-    this.grade.u.uSaturation = ambient.saturation
+    u.uSaturation = ambient.saturation
 
     // Keep the lights touching the view, nearest to its center first.
     const cx = camX + VIEW_W / 2
@@ -60,13 +67,21 @@ export class Lighting {
     // Lights matter in the dark; in daylight they'd just overexpose, so fade them with ambient brightness.
     const [ar, ag, ab] = ambient.color
     const dim = 1 - 0.8 * (0.299 * ar + 0.587 * ag + 0.114 * ab)
+    this.bloom.bloomScale = 0.2 + 1.2 * dim // glow is a night thing; by day it just haloes sunlit sprites
     const data = u.uLights
     visible.forEach((l, i) => {
       // Two out-of-phase sines per light read as fire; radius wobble shifts the stepped rings.
       const s = l.x * 0.13 + l.y * 0.07
       const flick = l.flicker ? Math.sin(time * 9 + s) * Math.sin(time * 5.3 + s * 2) : 0
       data.set(
-        [l.x, l.y, l.radius + flick * 3, l.intensity * dim * (1 + flick * 0.12), ...l.color, 0],
+        [
+          l.x,
+          l.y,
+          l.radius + flick * 3,
+          l.intensity * dim * (1 + flick * 0.12),
+          ...l.color,
+          l.haze ?? 1,
+        ],
         i * 8,
       )
     })

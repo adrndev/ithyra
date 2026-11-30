@@ -17,7 +17,8 @@ uniform float uTime;
 uniform float uShadows;
 uniform float uReflections;
 uniform float uLightCount;
-uniform vec4 uLights[64]; // per light: (x, y, radius, intensity), (r, g, b, unused)
+uniform float uSaturation; // applied to the ambient-lit part only, so lights keep their color at night
+uniform vec4 uLights[64]; // per light: (x, y, radius, intensity), (r, g, b, haze strength)
 
 const int MAX_LIGHTS = 32;
 const float BANDS = 5.0;
@@ -59,18 +60,39 @@ bool reaches(vec2 a, vec2 b) {
   return true;
 }
 
-vec3 lightAt(vec2 w) {
-  vec3 sum = uAmbient;
+// A wall pixel is lit when the open tile in front of it (on the light's side) is reachable;
+// otherwise rays grazing along a wall row would shadow the wall's own neighbors.
+bool wallLit(vec2 lp, vec2 tile) {
+  vec2 dir = lp - (tile + 0.5) * uTileSize;
+  if (floor(lp / uTileSize) == tile) return true; // light mounted on this wall
+  vec2 st = sign(dir);
+  vec2 nx = tile + vec2(st.x, 0.0);
+  vec2 ny = tile + vec2(0.0, st.y);
+  vec2 nd = tile + st; // corner pillars face the light diagonally
+  return (st.x != 0.0 && tileAt(nx).r < 0.5 && reaches(lp, (nx + 0.5) * uTileSize))
+      || (st.y != 0.0 && tileAt(ny).r < 0.5 && reaches(lp, (ny + 0.5) * uTileSize))
+      || (st.x != 0.0 && st.y != 0.0 && tileAt(nd).r < 0.5 && reaches(lp, (nd + 0.5) * uTileSize));
+}
+
+// Returns point-light contribution (ambient excluded); `haze` gets the additive in-air glow.
+vec3 lightAt(vec2 w, vec2 tile, bool wall, out vec3 haze) {
+  vec3 sum = vec3(0.0);
+  haze = vec3(0.0);
   for (int i = 0; i < MAX_LIGHTS; i++) {
     if (float(i) >= uLightCount) break;
     vec4 a = uLights[i * 2];
     vec4 c = uLights[i * 2 + 1];
     float d = distance(w, a.xy);
     if (d >= a.z) continue;
-    float f = 1.0 - d / a.z;
-    f = floor(f * f * BANDS + 0.5) / BANDS; // stepped falloff = pixel-art light rings
-    if (f <= 0.0 || (uShadows > 0.5 && !reaches(a.xy, w))) continue;
-    sum += c.rgb * a.w * f;
+    float lin = 1.0 - d / a.z;
+    // Stepped rings for the pixel-art look, softened a little so they glow instead of looking like flat discs.
+    float f = mix(floor(lin * lin * BANDS + 0.5) / BANDS, lin * lin, 0.3);
+    if (f <= 0.0) continue;
+    if (uShadows > 0.5 && !(wall ? wallLit(a.xy, tile) : reaches(a.xy, w))) continue;
+    // Hot, whitish core fading to a deeper, more saturated edge color.
+    vec3 lc = mix(c.rgb * c.rgb, mix(c.rgb, vec3(1.0, 0.96, 0.88), 0.5), lin);
+    sum += lc * a.w * f;
+    haze += lc * a.w * lin * lin * lin * 0.4 * c.a;
   }
   return sum;
 }
@@ -80,11 +102,14 @@ void main() {
   vec2 w = floor(screen) + uCam + 0.5; // world pixel center
   vec4 albedo = texture(uTexture, vTextureCoord);
   vec3 col = albedo.rgb;
-  vec3 light = lightAt(w);
   float sparkle = 0.0;
+  float glint = 0.0;
 
   vec2 tile = floor(w / uTileSize);
-  if (tileAt(tile).g > 0.5) {
+  vec4 here = tileAt(tile);
+  vec3 haze;
+  vec3 light = lightAt(w, tile, here.r > 0.5, haze);
+  if (here.g > 0.5) {
     float T = uTileSize;
     vec2 inTile = w - tile * T;
     // Distance in px to the shore in each direction (tile-resolution scan).
@@ -115,9 +140,13 @@ void main() {
 
     float foam = 1.0 + floor(noise(vec2(w.x * 0.25 + uTime * 0.8, w.y * 0.25 - uTime * 0.5)) * 2.5);
     if (shore <= foam) col = mix(col, vec3(0.85, 0.95, 1.0), 0.6);
+    glint = 0.22; // water mirrors light sources: warm glow pools on the surface
     sparkle = step(0.993, hash(floor(w / 2.0) + floor(uTime * 3.0))) * (1.0 - depth * 0.5);
   }
 
-  col = col * light + sparkle * max(max(light.r, light.g), light.b) * 0.7;
+  vec3 amb = col * uAmbient;
+  amb = mix(vec3(dot(amb, vec3(0.299, 0.587, 0.114))), amb, uSaturation);
+  vec3 total = uAmbient + light;
+  col = amb + col * light + light * light * glint * 1.4 + haze + sparkle * max(max(total.r, total.g), total.b) * 0.7;
   finalColor = vec4(col * albedo.a, albedo.a);
 }

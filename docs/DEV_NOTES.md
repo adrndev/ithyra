@@ -4,6 +4,15 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 5: lighting polish (user feedback)
+- User asked for **"glowy"** lights and reported **walls shadowing other walls**. User also asked: *always test with screenshots and analyze them deeply* → `tools/visual-check.cjs`.
+- Fixes, each verified on screenshots:
+  - Wall pixels are lit if the open neighbor tile on the light's side (x, y or diagonal) is reachable → even wall rows, lit corner pillars.
+  - Night desaturation moved into the lighting shader and applied to the ambient part only → lights keep full color at night.
+  - Glow: hot whitish core → saturated edge color (c²), rings softened 30% toward smooth, additive in-air haze (per light, `haze` in light vec4 .a; lantern has 0 so it doesn't fog the player), water reflects light (light² glint).
+  - Bloom strength scales with darkness (`0.2 + 1.2·dim`), threshold 0.72 — at 0.6 sunlit sprites glowed neon at noon.
+- Gotcha: the placeholder NPC "elder" is tan; don't mistake it for a lighting tint on the player.
+
 ## 2026-11-30 — Session 4: Phase 2 done
 - Lighting/shadows/water/bloom/grade working; quality presets on F4; time fast-forward on T.
 - **Decisions / gotchas:**
