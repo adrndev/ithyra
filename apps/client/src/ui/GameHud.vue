@@ -19,6 +19,13 @@ const EVENT_ICON: Record<string, string> = {
 }
 // Bar order left → right as players expect (basic attack first).
 const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
+const DOING: Record<string, string> = {
+  fight: 'fighting',
+  loot: 'looting',
+  chest: 'opening a chest',
+  exit: 'heading on',
+  idle: 'waiting',
+}
 </script>
 
 <template>
@@ -31,7 +38,7 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
       </div>
       <div class="hint hud-desktop">
         WASD move · mouse aim · Space roll · 1 potion · F use/fish · I bag · C character · U company
-        · O codex · G tame
+        · O codex · G tame · Z autoplay
       </div>
       <div v-if="hud.snap.debug" class="debug">
         entities {{ hud.snap.entities }} · chunks {{ hud.snap.chunks }} · lights
@@ -58,6 +65,12 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
       <div v-for="b in hud.snap.buffs" :key="b.icon" class="buff" :title="b.name">
         <img :src="iconUrl(b.icon)" alt="" />
         <small>{{ Math.ceil(b.left / 60) }}m</small>
+      </div>
+    </div>
+
+    <div v-if="hud.snap.auto" class="autoplay" role="status">
+      <div class="px-banner info small">
+        <img :src="iconUrl('icon_auto')" alt="" /> Auto · {{ DOING[hud.snap.auto] }}
       </div>
     </div>
 
@@ -209,6 +222,19 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
   bottom: 120px;
   transform: translateX(-50%);
   pointer-events: none;
+}
+.autoplay {
+  position: fixed;
+  left: 50%;
+  top: 34px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.autoplay img {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  image-rendering: pixelated;
 }
 .px-banner.small {
   height: 36px;

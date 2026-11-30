@@ -24,7 +24,8 @@ function capture(el: Element, id: number) {
     // synthetic events (tests) have no active pointer
   }
 }
-type Btn = 'slash' | 'bash' | 'whirlwind' | 'slam' | 'dodge' | 'interact' | 'potion' | 'tame'
+type Btn =
+  'slash' | 'bash' | 'whirlwind' | 'slam' | 'dodge' | 'interact' | 'potion' | 'tame' | 'auto'
 const held = ref(new Set<Btn>())
 
 function press(a: Btn, down: boolean, e: PointerEvent) {
@@ -78,6 +79,11 @@ function stickUp(e: PointerEvent) {
   gameApi().setStick(0, 0)
 }
 
+/** Cycles high → medium → low graphics (fewer lights, no bloom/shadows) for slow phones. */
+function quality() {
+  gameApi().touchButton('quality', true)
+  gameApi().touchButton('quality', false)
+}
 function fullscreen() {
   if (document.fullscreenElement) void document.exitFullscreen()
   else void document.documentElement.requestFullscreen?.().catch(() => {})
@@ -134,6 +140,9 @@ watch(panelOpen, (open) => {
       </button>
       <button class="mbtn" aria-label="Codex" @click="store.codex = !store.codex">
         <img :src="iconUrl('icon_codex')" alt="" />
+      </button>
+      <button class="mbtn" aria-label="Graphics quality" @click="quality">
+        <img :src="iconUrl('icon_gear')" alt="" />
       </button>
       <button class="mbtn" aria-label="Fullscreen" @click="fullscreen">
         <img :src="iconUrl('icon_full')" alt="" />
@@ -205,6 +214,16 @@ watch(panelOpen, (open) => {
         @pointercancel="press('tame', false, $event)"
       >
         <img :src="iconUrl('charm')" alt="" />
+      </button>
+      <button
+        class="tb small"
+        :class="{ on: !!hud.snap?.auto }"
+        aria-label="Autoplay"
+        @pointerdown="press('auto', true, $event)"
+        @pointerup="press('auto', false, $event)"
+        @pointercancel="press('auto', false, $event)"
+      >
+        <img :src="iconUrl('icon_auto')" alt="" />
       </button>
     </div>
   </div>

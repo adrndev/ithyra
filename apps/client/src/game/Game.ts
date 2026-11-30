@@ -61,6 +61,9 @@ import {
   COMPANION_PICKUP,
   createMover,
   findPath,
+  autoplay,
+  autoMoved,
+  createAutoState,
   moveBox,
   tameable,
   unlockCompanion,
@@ -292,6 +295,8 @@ export interface HudSnapshot {
   lights: number
   clock: string
   quality: Quality
+  /** Autoplay's current task, or null when off. */
+  auto: string | null
   hp: number
   maxHp: number
   level: number
@@ -444,6 +449,10 @@ export class Game {
   private acc = 0
   private paused = false
   private debug = false
+  /** Dungeon autoplay (Z / touch button): shared/sim/autoplay drives the player until the floor is done. */
+  private auto = false
+  private autoState = createAutoState()
+  private autoDoing = ''
 
   async init(host: HTMLElement, mapUrl: string, onHud: (s: HudSnapshot) => void) {
     const W = VIEW_W + BORDER * 2
@@ -514,6 +523,11 @@ export class Game {
   /** Tears down the current level and builds the overworld or a generated dungeon floor. */
   private async enterLevel(id: LevelId) {
     this.loading = true
+    this.autoState = createAutoState()
+    if (this.auto && id.kind === 'overworld') {
+      this.auto = false
+      this.onToast('Autoplay off · back in town')
+    }
     const prevHp = this.sim ? this.sim.player.hp : Infinity
     // --- teardown ---
     for (const v of this.dropViews.values()) {
@@ -899,6 +913,7 @@ export class Game {
       const names = Object.keys(QUALITY) as Quality[]
       this.lighting.quality = names[(names.indexOf(this.lighting.quality) + 1) % names.length]!
       this.scene.filters = this.lighting.filters
+      this.onToast(`Graphics: ${this.lighting.quality}`)
     }
     if (this.paused) i.clearPressed()
     else {
@@ -919,6 +934,7 @@ export class Game {
       this.fullMsgCd = Math.max(0, this.fullMsgCd - dt)
       if (i.consume('potion')) this.drinkPotion()
       if (i.consume('tame')) this.tame()
+      if (i.consume('auto')) this.toggleAuto()
       if (this.sim.player.dead && (this.deathTimer -= dt) <= 0) {
         if (this.levelId.kind === 'dungeon') {
           // Dying in a dungeon ends the run: back to town at full health.
@@ -984,20 +1000,31 @@ export class Game {
     const held = PLAYER_SKILLS.find((a) => i.isDown(a))
     const skill = this.buffered?.skill ?? held ?? null
     const [aimX, aimY] = this.input.touch ? this.autoAim() : this.mouseWorld()
+    let input = {
+      // Gathering and fishing hold the player still (moving cancels them in stepActivity).
+      x: this.activity ? 0 : i.axis('left', 'right'),
+      y: this.activity ? 0 : i.axis('up', 'down'),
+      dodge: i.consume('dodge'),
+      aimX,
+      aimY,
+      skill: skill as SkillId | null,
+    }
+    // Autoplay steers unless the player does something themselves this step.
+    const manual = input.x || input.y || input.dodge || skill
+    const auto = this.auto && !manual && this.levelId.kind === 'dungeon'
+    if (auto) {
+      const r = autoplay(this.sim, this.autoState, this.autoExit(), PLAYER_SKILLS, SIM_DT)
+      input = r.input
+      this.autoDoing = r.doing
+      if (r.potion) this.drinkPotion()
+    }
+    const [x0, y0] = [this.sim.player.m.x, this.sim.player.m.y]
     this.sim.events.length = 0
-    stepWorld(
-      this.sim,
-      {
-        // Gathering and fishing hold the player still (moving cancels them in stepActivity).
-        x: this.activity ? 0 : i.axis('left', 'right'),
-        y: this.activity ? 0 : i.axis('up', 'down'),
-        dodge: i.consume('dodge'),
-        aimX,
-        aimY,
-        skill,
-      },
-      SIM_DT,
-    )
+    stepWorld(this.sim, input, SIM_DT)
+    if (auto) {
+      const p = this.sim.player.m
+      autoMoved(this.autoState, Math.hypot(p.x - x0, p.y - y0), !!(input.x || input.y), SIM_DT)
+    }
     if (this.event && stepWorldEvent(this.sim, this.event, SIM_DT)) this.eventEnded(this.event)
     for (const e of this.sim.events) {
       if (e.type === 'windup' && e.unit === this.sim.player.id && e.skill === this.buffered?.skill)
@@ -1067,6 +1094,25 @@ export class Game {
       this.onToast('Your bag is full')
     }
     if (changed) this.emitCharacter()
+  }
+
+  toggleAuto() {
+    if (!this.auto && this.levelId.kind !== 'dungeon') {
+      this.onToast('Autoplay works in dungeons')
+      return
+    }
+    this.auto = !this.auto
+    this.autoState = createAutoState()
+    this.onToast(this.auto ? 'Autoplay on' : 'Autoplay off')
+  }
+
+  /** Where autoplay heads once the floor is clear: the stairs, or the portal after the boss. */
+  private autoExit(): { x: number; y: number } | null {
+    if (this.levelId.kind !== 'dungeon') return null
+    if (this.levelId.depth < BOSS_DEPTH)
+      return this.level.map.objects.find((o) => o.type === 'exit') ?? null
+    const portal = this.props.find((pr) => pr.kind === 'portal' && pr.sprite.visible)
+    return portal ? { x: portal.x, y: portal.y + 8 } : null
   }
 
   private drinkPotion() {
@@ -2336,6 +2382,7 @@ export class Game {
       lights: this.lighting.visibleLights,
       clock: clockLabel(this.timeOfDay),
       quality: this.lighting.quality,
+      auto: this.auto ? this.autoDoing || 'idle' : null,
       hp: Math.max(0, Math.ceil(pu.hp)),
       maxHp: pu.stats.maxHp,
       level: this.char.level,

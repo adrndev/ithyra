@@ -191,5 +191,22 @@ sprite("icon_codex", { outline: "k" }, `
   uwttwwu
   uuuuuuu`)
 
+sprite("icon_auto", { outline: "k" }, `
+  .zzz...
+  z...z..
+  z.y..z.
+  ..yy...
+  ..yyy..
+  ..yy..z
+  ..y.zz.`)
+sprite("icon_gear", { outline: "k" }, `
+  .s.s.s.
+  sssssss
+  .sskss.
+  sskkkMs
+  .sskMM.
+  sMMMMMs
+  .M.M.M.`)
+
 sheet("hud", ["panel", "title", "slot", "slot_equip", "bar", "fill_*", "key", "btn_*", "button*", "tooltip", "banner*",
   "divider", "gem", "badge", "skull", "ghost_*", "stick_*", "tbtn*", "icon_*"], { pad: 1 })

@@ -16,6 +16,7 @@ export const bindings = {
   mute: ['KeyM'],
   debug: ['F3', 'Backquote'],
   quality: ['F4'],
+  auto: ['KeyZ'],
   timeFast: ['KeyT'],
 } satisfies Record<string, string[]>
 
