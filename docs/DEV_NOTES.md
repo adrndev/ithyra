@@ -4,6 +4,9 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Rings toned down (user feedback)
+- User: rings too visible. Now single 1px line, alpha k²·0.45, shorter (0.22/0.3 s), muted colors. Rings only hint the area; sparks, flashes and numbers carry impact. Keep area indicators subtle going forward.
+
 ## 2026-11-30 — Session 6: Phase 3 done (combat)
 - Sim is fully in `shared` (server-ready): `createWorld/stepWorld/respawnPlayer`, data in `shared/data/{skills,units}.ts` (typed TS modules; move to JSON+zod only if non-dev authoring is needed).
 - Client: `Game.ts` maps sim units → views (body + additive flash sprite), consumes `sim.events` for feedback; `render/Fx.ts` owns all juice.

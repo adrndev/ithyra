@@ -126,8 +126,7 @@ export class Fx {
   ring(x: number, y: number, r0: number, r1: number, color: RGB, dur: number) {
     this.shape(dur, (g, k) => {
       const r = r0 + (r1 - r0) * (1 - k * k) // ease-out: fast burst, slow fade
-      g.circle(x, y, r).stroke({ color: hex(color), width: 2, alpha: k })
-      g.circle(x, y, r * 0.8).stroke({ color: hex(color), width: 1, alpha: k * 0.4 })
+      g.circle(x, y, r).stroke({ color: hex(color), width: 1, alpha: k * k * 0.45 }) // subtle: hint the area, let sparks carry the impact
     })
   }
 

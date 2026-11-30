@@ -312,11 +312,11 @@ export class Game {
         if (s.kind === 'melee' && e.unit === p.id)
           fx.arc(e.x, e.y, e.dx, e.dy, s.range, s.arc ?? 90, [1, 1, 0.9])
         if (s.kind === 'spin') {
-          fx.ring(e.x, e.y, 6, s.range, [1, 1, 0.9], 0.3)
+          fx.ring(e.x, e.y, 6, s.range, [0.9, 0.85, 0.7], 0.22)
           fx.sparks(e.x, e.y, [1, 0.95, 0.8], 16, 120)
         }
         if (s.kind === 'slam') {
-          fx.ring(e.x, e.y + BODY, 8, s.range, [1, 0.75, 0.4], 0.45)
+          fx.ring(e.x, e.y + BODY, 8, s.range, [0.9, 0.65, 0.35], 0.3)
           fx.sparks(e.x, e.y + BODY, [0.75, 0.6, 0.45], 30, 110, 160, 0.5)
           fx.flash(e.x, e.y + BODY, s.light!, 90, 0.9, 0.3)
           fx.shake(0.7)
