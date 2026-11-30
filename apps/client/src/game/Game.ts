@@ -2420,9 +2420,9 @@ export class Game {
   fit(width: number, height: number) {
     const dpr = window.devicePixelRatio || 1
     const fitK = Math.min((width * dpr) / VIEW_W, (height * dpr) / VIEW_H)
-    // At 2+ device pixels per CSS pixel, uneven nearest-neighbor steps are invisible, so fill
-    // the space instead of rounding down (3.7× → 3× wasted a fifth of a small phone frame).
-    const k = dpr >= 2 ? Math.max(1, fitK) : Math.max(1, Math.floor(fitK))
+    // Uneven nearest-neighbor steps shimmer while the camera scrolls (tablet "flicker"), so only
+    // tiny embedded frames, where rounding down would waste a third of the space, fill fractionally.
+    const k = dpr >= 2 && fitK < 3 ? Math.max(1, fitK) : Math.max(1, Math.floor(fitK))
     this.scale = k / dpr
     const s = this.scale
     Object.assign(this.viewport.style, { width: `${VIEW_W * s}px`, height: `${VIEW_H * s}px` })

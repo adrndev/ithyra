@@ -55,16 +55,16 @@ function placeRooms(rng: Rng, W: number, H: number, boss: boolean): Room[] {
   const shapes: RoomShape[] = ['rect', 'rect', 'round', 'cross', 'pillars', 'cave']
   if (boss) {
     // Arena first so it always gets space.
-    const w = 26
-    const h = 18
+    const w = 30
+    const h = 20
     const x = rng.int(2, W - w - 2)
     const y = rng.int(2, H - h - 2)
     rooms.push({ x, y, w, h, shape: 'pillars', cx: x + (w >> 1), cy: y + (h >> 1) })
   }
   for (let i = 0; i < 600 && rooms.length < target; i++) {
-    // Roomy halls: room to dodge, kite and fight packs.
-    const w = rng.int(11, 20)
-    const h = rng.int(9, 15)
+    // Roomy halls: room to dodge, kite and fight packs with two followers along.
+    const w = rng.int(15, 24)
+    const h = rng.int(12, 17)
     const x = rng.int(2, W - w - 2)
     const y = rng.int(2, H - h - 2)
     if (fits(x, y, w, h))
@@ -82,14 +82,14 @@ function carveRoom(rng: Rng, g: Uint8Array, W: number, r: Room) {
       case 'round':
         return nx * nx + ny * ny <= 0.25
       case 'cross':
-        return Math.abs(nx) < 0.2 || Math.abs(ny) < 0.2
+        return Math.abs(nx) < 0.27 || Math.abs(ny) < 0.27
       default:
         return true
     }
   }
   if (r.shape === 'cave') {
     // Cellular automata inside the room bounds, then keep only what the center can reach.
-    let cells = Array.from({ length: r.w * r.h }, () => (rng.chance(0.58) ? FLOOR : WALL))
+    let cells = Array.from({ length: r.w * r.h }, () => (rng.chance(0.64) ? FLOOR : WALL))
     for (let it = 0; it < 4; it++)
       cells = cells.map((_, i) => {
         const x = i % r.w
@@ -122,8 +122,8 @@ function carveRoom(rng: Rng, g: Uint8Array, W: number, r: Room) {
   for (let y = r.y; y < r.y + r.h; y++)
     for (let x = r.x; x < r.x + r.w; x++) if (inside(x, y)) set(x, y, FLOOR)
   if (r.shape === 'pillars' && r.w >= 8 && r.h >= 7)
-    for (let y = r.y + 2; y < r.y + r.h - 2; y += 3)
-      for (let x = r.x + 2; x < r.x + r.w - 2; x += 4) set(x, y, WALL)
+    for (let y = r.y + 3; y < r.y + r.h - 3; y += 4)
+      for (let x = r.x + 3; x < r.x + r.w - 3; x += 5) set(x, y, WALL)
 }
 
 /** Minimum spanning tree over room centers plus ~20% extra edges, so layouts have loops. */
@@ -148,11 +148,11 @@ function connect(rng: Rng, rooms: Room[]): [number, number][] {
   return edges
 }
 
+/** 3 tiles wide (sometimes 4): in 3/4 view the wall face eats a row, and followers walk beside you. */
 function carveCorridor(rng: Rng, g: Uint8Array, W: number, a: Room, b: Room) {
-  const wide = rng.chance(0.3)
+  const hi = rng.chance(0.3) ? 2 : 1
   const dig = (x: number, y: number) => {
-    g[y * W + x] = FLOOR
-    if (wide) g[(y + 1) * W + x] = g[y * W + x + 1] = FLOOR
+    for (let dy = -1; dy <= hi; dy++) for (let dx = -1; dx <= hi; dx++) g[(y + dy) * W + x + dx] = FLOOR
   }
   const horizontalFirst = rng.chance(0.5)
   const [mx, my] = horizontalFirst ? [b.cx, a.cy] : [a.cx, b.cy]
@@ -195,8 +195,8 @@ export interface FloorInfo {
 }
 
 export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
-  const W = o.width ?? 100
-  const H = o.height ?? 76
+  const W = o.width ?? 128
+  const H = o.height ?? 96
   const seed = attempt ? `${o.seed}#${attempt}` : String(o.seed)
   const rng = createRng(seed)
   const g = new Uint8Array(W * H) // all WALL
@@ -327,7 +327,7 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
       obj('enemy', 'boss', r.cx, r.cy + 2, [prop('level', o.level + 2)])
       return
     }
-    const count = Math.min(cells.length, rng.int(3, 6) + Math.floor(o.depth / 2))
+    const count = Math.min(cells.length, rng.int(4, 7) + Math.floor(o.depth / 2))
     const kinds = ['slime', 'slime', 'pyromancer', 'boar']
     const eliteIndex = rng.chance(0.15 + o.depth * 0.05) ? 0 : -1
     for (let n = 0; n < count; n++) {

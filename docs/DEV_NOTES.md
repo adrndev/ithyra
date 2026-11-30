@@ -4,6 +4,10 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-12-02 — Session 18: tablet flicker + roomier dungeons (user reports)
+- **Flicker (tablet, not storms):** couldn't reproduce on SwiftShader (frame-diff probe: only intended motion). Two likely mobile-GPU causes fixed: (1) `hash()` was `fract(sin(dot)*43758)`; mobile GPUs evaluate `sin` of large arguments coarsely, and the sparkle/foam/wave/puddle inputs grow with `uTime`, so whole blocks could blink → Hoskins hash12 (no sin), and `uTime` wraps at 1200 s. (2) Fractional scaling (Session 17) makes world pixels alternate 4/5 device px while the camera scrolls → shimmer; now only frames with fit < 3× scale fractionally, everything else is whole device pixels. If the user still sees flicker, ask what it looks like (whole screen vs. spots, moving vs. standing).
+- **Dungeons:** corridors 3 wide (30%: 4) instead of 1–2 — the 3/4 wall face eats a row and two followers walk along; rooms 15–24 × 12–17 on 128×96, boss arena 30×20, cross arms wider, pillars every 5×4, caves less closed (64% floor seed), packs 4–7.
+
 ## 2026-12-01 — Session 17: phone-frame layout + water draw order (user reports)
 - **Phone in claude.ai's artifact viewer** is a ~686×286 CSS px frame: controls now scale with the space (`--tc` in TouchControls), context buttons sit beside the pad, the action bar/minimap move top-left on touch, the quest tracker hides under 520 px tall, and at DPR ≥ 2 the world scales fractionally to fill the frame (integer device-pixel steps wasted a fifth of it). Test: 686×286 @3.5 touch viewport.
 - **Water over sprites:** the lighting pass tinted every pixel on a water tile, so a player on the south shore had their head "under water". `Game.renderMask` renders only the entity layer into a canvas-sized RenderTexture each frame; lighting.frag skips water/foam/puddles where `uMask` alpha > 0.5. Reflections still sample the full image (players reflect).
@@ -67,7 +71,7 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 - `ui/kit.css` maps each piece to a class (`px-panel`, `px-title`, `px-slot[.equip]`, `px-bar.{hp,xp,boss}`, `px-key`, `px-btn.{plus,close}`, `px-tooltip`, `px-banner[.info]`, `px-divider`, `px-badge`); art is exposed as CSS vars `--px-<name>` by `ui/icons.ts`. Border widths = 2 × slice sizes (noted in the art file).
 - Fonts: Pixelify Sans (body) + Silkscreen (titles) via @fontsource (OFL).
 - HUD moved to `ui/GameHud.vue` (action bar, boss bar, banners); panels rebuilt; toasts have kinds (`reward` red ribbon, `info` plum).
-- Rooms 11–20 × 9–15 tiles on a 100×76 floor, boss arena 26×18, packs 3–6.
+- Rooms 11–20 × 9–15 tiles on a 100×76 floor, boss arena 26×18, packs 3–6. (Session 18: 15–24 × 12–17 on 128×96, arena 30×20, packs 4–7.)
 - Screenshot findings fixed: panel dither band (filler noise), boss plaque hidden under the bar, character sheet cut off at 720p, keycaps/badge/potion count too small, minimap colors.
 - Known: a wall-face pixel right next to a wall torch can still blow out to white.
 

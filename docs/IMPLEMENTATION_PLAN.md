@@ -74,7 +74,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - **DoD:** two browsers log in, see each other in Mossvale, party up, clear a dungeon instance together with personal loot, reload and everything is restored.
 
 ## Phase 6 — Procedural dungeons ✅ (server run validation pending Phase 5)
-- [x] Generator `shared/dungeon/generate.ts` → **Tiled JSON** (same pipeline as authored maps): rooms (rect/round/cross/pillared/CA cave), MST + loop corridors (1–2 wide), off-center pools (reverted if they cut the level), wall faces/tops, wall torches, stairs; boss floor with pillared arena
+- [x] Generator `shared/dungeon/generate.ts` → **Tiled JSON** (same pipeline as authored maps): rooms (rect/round/cross/pillared/CA cave), MST + loop corridors (3–4 wide), off-center pools (reverted if they cut the level), wall faces/tops, wall torches, stairs; boss floor with pillared arena
 - [x] Validation: everything reachable from the spawn; reroll on failure. Tests: determinism + 300 seeds all reachable, ~2 ms/floor
 - [x] Population scaled by depth: packs, elites (molten/swift/vampiric via combat stats, 2.5× hp, 3× xp, better loot, colored aura), chests (wooden in rooms, iron/gilded in dead ends, 5% mimics)
 - [x] Chest loot tiers with guaranteed minimum rarity (`CHESTS` in `items/loot.ts`); loot pickup delay so rewards are seen

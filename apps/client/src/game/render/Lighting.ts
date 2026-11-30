@@ -78,7 +78,7 @@ export class Lighting {
     u.uCam[0] = camX
     u.uCam[1] = camY
     u.uAmbient.set(ambient.color)
-    u.uTime = time
+    u.uTime = time % 1200 // keeps shader noise inputs small (float precision on mobile GPUs)
     u.uShadows = Number(q.shadows)
     u.uReflections = Number(q.reflections)
     u.uSaturation = ambient.saturation
