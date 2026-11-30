@@ -1,5 +1,6 @@
 import {
   BASES,
+  itemTitle,
   LEGENDARIES,
   RARITY,
   SETS,
@@ -31,7 +32,7 @@ const SLOT_NAMES: Record<string, string> = {
 export function itemLines(item: Item, equippedSets: Record<string, number> = {}): Line[] {
   const base = BASES[item.base]
   const lines: Line[] = [
-    { text: item.name, cls: 'name' },
+    { text: itemTitle(item), cls: 'name' },
     {
       text: `${item.rarity[0]!.toUpperCase()}${item.rarity.slice(1)} ${SLOT_NAMES[base.slot]} · ilvl ${item.ilvl}`,
       cls: 'sub',

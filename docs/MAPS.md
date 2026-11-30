@@ -35,7 +35,10 @@ Tileset tile property **`water = true`**: the tile renders as animated water (de
 | Class (Type) | Name | Meaning |
 |---|---|---|
 | `spawn` | `player` | Player start. **Required.** Use a point object; it marks the feet position. |
-| `npc` | any | Placeholder NPC (real NPC data in Phase 7). |
+| `npc` | `elder` / `guard` / `trader` / `smith` / `fisher` | Town NPC; behavior and dialogue from `shared/data/npcs.ts`. |
+| `board` | any | Bounty board (F opens daily bounties). |
+| `stash` | any | Stash chest (F opens the stash). |
+| `prop` | pxl sprite name (e.g. `anvil`) | Decorative prop drawn from the art sheets. |
 | `light` | any | Light source, see above. |
 | `dungeon` | any (e.g. `crypt`) | Dungeon entrance: walking into it starts a new generated run. |
 | `chest` | `wooden` / `iron` / `gilded` | Chest; bool property `mimic` makes it a mimic. |

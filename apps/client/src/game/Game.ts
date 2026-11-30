@@ -9,6 +9,19 @@ import {
 } from 'pixi.js'
 import {
   addToBag,
+  buyBack,
+  buyItem,
+  buyPotion,
+  dailyBounties,
+  moveStash,
+  questEvent,
+  QUESTS,
+  salvageItem,
+  sellItem,
+  takeQuest,
+  turnInQuest,
+  upgradeItem,
+  vendorStock,
   BODY,
   clockLabel,
   computeStats,
@@ -39,6 +52,9 @@ import {
   type Character,
   type CombatStats,
   type Drop,
+  type Item,
+  type QuestDef,
+  type QuestEvent,
   type EliteAffix,
   type TiledMap,
   type EquipSlot,
@@ -82,9 +98,13 @@ const ELITE_COLOR: Record<EliteAffix, [number, number, number]> = {
   swift: [0.3, 0.9, 1],
   vampiric: [0.9, 0.15, 0.3],
 }
+/** Something the player can talk to or use with F. */
+export type Interactable = { kind: 'npc'; id: string } | { kind: 'board' } | { kind: 'stash' }
+const INTERACT_TALK = 22
+
 type LevelId = { kind: 'overworld' } | { kind: 'dungeon'; seed: string; depth: number }
 interface Prop {
-  kind: 'entrance' | 'portal' | 'chest' | 'opened'
+  kind: 'entrance' | 'portal' | 'chest' | 'opened' | 'board' | 'stash' | 'decor'
   sprite: Sprite
   x: number
   y: number
@@ -203,7 +223,16 @@ export class Game {
   lootFilter: Rarity = 'common'
   private dropViews = new Map<number, DropView>()
   /** Generic toast (bag full, floor names, boss events). */
-  onToast: (text: string) => void = () => {}
+  onToast: (text: string, kind?: 'info' | 'reward') => void = () => {}
+  /** Player pressed F next to an NPC, the bounty board or the stash. */
+  onInteract: (t: Interactable) => void = () => {}
+  /** Today's vendor stock (regenerated daily). */
+  stock: Item[] = []
+  private stockDay = ''
+  private npcViews = new Map<string, View>()
+  private markers = new Map<string, Sprite>()
+  private prompt!: Sprite
+  private near: Interactable | null = null
   private levelId: LevelId = { kind: 'overworld' }
   private loading = false
   private props: Prop[] = []
@@ -269,6 +298,9 @@ export class Game {
     })
     this.viewport.appendChild(this.minimap)
     this.overworldUrl = mapUrl
+    this.prompt = new Sprite(Texture.from(iconCanvas('prompt_f')))
+    this.prompt.anchor.set(0.5, 1)
+    this.overlay.addChild(this.prompt)
     await this.enterLevel({ kind: 'overworld' })
 
     let hudTimer = 0
@@ -298,6 +330,9 @@ export class Game {
     this.projectiles.clear()
     this.npcs = []
     this.props = []
+    this.npcViews.clear()
+    for (const m of this.markers.values()) m.destroy()
+    this.markers.clear()
     this.entityLayer.removeChildren().forEach((c) => c.destroy({ children: true }))
     if (this.level) this.world.removeChild(this.level.below, this.entityLayer, this.level.above)
     this.level?.below.destroy({ children: true })
@@ -367,7 +402,14 @@ export class Game {
     this.applyStats()
     this.sim.player.hp = Math.min(this.sim.player.stats.maxHp, prevHp) // health carries between floors
     for (const o of map.objects) {
-      if (o.type === 'npc') this.npcs.push(this.makeView('npc', o.x, o.y))
+      if (o.type === 'npc') {
+        const v = this.makeView('npc', o.x, o.y)
+        this.npcs.push(v)
+        this.npcViews.set(o.name, v)
+      }
+      if (o.type === 'board') this.addProp('board', 'bounty_board', o.x, o.y)
+      if (o.type === 'stash') this.addProp('stash', 'stash', o.x, o.y)
+      if (o.type === 'prop') this.addProp('decor', o.name, o.x, o.y)
       if (o.type === 'dungeon') this.addProp('entrance', 'crypt_entrance', o.x, o.y)
       if (o.type === 'exit' && o.name === 'portal') this.addProp('portal', 'portal', o.x, o.y)
     }
@@ -379,6 +421,8 @@ export class Game {
     this.minimap.style.display = id.kind === 'dungeon' ? '' : 'none'
     this.camX = this.camY = NaN
     this.levelId = id
+    if (id.kind === 'dungeon') this.quest({ type: 'depth', depth: id.depth })
+    else this.refreshDaily()
     this.loading = false
     this.onToast(
       id.kind === 'dungeon'
@@ -435,6 +479,145 @@ export class Game {
       if (near(exit.x, exit.y - 8))
         void this.enterLevel({ kind: 'dungeon', seed: id.seed, depth: id.depth + 1 })
     }
+  }
+
+  // --- town & quests ---
+  /** All quests the log can hold: the campaign plus today's bounties. */
+  get questDefs(): QuestDef[] {
+    return [...QUESTS, ...this.char.bounties.list]
+  }
+
+  private quest(e: QuestEvent) {
+    const before = new Set(
+      Object.entries(this.char.quests)
+        .filter(([, q]) => q.status === 'complete')
+        .map(([id]) => id),
+    )
+    if (!questEvent(this.char, this.questDefs, e).length) return
+    for (const q of this.questDefs)
+      if (this.char.quests[q.id]?.status === 'complete' && !before.has(q.id))
+        this.onToast(`Quest complete: ${q.name}`, 'reward')
+    this.emitCharacter()
+  }
+
+  /** New day → new bounties and vendor stock. Old unfinished bounties expire. */
+  private refreshDaily() {
+    const day = new Date().toISOString().slice(0, 10)
+    if (this.char.bounties.day !== day) {
+      for (const b of this.char.bounties.list) delete this.char.quests[b.id]
+      this.char.bounties = { day, list: dailyBounties(day, this.char.level) }
+    }
+    if (this.stockDay !== day)
+      [this.stock, this.stockDay] = [vendorStock(day, this.char.level), day]
+  }
+
+  private updateNear() {
+    const p = this.sim.player.m
+    let best: Interactable | null = null
+    let bestD = INTERACT_TALK
+    for (const [id, v] of this.npcViews) {
+      const d = Math.hypot(v.root.x - p.x, v.root.y - p.y)
+      if (d < bestD) [best, bestD] = [{ kind: 'npc', id }, d]
+    }
+    for (const pr of this.props) {
+      if (pr.kind !== 'board' && pr.kind !== 'stash') continue
+      const d = Math.hypot(pr.x - p.x, pr.y - p.y)
+      if (d < bestD) [best, bestD] = [{ kind: pr.kind }, d]
+    }
+    this.near = best
+  }
+
+  /** "!" over quest givers with something new, "?" when a quest is ready to hand in. */
+  private renderMarkers() {
+    const giverState = (giver: string) => {
+      const mine = this.questDefs.filter((q) => q.giver === giver)
+      if (mine.some((q) => this.char.quests[q.id]?.status === 'complete')) return 'marker_turnin'
+      if (
+        mine.some(
+          (q) =>
+            !this.char.quests[q.id] &&
+            this.char.level >= (q.minLevel ?? 1) &&
+            (q.requires ?? []).every((r) => this.char.quests[r]?.status === 'done'),
+        )
+      )
+        return giver === 'board' ? 'marker_bounty' : 'marker_quest'
+      return null
+    }
+    const place = (key: string, icon: string | null, x: number, y: number) => {
+      let m = this.markers.get(key)
+      if (!icon) {
+        if (m) m.visible = false
+        return
+      }
+      if (!m) {
+        m = new Sprite()
+        m.anchor.set(0.5, 1)
+        this.overlay.addChild(m)
+        this.markers.set(key, m)
+      }
+      m.texture = Texture.from(iconCanvas(icon))
+      m.visible = true
+      m.position.set(Math.round(x), Math.round(y + Math.sin(this.time * 3) * 1.5)) // gentle bob
+    }
+    for (const [id, v] of this.npcViews) place(id, giverState(id), v.root.x, v.root.y - 26)
+    for (const pr of this.props)
+      if (pr.kind === 'board') place('board', giverState('board'), pr.x, pr.y - 28)
+    const near = this.near
+    const at =
+      near?.kind === 'npc'
+        ? this.npcViews.get(near.id)!.root.position
+        : near
+          ? this.props.find((pr) => pr.kind === near.kind)!.sprite.position
+          : null
+    this.prompt.visible = !!at && !this.sim.player.dead
+    if (at) this.prompt.position.set(Math.round(at.x + 12), Math.round(at.y - 18))
+  }
+
+  // --- API for town panels ---
+  acceptQuest(id: string) {
+    const q = this.questDefs.find((x) => x.id === id)
+    if (q && takeQuest(this.char, q)) this.emitCharacter()
+  }
+  turnIn(id: string) {
+    const q = this.questDefs.find((x) => x.id === id)
+    if (!q) return
+    const res = turnInQuest(this.char, q, this.overworldUrl)
+    if (!res) return
+    if (res.levels) {
+      this.applyStats()
+      this.sim.player.hp = this.sim.player.stats.maxHp
+      this.onLevelUp(this.char.level)
+    } else
+      this.onToast(
+        `${q.name}: +${q.rewards.gold} gold${res.item ? `, ${res.item.name}` : ''}`,
+        'reward',
+      )
+    this.emitCharacter()
+  }
+  talk(npc: string) {
+    this.quest({ type: 'talk', npc })
+  }
+  buy(i: number) {
+    if (buyItem(this.char, this.stock, i)) this.emitCharacter()
+  }
+  buyPotion() {
+    if (buyPotion(this.char)) this.emitCharacter()
+  }
+  sell(i: number) {
+    if (sellItem(this.char, i)) this.emitCharacter()
+  }
+  buyBack(i: number) {
+    if (buyBack(this.char, i)) this.emitCharacter()
+  }
+  salvage(i: number) {
+    if (salvageItem(this.char, i)) this.emitCharacter()
+  }
+  upgrade(loc: ItemLoc) {
+    const it = 'bag' in loc ? this.char.bag[loc.bag] : this.char.equipment[loc.equip]
+    if (it && upgradeItem(this.char, it)) this.applyStats()
+  }
+  stashMove(from: { bag: number } | { stash: number }, to: { bag: number } | { stash: number }) {
+    if (moveStash(this.char, from, to)) this.emitCharacter()
   }
 
   private makeView(char: CharKey, x: number, y: number): View {
@@ -537,6 +720,8 @@ export class Game {
     }
     this.pickUp()
     this.interact()
+    this.updateNear()
+    if (this.input.consume('interact') && this.near) this.onInteract(this.near)
   }
 
   /** Walk-over pickup; items only while the bag has room. */
@@ -664,6 +849,8 @@ export class Game {
           fx.shake(0.8)
         } else {
           this.grantXp(e.xp)
+          this.quest({ type: 'kill', kind: e.kind, elite: e.elite })
+          if (e.kind === 'boss') this.quest({ type: 'boss' })
           this.views.get(e.unit)?.root.destroy({ children: true })
           this.views.delete(e.unit)
         }
@@ -704,6 +891,10 @@ export class Game {
         )
         break
       }
+      case 'chest': {
+        if (!e.chest.mimic) this.quest({ type: 'chest' })
+        break
+      }
       case 'impact': {
         const s = SKILLS[e.skill]
         fx.sparks(e.x, e.y, s.light ?? [1, 1, 1], 10, 60, 40)
@@ -720,6 +911,7 @@ export class Game {
     this.renderDrops()
     this.updateCamera(dt)
     this.renderProps()
+    this.renderMarkers()
     if ((this.minimapTimer -= dt) <= 0) {
       this.minimapTimer = 0.2
       this.drawMinimap()

@@ -251,7 +251,7 @@ writeFileSync(
     tileheight: T,
     compressionlevel: -1,
     nextlayerid: 4,
-    nextobjectid: 41,
+    nextobjectid: 45,
     tilesets: [{ firstgid: 1, source: 'tilesets/placeholder.tsj' }],
     layers: [
       layer(1, 'ground', ground),
@@ -272,6 +272,10 @@ writeFileSync(
           obj(4, 'trader', 'npc', 36, 18),
           obj(5, 'fisher', 'npc', 46, 4),
           obj(40, 'crypt', 'dungeon', 24, 30),
+          obj(41, 'smith', 'npc', 27, 18),
+          obj(42, 'anvil', 'prop', 29, 18),
+          obj(43, 'bounty_board', 'board', 30, 17),
+          obj(44, 'stash', 'stash', 35, 23),
           obj(6, 'crystal', 'light', 54, 17, [
             { name: 'color', type: 'color', value: '#ff70b0ff' },
             { name: 'radius', type: 'int', value: 90 },

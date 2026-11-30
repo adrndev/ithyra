@@ -4,13 +4,21 @@ import GameCanvas from './ui/GameCanvas.vue'
 import GameHud from './ui/GameHud.vue'
 import InventoryPanel from './ui/InventoryPanel.vue'
 import CharacterPanel from './ui/CharacterPanel.vue'
+import DialoguePanel from './ui/DialoguePanel.vue'
+import TownPanel from './ui/TownPanel.vue'
+import JournalPanel from './ui/JournalPanel.vue'
+import QuestTracker from './ui/QuestTracker.vue'
 import { useGameStore } from './stores/game'
 
 const store = useGameStore()
 function onKey(e: KeyboardEvent) {
   if (e.code === 'KeyI' || e.code === 'KeyB') store.inventory = !store.inventory
   else if (e.code === 'KeyC') store.character = !store.character
-  else if (e.code === 'Escape') store.inventory = store.character = false
+  else if (e.code === 'KeyJ') store.journal = !store.journal
+  else if (e.code === 'Escape') {
+    store.inventory = store.character = store.journal = false
+    store.talk = store.screen = null
+  }
 }
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
@@ -21,6 +29,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   <GameHud />
   <InventoryPanel v-if="store.inventory && store.char" />
   <CharacterPanel v-if="store.character && store.char" />
+  <JournalPanel v-if="store.journal && store.char" />
+  <QuestTracker v-if="store.char" />
+  <DialoguePanel v-if="store.talk && store.char" :key="JSON.stringify(store.talk)" />
+  <TownPanel v-if="store.screen && store.char" />
 </template>
 
 <style>

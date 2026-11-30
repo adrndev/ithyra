@@ -11,7 +11,8 @@ import {
 import type { SkillId } from '../data/skills'
 import { UNITS } from '../data/units'
 import { createRng } from '../rng/rng'
-import { itemMods, type Item, type LootLuck } from '../items/items'
+import { generateItem, itemMods, type Item, type LootLuck } from '../items/items'
+import { acceptQuest, type QuestDef, type QuestState } from '../quests/quests'
 import { combatStats, type CombatStats } from '../sim/stats'
 
 export const ATTRS = ['str', 'dex', 'vit', 'int', 'spi'] as const
@@ -32,6 +33,7 @@ export const PLAYER_SKILLS = [
 export type PlayerSkill = (typeof PLAYER_SKILLS)[number]
 
 export const BAG_SIZE = 40
+export const STASH_SIZE = 40
 export const MAX_LEVEL = 60
 export const MAX_SKILL_RANK = 5
 /** Per skill rank: damage bonus. */
@@ -49,6 +51,13 @@ export interface Character {
   gold: number
   potions: number
   luck: LootLuck
+  quests: Record<string, QuestState>
+  /** Daily bounties: regenerated when the day changes. */
+  bounties: { day: string; list: QuestDef[] }
+  stash: (Item | null)[]
+  scrap: number
+  /** Recently sold items, newest first. */
+  buyback: Item[]
 }
 
 export type ItemLoc = { bag: number } | { equip: EquipSlot }
@@ -77,6 +86,11 @@ export function createCharacter(seed: string | number = 'starter'): Character {
     gold: 0,
     potions: 2,
     luck: { legendaryPity: 0 },
+    quests: {},
+    bounties: { day: '', list: [] },
+    stash: Array<Item | null>(STASH_SIZE).fill(null),
+    scrap: 0,
+    buyback: [],
   }
 }
 
@@ -197,6 +211,7 @@ export function computeStats(c: Character): CombatStats {
     weapon && 'damage' in BASES[weapon.base]
       ? (BASES[weapon.base] as { damage: readonly [number, number] }).damage
       : [2, 4]
+  const wk = 1 + 0.1 * (weapon?.upgrade ?? 0)
   const dmgMult = (1 + (v('damagePct') + attr('str')) / 100) * (1 + 0.04 * (c.level - 1))
   return {
     ...combatStats(base),
@@ -205,8 +220,8 @@ export function computeStats(c: Character): CombatStats {
       (base.maxHp + 12 * (c.level - 1) + 6 * attr('vit') + v('maxHp')) * (1 + v('hpPct') / 100),
     ),
     damage: [
-      Math.round((wMin + v('damage')) * dmgMult),
-      Math.round((wMax + v('damage')) * dmgMult),
+      Math.round((wMin * wk + v('damage')) * dmgMult),
+      Math.round((wMax * wk + v('damage')) * dmgMult),
     ],
     armor: Math.round((base.armor + v('armor')) * (1 + v('armorPct') / 100)),
     critChance: Math.min(0.75, base.critChance + (0.2 * attr('dex') + v('critChance')) / 100),
@@ -221,4 +236,42 @@ export function computeStats(c: Character): CombatStats {
     lightRadius: v('lightRadius'),
     skill,
   }
+}
+
+/** Moves items between bag and stash (swap). */
+export function moveStash(
+  c: Character,
+  from: { bag: number } | { stash: number },
+  to: { bag: number } | { stash: number },
+): boolean {
+  const list = (l: typeof from) => ('bag' in l ? c.bag : c.stash)
+  const idx = (l: typeof from) => ('bag' in l ? l.bag : l.stash)
+  const a = list(from)[idx(from)]
+  if (!a) return false
+  const b = list(to)[idx(to)] ?? null
+  list(to)[idx(to)] = a
+  list(from)[idx(from)] = b
+  return true
+}
+
+export function takeQuest(c: Character, q: QuestDef): boolean {
+  return acceptQuest(c, q)
+}
+
+/** Turns in a complete quest: xp, gold and an optional item (into the bag, or the stash if full). */
+export function turnInQuest(c: Character, q: QuestDef, seed: string) {
+  const st = c.quests[q.id]
+  if (st?.status !== 'complete') return null
+  st.status = 'done'
+  c.gold += q.rewards.gold
+  const levels = gainXp(c, q.rewards.xp)
+  let item: Item | undefined
+  if (q.rewards.item) {
+    item = generateItem(createRng(`${seed}:${q.id}`), { ilvl: c.level, rarity: q.rewards.item })
+    if (!addToBag(c, item)) {
+      const i = c.stash.indexOf(null)
+      if (i >= 0) c.stash[i] = item
+    }
+  }
+  return { levels, item }
 }

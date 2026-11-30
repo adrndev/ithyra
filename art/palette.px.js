@@ -45,6 +45,10 @@ pal({
   j: '#120c18',
   i: '#58476e',
   a: '#ff7a7a',
+  // skin
+  c: '#e8b48c',
+  C: '#b27a56',
+  t: '#7a4a34',
   P: '#c890ff',
 })
-ramps('kmMsw', 'kRro', 'kDdb', 'kLln', 'kYyz', 'kqQa', 'kuU', 'kgG', 'fFh', 'keE', 'jvVxi')
+ramps('kmMsw', 'kRro', 'kDdb', 'kLln', 'kYyz', 'kqQa', 'kuU', 'kgG', 'fFh', 'keE', 'jvVxi', 'tCc')

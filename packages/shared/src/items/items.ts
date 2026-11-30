@@ -31,6 +31,8 @@ export interface Item {
   name: string
   affixes: ItemAffix[]
   legendary?: LegendaryId
+  /** Blacksmith upgrades (+1…+5): each adds 10% to implicit and affix values. */
+  upgrade?: number
   set?: { id: SetId; piece: string }
 }
 
@@ -167,9 +169,17 @@ export function generateItem(rng: Rng, opts: ItemOptions): Item {
 /** Everything an item contributes on its own (set bonuses depend on other pieces; see character stats). */
 export function itemMods(item: Item): Mods[] {
   const base = BASES[item.base]
+  const k = 1 + 0.1 * (item.upgrade ?? 0)
+  const scale = (m: Mods): Mods =>
+    Object.fromEntries(
+      Object.entries(m).map(([key, v]) => [
+        key,
+        typeof v === 'number' ? Math.round(v * k * 10) / 10 : v,
+      ]),
+    )
   const mods: Mods[] = []
-  if ('implicit' in base) mods.push(base.implicit)
-  mods.push(Object.fromEntries(item.affixes.map((a) => [a.stat, a.value])))
-  if (item.legendary) mods.push(LEGENDARIES[item.legendary].mods)
+  if ('implicit' in base) mods.push(scale(base.implicit))
+  mods.push(scale(Object.fromEntries(item.affixes.map((a) => [a.stat, a.value]))))
+  if (item.legendary) mods.push(LEGENDARIES[item.legendary].mods) // powers don't scale
   return mods
 }

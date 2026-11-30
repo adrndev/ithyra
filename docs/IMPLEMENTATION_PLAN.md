@@ -89,14 +89,15 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Complete pxl-generated HUD/UI kit + pixel fonts; HUD, inventory, character sheet, tooltips, banners, boss bar, minimap rebuilt on it (`docs/screenshots/ui-kit-*.png`)
 - [x] Dungeon rooms enlarged
 
-## Phase 7 — Town hub, NPCs, quests, dialogue
-- [ ] Emberhold town map (placeholder), NPC entities with schedules
-- [ ] Dialogue system (branching graph JSON, conditions, Vue dialogue box with portrait & typewriter)
-- [ ] Quest engine (steps/objectives/conditions/rewards/hooks) + journal + tracker + map markers
-- [ ] Vendors (buy/sell/buyback), Blacksmith (salvage, upgrade), stash
-- [ ] Main story Act 1 (5 quests) + 5 side quests + bounty board (daily bounties generator)
-- [ ] Fast travel (waypoints)
-- **DoD:** start in town, accept quests, do them in overworld & dungeon, turn in, get rewards; dailies regenerate.
+## Phase 7 — Town hub, NPCs, quests, dialogue ✅
+- [x] Mossvale as the hub (test-field): 5 NPCs with roles (`shared/data/npcs.ts`), bounty board, stash, forge props; F to interact with prompt; "!"/"?" markers (red "!" for bounties)
+- [x] Quest engine (`shared/quests/quests.ts`): sequential objectives (kill [kind/elite], chests, depth, boss, talk), prerequisites, min level, progress text, turn-in rewards (xp, gold, item rarity) — tested
+- [x] Act 1: 5 main + 5 side quests (`shared/data/quests.ts`); daily bounties seeded by date (3/day, old ones expire)
+- [x] Dialogue box: pxl portrait, nameplate, time-based typewriter, options driven by quest state and NPC role (offer → accept, progress, turn in, trade, forge)
+- [x] Vendor (`shared/town/economy.ts`): daily stock, buy/sell (25%)/buyback, potions; Blacksmith: salvage → scrap, upgrades +1…+5 (+10% stats each); Stash (40)
+- [x] Journal (J), quest tracker, reward/complete ribbons; pxl art: 5 portraits, markers, F keycap, bounty board, stash, anvil, scrap
+- Deferred: NPC schedules (Phase 9), fast travel/waypoints (needs a 2nd region, Phase 10), branching story dialogue graphs (with Act 2 content), persistence (Phase 5).
+- **DoD:** met — `docs/screenshots/phase7-*.png`.
 
 ## Phase 8 — Companions
 - [ ] Companion entity + AI (follow, combat roles, tactics presets + rules)

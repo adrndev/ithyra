@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import type { Character, CombatStats } from '@ithyra/shared'
-import type { Game } from '../game/Game'
+import type { Game, Interactable } from '../game/Game'
 
 let game: Game | null = null
 /** The running game, for UI actions. Kept outside Pinia so it is never made reactive. */
@@ -15,6 +15,11 @@ export const useGameStore = defineStore('game', {
     inventory: false,
     character: false,
     toast: '',
+    /** Open conversation (NPC or bounty board). */
+    talk: null as Interactable | null,
+    /** Open town screen. */
+    screen: null as null | 'shop' | 'smith' | 'stash',
+    journal: false,
     toastKind: 'info' as 'info' | 'reward',
   }),
   actions: {

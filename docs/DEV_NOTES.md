@@ -4,6 +4,12 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 10: Phase 7 done (town, quests, dialogue, vendors)
+- Quest state lives in `Character.quests`; defs = `QUESTS` + today's `char.bounties.list` (`Game.questDefs`). Game feeds events: kill (with elite), chest (not mimic), depth on entering a floor, boss, talk (dialogue open).
+- Dialogue is data + quest state (no branching graph yet). NPC ids = map object names.
+- **Bugs found via screenshots:** typewriter used setInterval → crawled at low FPS (now elapsed-time based); tooltips clipped inside transformed/scrolling panels (now `<Teleport to="body">`); quest text showed npc ids ("Return to elder") → `npcName()`.
+- `art/town.px.js`: portraits share a `bust()` op list + per-NPC hair/headwear; added skin keys c/C/t to the palette.
+
 ## 2026-11-30 — Session 9: pixel UI kit (user: "focus on UI, detailed, all from claude-pxl") + bigger rooms
 - **All HUD/UI chrome is pxl art** (`art/hud.px.js`): panel (ornate brass corners + rivets), title plaque, slots (plain/equip), bar frame + tiled fills (hp/xp/boss), keycap, +/close buttons, tooltip glass, ribbon banners (reward red / info plum), divider + gem, level badge, boss skull, empty-slot ghost silhouettes (item icons recolored). Art entry: `art/all.px.js` (includes `palette.px.js`, `ui.px.js`, `hud.px.js`).
 - `ui/kit.css` maps each piece to a class (`px-panel`, `px-title`, `px-slot[.equip]`, `px-bar.{hp,xp,boss}`, `px-key`, `px-btn.{plus,close}`, `px-tooltip`, `px-banner[.info]`, `px-divider`, `px-badge`); art is exposed as CSS vars `--px-<name>` by `ui/icons.ts`. Border widths = 2 × slice sizes (noted in the art file).

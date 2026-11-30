@@ -11,6 +11,7 @@ export const bindings = {
   slam: ['KeyE'],
   pause: ['KeyP'],
   potion: ['Digit1'],
+  interact: ['KeyF'],
   debug: ['F3', 'Backquote'],
   quality: ['F4'],
   timeFast: ['KeyT'],

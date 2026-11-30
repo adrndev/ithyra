@@ -10,6 +10,8 @@ const props = defineProps<{
   y: number
   sets: Record<string, number>
   compare?: Line[]
+  /** Extra line at the bottom (price, salvage yield...). */
+  note?: string
 }>()
 const lines = computed(() => itemLines(props.item, props.sets))
 const head = computed(() => lines.value.slice(0, 2))
@@ -22,26 +24,33 @@ const style = computed(() => ({
 </script>
 
 <template>
-  <div class="tooltip px-tooltip" :style="style" role="tooltip">
-    <div class="head">
-      <div class="px-slot">
-        <img :src="iconUrl(item.base)" alt="" />
-        <div class="rarity" :style="{ '--c': rarityColor(item) }" />
+  <!-- Teleported: panels use transforms, which would clip and offset a fixed-position tooltip. -->
+  <Teleport to="body">
+    <div class="tooltip px-tooltip" :style="style" role="tooltip">
+      <div class="head">
+        <div class="px-slot">
+          <img :src="iconUrl(item.base)" alt="" />
+          <div class="rarity" :style="{ '--c': rarityColor(item) }" />
+        </div>
+        <div>
+          <div class="name" :style="{ color: rarityColor(item) }">{{ head[0]!.text }}</div>
+          <div class="sub">{{ head[1]!.text }}</div>
+        </div>
       </div>
-      <div>
-        <div class="name" :style="{ color: rarityColor(item) }">{{ head[0]!.text }}</div>
-        <div class="sub">{{ head[1]!.text }}</div>
-      </div>
-    </div>
-    <div class="px-divider" />
-    <div v-for="(l, i) in body" :key="i" :class="l.cls">{{ l.text }}</div>
-    <template v-if="compare">
       <div class="px-divider" />
-      <div class="sub">If equipped</div>
-      <div v-if="!compare.length" class="off">No stat change</div>
-      <div v-for="(l, i) in compare" :key="'c' + i" :class="l.cls">{{ l.text }}</div>
-    </template>
-  </div>
+      <div v-for="(l, i) in body" :key="i" :class="l.cls">{{ l.text }}</div>
+      <template v-if="compare">
+        <div class="px-divider" />
+        <div class="sub">If equipped</div>
+        <div v-if="!compare.length" class="off">No stat change</div>
+        <div v-for="(l, i) in compare" :key="'c' + i" :class="l.cls">{{ l.text }}</div>
+      </template>
+      <template v-if="note">
+        <div class="px-divider" />
+        <div class="note">{{ note }}</div>
+      </template>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -83,6 +92,9 @@ const style = computed(() => ({
 }
 .off {
   color: #6a5e78;
+}
+.note {
+  color: var(--ink-gold);
 }
 .up {
   color: #7fe07a;

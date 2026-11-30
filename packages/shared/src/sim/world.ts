@@ -69,7 +69,16 @@ export type SimEvent =
       x: number
       y: number
     }
-  | { type: 'death'; unit: number; kind: UnitKind; team: Team; x: number; y: number; xp: number }
+  | {
+      type: 'death'
+      unit: number
+      kind: UnitKind
+      team: Team
+      x: number
+      y: number
+      xp: number
+      elite: boolean
+    }
   | { type: 'windup'; unit: number; skill: SkillId }
   | { type: 'fire'; unit: number; skill: SkillId; x: number; y: number; dx: number; dy: number }
   | { type: 'impact'; skill: SkillId; x: number; y: number }
@@ -583,6 +592,7 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
       x: u.m.x,
       y: u.m.y,
       xp: Math.round(u.def.xp * (1 + 0.25 * (u.stats.level - 1)) * (u.elite ? 3 : 1)),
+      elite: !!u.elite,
     })
     if (u.def.loot) {
       const ps = p.stats

@@ -14,7 +14,11 @@ game.onCharacter = (c, s) => {
   store.char = structuredClone(c)
   store.stats = structuredClone(s)
 }
-game.onToast = (text) => store.showToast(text)
+game.onToast = (text, kind) => store.showToast(text, kind)
+game.onInteract = (t) => {
+  if (t.kind === 'stash') store.screen = 'stash'
+  else [store.talk, store.screen] = [t, null]
+}
 game.onLevelUp = (level) => store.showToast(`Level ${level}! · New points (C)`, 'reward')
 // Dev-only handle for automated visual tests (teleport, set time, trigger fx).
 if (import.meta.env.DEV)
