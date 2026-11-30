@@ -1,25 +1,47 @@
 import { Texture } from 'pixi.js'
-import { manifest, type AssetKey } from './manifest'
+import { anims, characters, FRAME, type CharKey, type Dir, type MoveState } from './manifest'
 
-const cache = new Map<AssetKey, Texture>()
+const cache = new Map<string, Texture[]>()
 
-/** Placeholder: flat block with a light top edge and dark outline, so shapes read under lighting later. */
-function placeholder({ w, h, color }: { w: number; h: number; color: string }): Texture {
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  const g = canvas.getContext('2d')!
+/** Placeholder frame: shaded body with "eyes" on the facing side and a walk bob, so motion reads clearly. */
+function drawFrame(color: string, state: MoveState, dir: Dir, i: number): Texture {
+  const c = document.createElement('canvas')
+  c.width = c.height = FRAME
+  const g = c.getContext('2d')!
+  const rolling = state === 'roll'
+  const bw = rolling ? 14 : 12
+  const bh = rolling ? 12 : 20
+  const bob = state === 'walk' ? i % 2 : state === 'idle' ? i : 0
+  const x = (FRAME - bw) / 2
+  const y = FRAME - bh - bob
+  g.fillStyle = 'rgba(0,0,0,0.35)'
+  g.fillRect(x, FRAME - 2, bw, 2) // contact shadow
   g.fillStyle = color
-  g.fillRect(0, 0, w, h)
-  g.fillStyle = 'rgba(255,255,255,0.25)'
-  g.fillRect(0, 0, w, 1)
-  g.strokeStyle = 'rgba(0,0,0,0.45)'
-  g.strokeRect(0.5, 0.5, w - 1, h - 1)
-  return Texture.from(canvas)
+  g.fillRect(x, y, bw, bh)
+  g.fillStyle = 'rgba(255,255,255,0.3)'
+  g.fillRect(x, y, bw, 2)
+  g.strokeStyle = 'rgba(0,0,0,0.6)'
+  g.strokeRect(x + 0.5, y + 0.5, bw - 1, bh - 1)
+  g.fillStyle = '#111'
+  const ey = y + 5
+  if (dir === 'down') {
+    g.fillRect(x + 3, ey, 2, 2)
+    g.fillRect(x + bw - 5, ey, 2, 2)
+  }
+  if (dir === 'left') g.fillRect(x + 2, ey, 2, 2)
+  if (dir === 'right') g.fillRect(x + bw - 4, ey, 2, 2)
+  if (dir === 'up') g.fillRect(x + 2, y + 2, bw - 4, 3)
+  return Texture.from(c)
 }
 
-export function getTexture(key: AssetKey): Texture {
-  let tex = cache.get(key)
-  if (!tex) cache.set(key, (tex = placeholder(manifest[key])))
-  return tex
+export function getFrames(char: CharKey, state: MoveState, dir: Dir): Texture[] {
+  const key = `${char}.${state}.${dir}`
+  let frames = cache.get(key)
+  if (!frames) {
+    frames = Array.from({ length: anims[state].frames }, (_, i) =>
+      drawFrame(characters[char].color, state, dir, i),
+    )
+    cache.set(key, frames)
+  }
+  return frames
 }

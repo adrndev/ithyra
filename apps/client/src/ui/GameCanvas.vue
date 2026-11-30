@@ -10,7 +10,10 @@ let ready: Promise<void> | undefined
 const fit = () => game.fit(window.innerWidth, window.innerHeight)
 
 onMounted(() => {
-  ready = game.init(host.value!, (fps) => (hud.fps = fps)).then(fit)
+  ready = game
+    .init(host.value!, '/maps/test-field.tmj', (s) => (hud.snap = s))
+    .then(fit)
+    .catch((err: Error) => console.error('[game] failed to start:', err))
   window.addEventListener('resize', fit)
 })
 

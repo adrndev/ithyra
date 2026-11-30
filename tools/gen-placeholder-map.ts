@@ -1,0 +1,202 @@
+// One-off generator for the placeholder tileset + test map. Re-running overwrites test-field.tmj,
+// so once maps are edited in Tiled, only regenerate the tileset (pass --tileset-only).
+import { writeFileSync } from 'node:fs'
+import { crc32, deflateSync } from 'node:zlib'
+import { createRng } from '../packages/shared/src/rng/rng'
+
+const OUT = 'apps/client/public/maps'
+const T = 16
+const COLS = 8
+const tiles = ['grass', 'grass2', 'dirt', 'stone', 'wall', 'water', 'rock', 'flowers'] as const
+const collides = new Set(['wall', 'water', 'rock'])
+const rng = createRng('placeholder')
+
+// --- tileset image ---
+const W = COLS * T
+const H = Math.ceil(tiles.length / COLS) * T
+const px = new Uint8Array(W * H * 4)
+const set = (x: number, y: number, [r, g, b]: number[], a = 255) =>
+  px.set([r!, g!, b!, a], (y * W + x) * 4)
+const shade = (c: number[], f: number) =>
+  c.map((v) => Math.max(0, Math.min(255, Math.round(v * f))))
+const base: Record<(typeof tiles)[number], number[]> = {
+  grass: [63, 122, 58],
+  grass2: [58, 114, 54],
+  dirt: [128, 96, 60],
+  stone: [110, 110, 120],
+  wall: [78, 72, 88],
+  water: [40, 90, 150],
+  rock: [63, 122, 58],
+  flowers: [63, 122, 58],
+}
+tiles.forEach((name, i) => {
+  const ox = (i % COLS) * T
+  const oy = Math.floor(i / COLS) * T
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      let c = shade(base[name], 0.92 + rng.next() * 0.16)
+      if (name === 'wall')
+        c =
+          y < 4
+            ? shade(base.wall, 1.35)
+            : y % 6 === 5 || (x + (y > 9 ? 4 : 0)) % 8 === 0
+              ? shade(base.wall, 0.7)
+              : c
+      if (name === 'stone' && (x === 0 || y === 0)) c = shade(base.stone, 0.75)
+      if (name === 'water' && (y + x) % 7 === 0) c = shade(base.water, 1.25)
+      if (name === 'rock' && Math.hypot(x - 7.5, y - 9) < 6)
+        c = shade([120, 116, 110], y < 7 ? 1.2 : 0.95)
+      if (name === 'flowers' && rng.chance(0.06))
+        c = rng.pick([
+          [230, 220, 90],
+          [220, 110, 150],
+          [240, 240, 240],
+        ])
+      set(ox + x, oy + y, c)
+    }
+})
+
+function png(width: number, height: number, rgba: Uint8Array): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4)
+    len.writeUInt32BE(data.length)
+    const body = Buffer.concat([Buffer.from(type), data])
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(crc32(body))
+    return Buffer.concat([len, body, crc])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr.set([8, 6, 0, 0, 0], 8) // 8-bit RGBA
+  const raw = Buffer.alloc(height * (width * 4 + 1))
+  for (let y = 0; y < height; y++)
+    raw.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), y * (width * 4 + 1) + 1)
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+writeFileSync(`${OUT}/tilesets/placeholder.png`, png(W, H, px))
+const json = (v: unknown) => JSON.stringify(v, null, 1)
+writeFileSync(
+  `${OUT}/tilesets/placeholder.tsj`,
+  json({
+    type: 'tileset',
+    version: '1.10',
+    tiledversion: '1.11.0',
+    name: 'placeholder',
+    image: 'placeholder.png',
+    imagewidth: W,
+    imageheight: H,
+    tilewidth: T,
+    tileheight: T,
+    columns: COLS,
+    tilecount: tiles.length,
+    margin: 0,
+    spacing: 0,
+    tiles: tiles.map((n, id) => ({
+      id,
+      type: n,
+      ...(collides.has(n) && { properties: [{ name: 'collides', type: 'bool', value: true }] }),
+    })),
+  }),
+)
+if (process.argv.includes('--tileset-only')) process.exit(0)
+
+// --- test map ---
+const MW = 64
+const MH = 40
+const gid = (n: (typeof tiles)[number]) => tiles.indexOf(n) + 1
+const ground = Array.from({ length: MW * MH }, () =>
+  gid(rng.chance(0.25) ? 'grass2' : rng.chance(0.04) ? 'flowers' : 'grass'),
+)
+const walls = new Array<number>(MW * MH).fill(0)
+const put = (layer: number[], x: number, y: number, g: number) => (layer[y * MW + x] = g)
+for (let x = 0; x < MW; x++)
+  for (let y = 0; y < MH; y++) {
+    if (x === 0 || y === 0 || x === MW - 1 || y === MH - 1) put(walls, x, y, gid('wall'))
+    if (y === 20 || y === 21 || x === 32) put(ground, x, y, gid('dirt'))
+    if (((x - 46) / 9) ** 2 + ((y - 10) / 5) ** 2 < 1) put(ground, x, y, gid('water'))
+  }
+const [rx, ry, rw, rh] = [10, 26, 12, 9] // ruin with a door at the top
+for (let x = rx; x < rx + rw; x++)
+  for (let y = ry; y < ry + rh; y++) {
+    const edge = x === rx || y === ry || x === rx + rw - 1 || y === ry + rh - 1
+    put(ground, x, y, gid('stone'))
+    if (edge && !(y === ry && (x === rx + 5 || x === rx + 6))) put(walls, x, y, gid('wall'))
+  }
+for (let i = 0; i < 40; i++) {
+  const x = rng.int(2, MW - 3)
+  const y = rng.int(2, MH - 3)
+  if (ground[y * MW + x] === gid('grass') && Math.abs(x - 32) > 3 && !walls[y * MW + x])
+    put(walls, x, y, gid('rock'))
+}
+
+const layer = (id: number, name: string, data: number[]) => ({
+  id,
+  name,
+  type: 'tilelayer',
+  x: 0,
+  y: 0,
+  width: MW,
+  height: MH,
+  opacity: 1,
+  visible: true,
+  data,
+})
+const obj = (id: number, name: string, type: string, tx: number, ty: number) => ({
+  id,
+  name,
+  type,
+  x: tx * T + T / 2,
+  y: ty * T + T,
+  width: 0,
+  height: 0,
+  rotation: 0,
+  visible: true,
+  point: true,
+})
+writeFileSync(
+  `${OUT}/test-field.tmj`,
+  json({
+    type: 'map',
+    version: '1.10',
+    tiledversion: '1.11.0',
+    orientation: 'orthogonal',
+    renderorder: 'right-down',
+    infinite: false,
+    width: MW,
+    height: MH,
+    tilewidth: T,
+    tileheight: T,
+    compressionlevel: -1,
+    nextlayerid: 4,
+    nextobjectid: 5,
+    tilesets: [{ firstgid: 1, source: 'tilesets/placeholder.tsj' }],
+    layers: [
+      layer(1, 'ground', ground),
+      layer(2, 'walls', walls),
+      {
+        id: 3,
+        name: 'objects',
+        type: 'objectgroup',
+        x: 0,
+        y: 0,
+        opacity: 1,
+        visible: true,
+        draworder: 'topdown',
+        objects: [
+          obj(1, 'player', 'spawn', 32, 22),
+          obj(2, 'elder', 'npc', 15, 30),
+          obj(3, 'guard', 'npc', 16, 25),
+          obj(4, 'trader', 'npc', 36, 18),
+        ],
+      },
+    ],
+  }),
+)
+console.log('wrote', OUT)

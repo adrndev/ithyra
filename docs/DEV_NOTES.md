@@ -4,6 +4,18 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 3: Phase 1 done
+- User: maps and dungeon rooms will be made in **Tiled, exported JSON**. Conventions written to `docs/MAPS.md` (keep it in sync when adding map features).
+- Shared: `world/tiled.ts` (parser, validates + gives actionable errors), `world/collision.ts` (feet-box vs tile grid), `sim/player.ts` + `sim/balance.ts`. 12 tests.
+- Client: `Game.ts` (loop/camera/actors/debug), `input.ts`, `map/loadMap.ts`, placeholder character frames in `assets/textures.ts`.
+- **Decisions / gotchas:**
+  - Positions are feet (bottom-center); y-sort key = feet y; collision box is 10×6 at the feet (top-down overlap with walls is intended).
+  - Sub-pixel camera: canvas is (480+2)×(270+2), world drawn at floor(cam), CSS translate by the fraction × scale inside an overflow-hidden viewport. Entity positions are rounded → up to 1 px player jitter while the camera is catching up; acceptable.
+  - Skipped an ECS on purpose (Ponytail): `Actor[]` + shared `Mover`. Revisit in Phase 3.
+  - Tile flip flags stripped (shortcut comment in tiled.ts).
+  - `gen:placeholder-map` overwrites test-field.tmj; use `--tileset-only` once the map is hand-edited.
+- **Next:** Phase 2 — lighting, shadows, water, post-processing.
+
 ## 2026-11-30 — Session 2: Phase 0 done
 - Monorepo up: client (Vue+Pinia+Pixi 8), server (Express 5 + Mongoose 9), shared (RNG). 6 tests, typecheck, lint, build all green.
 - **Ponytail** (github.com/dietrichgebert/ponytail) vendored as project skills in `.claude/skills/` (`ponytail`, `ponytail-review`, MIT license). It is the coding style for this repo: smallest complete change, reuse first, test non-trivial logic, `shortcut:` comments for known limits.

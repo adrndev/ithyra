@@ -1,0 +1,70 @@
+{
+ "type": "tileset",
+ "version": "1.10",
+ "tiledversion": "1.11.0",
+ "name": "placeholder",
+ "image": "placeholder.png",
+ "imagewidth": 128,
+ "imageheight": 16,
+ "tilewidth": 16,
+ "tileheight": 16,
+ "columns": 8,
+ "tilecount": 8,
+ "margin": 0,
+ "spacing": 0,
+ "tiles": [
+  {
+   "id": 0,
+   "type": "grass"
+  },
+  {
+   "id": 1,
+   "type": "grass2"
+  },
+  {
+   "id": 2,
+   "type": "dirt"
+  },
+  {
+   "id": 3,
+   "type": "stone"
+  },
+  {
+   "id": 4,
+   "type": "wall",
+   "properties": [
+    {
+     "name": "collides",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "water",
+   "properties": [
+    {
+     "name": "collides",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "rock",
+   "properties": [
+    {
+     "name": "collides",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "flowers"
+  }
+ ]
+}

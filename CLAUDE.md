@@ -8,6 +8,7 @@
 - `docs/TECH_DESIGN.md` — architecture & rendering pipeline (how)
 - `docs/IMPLEMENTATION_PLAN.md` — phased checklist (what's next) ← **source of truth for progress**
 - `docs/DEV_NOTES.md` — running log of decisions & gotchas (append at the top each session)
+- `docs/MAPS.md` — Tiled authoring conventions (user makes maps & dungeon rooms in Tiled, JSON export)
 - `docs/ASSETS.md` — sprite/placeholder strategy and open questions about the user's spritesheets
 
 ## Stack
@@ -44,6 +45,6 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 
 ## Current status
 
-- **Phase 0 done.** Next: **Phase 1 — core engine** (loop, ECS, input, tilemap, movement, camera).
+- **Phase 1 done** (loop, input, Tiled maps, collision, movement/roll, camera, debug F3). Next: **Phase 2 — lighting, shadows, water, post-processing**.
 - Mongo is not reachable in the cloud container (no Docker daemon, mongodb downloads blocked); server runs with `db: down`.
 - Sprite specs: 16×16 tiles, 32×32 characters, 4 directions (details still open in `docs/ASSETS.md`).
