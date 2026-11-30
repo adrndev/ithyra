@@ -51,7 +51,12 @@ export class Input {
   /** Last pointer position in client (CSS) pixels. */
   mouseX = 0
   mouseY = 0
-  private onBlur = () => this.held.clear() // avoid stuck keys after alt-tab
+  private onBlur = () => {
+    // avoid stuck keys after alt-tab
+    this.held.clear()
+    this.touchHeld.clear()
+    this.stick = { x: 0, y: 0 }
+  }
 
   /** Mouse buttons only count when pressed over `surface` (the game view), not over UI. */
   constructor(private surface: HTMLElement) {
@@ -65,11 +70,29 @@ export class Input {
   }
 
   isDown(a: Action) {
-    return bindings[a].some((c) => this.held.has(c))
+    return this.touchHeld.has(a) || bindings[a].some((c) => this.held.has(c))
   }
 
   axis(neg: Action, pos: Action) {
-    return Number(this.isDown(pos)) - Number(this.isDown(neg))
+    const keys = Number(this.isDown(pos)) - Number(this.isDown(neg))
+    // The touch stick drives the move axes (analog), keys win when both are used.
+    if (keys || !this.touch) return keys
+    return neg === 'left' ? this.stick.x : neg === 'up' ? this.stick.y : 0
+  }
+
+  // --- touch controls (ui/TouchControls.vue) ---
+  /** True once a touch has been seen: the game auto-aims instead of following the mouse. */
+  touch = false
+  /** Virtual joystick, each axis -1..1. */
+  stick = { x: 0, y: 0 }
+  private touchHeld = new Set<Action>()
+  /** Touch button down/up: counts as a key press + hold. */
+  touchButton(a: Action, down: boolean) {
+    this.touch = true
+    if (down) {
+      this.touchHeld.add(a)
+      this.pressed.add(a)
+    } else this.touchHeld.delete(a)
   }
 
   /** True once per key press. */

@@ -137,7 +137,7 @@ const setFilter = () => gameApi().setLootFilter(filter.value)
   position: fixed;
   right: 10px;
   top: 40px;
-  max-height: calc(100vh - 150px);
+  max-height: calc(var(--vh, 100vh) - 150px);
   overflow-y: auto;
   font-size: 14px;
 }

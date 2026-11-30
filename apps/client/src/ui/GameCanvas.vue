@@ -30,7 +30,13 @@ const fit = () => game.fit(window.innerWidth, window.innerHeight)
 
 onMounted(() => {
   ready = loadIcons()
-    .then(() => game.init(host.value!, '/maps/test-field.tmj', (s) => (hud.snap = s)))
+    .then(() =>
+      game.init(
+        host.value!,
+        `${import.meta.env.BASE_URL}maps/test-field.tmj`,
+        (s) => (hud.snap = s),
+      ),
+    )
     .then(fit)
     .catch((err: Error) => console.error('[game] failed to start:', err))
   window.addEventListener('resize', fit)

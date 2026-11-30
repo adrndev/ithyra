@@ -29,7 +29,7 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
         }}{{ hud.snap.weather ? ` · ${hud.snap.weather}` : '' }} · {{ hud.snap.fps }} fps ·
         {{ hud.snap.quality }}
       </div>
-      <div class="hint">
+      <div class="hint hud-desktop">
         WASD move · mouse aim · Space roll · 1 potion · I bag · C character · U company · G tame ·
         F4 quality
       </div>
@@ -106,7 +106,7 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
           </div>
         </div>
       </div>
-      <div class="slots">
+      <div class="slots hud-desktop">
         <div
           v-for="id in ORDER"
           :key="id"

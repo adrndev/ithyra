@@ -273,7 +273,7 @@ const close = () => (store.screen = null)
   left: 50%;
   top: 40px;
   transform: translateX(-50%);
-  max-height: calc(100vh - 140px);
+  max-height: calc(var(--vh, 100vh) - 140px);
   overflow-y: auto;
   font-size: 14px;
 }

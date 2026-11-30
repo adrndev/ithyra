@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import GameCanvas from './ui/GameCanvas.vue'
 import GameHud from './ui/GameHud.vue'
 import InventoryPanel from './ui/InventoryPanel.vue'
@@ -9,6 +9,7 @@ import TownPanel from './ui/TownPanel.vue'
 import JournalPanel from './ui/JournalPanel.vue'
 import QuestTracker from './ui/QuestTracker.vue'
 import PartyPanel from './ui/PartyPanel.vue'
+import TouchControls from './ui/TouchControls.vue'
 import { useGameStore } from './stores/game'
 
 const store = useGameStore()
@@ -22,20 +23,54 @@ function onKey(e: KeyboardEvent) {
     store.talk = store.screen = null
   }
 }
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+// Phones: touch controls, and the UI panels scale down to fit small screens.
+const touch = ref(
+  matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch'),
+)
+const zoom = ref(1)
+/** Viewport height in the zoomed UI's own px (100vh would shrink along with the zoom). */
+const vh = ref(window.innerHeight)
+const portrait = ref(false)
+function layout() {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  zoom.value = Math.max(0.55, Math.min(1, w / 1150, h / 640))
+  vh.value = Math.round(h / zoom.value)
+  portrait.value = touch.value && h > w
+  document.body.classList.toggle('touch', touch.value)
+}
+const onTouch = () => {
+  touch.value = true
+  layout()
+}
+onMounted(() => {
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('resize', layout)
+  window.addEventListener('touchstart', onTouch, { once: true })
+  layout()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  window.removeEventListener('resize', layout)
+})
 </script>
 
 <template>
-  <GameCanvas />
-  <GameHud />
-  <InventoryPanel v-if="store.inventory && store.char" />
-  <CharacterPanel v-if="store.character && store.char" />
-  <JournalPanel v-if="store.journal && store.char" />
-  <PartyPanel v-if="store.party && store.char" />
-  <QuestTracker v-if="store.char" />
-  <DialoguePanel v-if="store.talk && store.char" :key="JSON.stringify(store.talk)" />
-  <TownPanel v-if="store.screen && store.char" />
+  <div class="root">
+    <GameCanvas />
+    <TouchControls v-show="touch" />
+    <div class="ui" :style="{ zoom, '--vh': `${vh}px` }">
+      <GameHud />
+      <InventoryPanel v-if="store.inventory && store.char" />
+      <CharacterPanel v-if="store.character && store.char" />
+      <JournalPanel v-if="store.journal && store.char" />
+      <PartyPanel v-if="store.party && store.char" />
+      <QuestTracker v-if="store.char" />
+      <DialoguePanel v-if="store.talk && store.char" :key="JSON.stringify(store.talk)" />
+      <TownPanel v-if="store.screen && store.char" />
+    </div>
+    <div v-show="portrait" class="rotate px-panel">Turn your phone sideways to play</div>
+  </div>
 </template>
 
 <style>
@@ -46,6 +81,27 @@ body,
   height: 100%;
   background: #0b0b12;
   overflow: hidden;
+}
+body.touch {
+  overscroll-behavior: none;
+  touch-action: none;
+}
+/* .ui zoom scales the pixel UI down on small screens (fixed panels included). The HUD's key
+   hints and skill slots are desktop-only. */
+.ui {
+  position: relative;
+  z-index: 2;
+}
+body.touch .hud-desktop {
+  display: none !important;
+}
+.rotate {
+  position: fixed;
+  inset: 30% 10% auto;
+  z-index: 10;
+  text-align: center;
+  font: 16px var(--font-title);
+  color: var(--ink-gold);
 }
 /* Ground loot labels are created by the game (DOM), styled here. */
 .loot-label {

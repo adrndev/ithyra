@@ -133,7 +133,7 @@ const INPUT_BUFFER = 0.3
 const PICKUP_RADIUS = 12
 const PICKUP_DELAY = 0.7
 const INTERACT_RADIUS = 14
-const OVERWORLD_URL = '/maps/test-field.tmj'
+const OVERWORLD_URL = `${import.meta.env.BASE_URL}maps/test-field.tmj`
 const BOSS_DEPTH = 3
 /** Dungeons have no sky: a fixed dim, cool ambient so rooms stay readable beyond torchlight. */
 const DUNGEON_AMBIENT = { color: [0.34, 0.3, 0.42] as [number, number, number], saturation: 0.85 }
@@ -259,6 +259,8 @@ export interface HudSnapshot {
   followers: { name: string; portrait: string; level: number; bond: number }[]
   shards: number
   weather: string
+  /** Something to talk to / use with F is in reach (touch shows its button lit). */
+  canInteract: boolean
   /** Active world event for the tracker (dir = screen angle toward it, null when on screen). */
   event: { name: string; goal: string; left: number; wave: number; dir: number | null } | null
   /** Remaining cooldown fraction per player skill, 0 = ready. */
@@ -470,7 +472,7 @@ export class Game {
           })
         : null
     this.level = await loadMap(
-      id.kind === 'dungeon' ? '/maps/dungeon.tmj' : this.overworldUrl,
+      id.kind === 'dungeon' ? `${import.meta.env.BASE_URL}maps/dungeon.tmj` : this.overworldUrl,
       floor?.map as TiledMap,
     )
     const { map } = this.level
@@ -828,6 +830,36 @@ export class Game {
     this.render(this.paused || this.fx.hitstop > 0 ? 1 : this.acc / SIM_DT, this.paused ? 0 : dt)
   }
 
+  /**
+   * Touch aim: the nearest enemy in reach (those ahead count as closer), else straight ahead.
+   * shortcut: no manual aim on touch; add a second (aim) stick if skillshots need it.
+   */
+  private autoAim(): [number, number] {
+    const p = this.sim.player
+    const [fx, fy] = DIR_VEC[p.m.facing]
+    let best: Unit | null = null
+    let bestD = 150
+    for (const u of this.sim.units) {
+      if (u.team !== 'enemy' || u.dead) continue
+      const dx = u.m.x - p.m.x
+      const dy = u.m.y - p.m.y
+      const d = Math.hypot(dx, dy)
+      const score = d * ((dx * fx + dy * fy) / (d || 1) > 0.3 ? 0.6 : 1)
+      if (score < bestD) [best, bestD] = [u, score]
+    }
+    return best ? [best.m.x, best.m.y - BODY] : [p.m.x + fx * 30, p.m.y - BODY + fy * 30]
+  }
+
+  // --- touch controls (ui/TouchControls.vue) ---
+  touchButton(a: Parameters<Input['touchButton']>[0], down: boolean) {
+    this.input?.touchButton(a, down)
+  }
+  setStick(x: number, y: number) {
+    if (!this.input) return
+    this.input.touch = true
+    this.input.stick = { x, y }
+  }
+
   /** Mouse position in world pixels. */
   private mouseWorld(): [number, number] {
     const r = this.viewport.getBoundingClientRect()
@@ -849,7 +881,7 @@ export class Game {
     if (this.buffered && (this.buffered.t -= SIM_DT) <= 0) this.buffered = null
     const held = PLAYER_SKILLS.find((a) => i.isDown(a))
     const skill = this.buffered?.skill ?? held ?? null
-    const [aimX, aimY] = this.mouseWorld()
+    const [aimX, aimY] = this.input.touch ? this.autoAim() : this.mouseWorld()
     this.sim.events.length = 0
     stepWorld(
       this.sim,
@@ -1996,6 +2028,7 @@ export class Game {
       }),
       shards: this.char.shards,
       weather: this.outdoors ? WEATHER[this.weather.kind].name : '',
+      canInteract: !!this.near,
       event: (() => {
         const ev = this.event
         if (!ev || ev.status !== 'active') return null
@@ -2029,9 +2062,15 @@ export class Game {
     }
   }
 
-  /** Largest integer scale that fits, so every world pixel is an exact square of screen pixels. */
+  /**
+   * Largest integer scale *in device pixels* that fits, so every world pixel is an exact square of
+   * physical pixels; on high-DPI phones that gives a much bigger view than whole CSS pixels would.
+   * `scale` is CSS px per world px (fractional when devicePixelRatio isn't 1).
+   */
   fit(width: number, height: number) {
-    this.scale = Math.max(1, Math.floor(Math.min(width / VIEW_W, height / VIEW_H)))
+    const dpr = window.devicePixelRatio || 1
+    const k = Math.max(1, Math.floor(Math.min((width * dpr) / VIEW_W, (height * dpr) / VIEW_H)))
+    this.scale = k / dpr
     const s = this.scale
     Object.assign(this.viewport.style, { width: `${VIEW_W * s}px`, height: `${VIEW_H * s}px` })
     Object.assign(this.app.canvas.style, {

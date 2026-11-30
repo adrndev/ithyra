@@ -130,5 +130,66 @@ sprite("button", { w: 12, h: 12 },
 sprite("button_hover", { base: "button", swap: { V: "x", Y: "y" } })
 sprite("button_on", { base: "button", swap: { V: "Y", i: "y", v: "D", Y: "z" } })
 
+// --- touch controls (phones): joystick, round buttons, menu icons --------------------------
+sprite("stick_base", { w: 32, h: 32 },
+  circ(16, 16, 15, "k"), circ(16, 16, 14, "Y"), circ(16, 16, 13, "j"), ring(16, 16, 9, "x"),
+  poly([16, 4, 18, 7, 14, 7], "i"), poly([16, 28, 18, 25, 14, 25], "i"),
+  poly([4, 16, 7, 14, 7, 18], "i"), poly([28, 16, 25, 14, 25, 18], "i"))
+sprite("stick_knob", { w: 16, h: 16 },
+  circ(8, 8, 7, "k"), circ(8, 8, 6, "y"), circ(8, 8, 5, "V"), circ(7, 7, 3, "x"), px(6, 6, "i"))
+// Round button: brass rim, plum face; "on" = gold face (lit when usable/held).
+sprite("tbtn", { w: 24, h: 24 },
+  circ(12, 12, 11, "k"), circ(12, 12, 10, "Y"), circ(12, 12, 9, "V"), circ(11, 11, 7, "x"),
+  px(6, 5, "y"), px(5, 6, "y"))
+sprite("tbtn_on", { base: "tbtn", swap: { V: "Y", x: "y" } })
+sprite("icon_bag", { outline: "k" }, `
+  ..lll..
+  .l...l.
+  lnnnnnl
+  nnnynnn
+  nnnnnnn
+  nnnnnnn
+  .nnnnn.`)
+sprite("icon_book", { outline: "k" }, `
+  qqqqqq.
+  qwwwwwq
+  qwttwwq
+  qwwwwwq
+  qwttwwq
+  qwwwwwq
+  qqqqqqq`)
+sprite("icon_full", { outline: "k" }, `
+  ww...ww
+  w.....w
+  .......
+  .......
+  .......
+  w.....w
+  ww...ww`)
+sprite("icon_roll", { outline: "k" }, `
+  ..sss..
+  .s...s.
+  s.....s
+  s..U..s
+  .....s.
+  s..ss..
+  .ss....`)
+sprite("icon_hand", { outline: "k" }, `
+  .c.c.c.
+  .c.c.c.
+  .ccccc.
+  cccccc.
+  .ccccc.
+  ..cccc.
+  ..ccc..`)
+sprite("icon_codex", { outline: "k" }, `
+  uuuuuu.
+  uwwwwwu
+  uwyywwu
+  uwyywwu
+  uwwwwwu
+  uwttwwu
+  uuuuuuu`)
+
 sheet("hud", ["panel", "title", "slot", "slot_equip", "bar", "fill_*", "key", "btn_*", "button*", "tooltip", "banner*",
-  "divider", "gem", "badge", "skull", "ghost_*"], { pad: 1 })
+  "divider", "gem", "badge", "skull", "ghost_*", "stick_*", "tbtn*", "icon_*"], { pad: 1 })

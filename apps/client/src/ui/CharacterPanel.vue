@@ -114,7 +114,7 @@ const rows = computed(() => [
   left: 10px;
   top: 40px;
   width: 340px;
-  max-height: calc(100vh - 120px);
+  max-height: calc(var(--vh, 100vh) - 120px);
   overflow-y: auto;
   font-size: 14px;
 }

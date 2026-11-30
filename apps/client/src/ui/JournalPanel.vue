@@ -59,7 +59,7 @@ const groups = computed(() => {
   left: 10px;
   top: 40px;
   width: 360px;
-  max-height: calc(100vh - 140px);
+  max-height: calc(var(--vh, 100vh) - 140px);
   overflow-y: auto;
   font-size: 14px;
 }

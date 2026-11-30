@@ -313,7 +313,7 @@ const pct = (a: number, b: number) => `${Math.min(100, (100 * a) / Math.max(1, b
   left: 50%;
   top: 36px;
   transform: translateX(-50%);
-  max-height: calc(100vh - 130px);
+  max-height: calc(var(--vh, 100vh) - 130px);
   overflow-y: auto;
   font-size: 14px;
 }

@@ -32,6 +32,15 @@ function use(i: number) {
   emit('use', i)
   hover.value = null
 }
+// Touch has no right-click/double-click: first tap shows the tooltip, a second tap on it uses.
+let lastTap = { i: -1, t: 0 }
+function tap(e: PointerEvent, i: number, it: Item | null) {
+  if (e.pointerType !== 'touch') return
+  const again = lastTap.i === i && performance.now() - lastTap.t < 1500
+  lastTap = { i, t: performance.now() }
+  if (again && it) use(i)
+  else show(e, it)
+}
 </script>
 
 <template>
@@ -44,6 +53,7 @@ function use(i: number) {
       @mouseenter="show($event, it)"
       @mouseleave="hover = null"
       @click="it && emit('pick', i)"
+      @pointerup="tap($event, i, it)"
       @dblclick="it && use(i)"
       @contextmenu.prevent="it && use(i)"
     >
