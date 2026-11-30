@@ -7,13 +7,16 @@ The user owns spritesheets and will provide them later. Until then the game runs
 2. Edit `apps/client/src/game/assets/manifest.ts`: point logical keys at the new sheet, set frame size, grid, and animation ranges.
 3. Game code references only logical keys (`player.warden.walk.down`, `tile.crypt.wall`, `fx.hit.spark`), so nothing else changes.
 
-## Assumptions to confirm with the user (questions to ask when sheets arrive)
-- Tile size: **16×16** assumed.
-- Character frame size: **32×32** assumed (16×24 body), feet anchor at bottom-center.
-- Directions: 4 (down/up/left/right, left = mirrored right?) or 8?
-- Animation sets & frame counts per character: idle, walk, attack, cast, hit, death, roll.
-- Tileset format: autotile (47 blob / 16 wang / RPG Maker A2-style)? Water tiles and animated tiles?
-- Are normal maps or emissive masks included? (If not, we auto-generate approximations.)
+## Confirmed specs (user, 2026-11-30)
+- Tiles: **16×16**.
+- Characters: **32×32** frames (user "thinks" — verify when sheets arrive), feet anchor at bottom-center.
+- Directions: **4** (down/up/left/right).
+
+## Still to check when sheets arrive
+- Is left a separate row or mirrored right?
+- Animation sets & frame counts: idle, walk, attack, cast, hit, death, roll.
+- Tileset format: autotile (47 blob / 16 wang / RPG Maker A2-style)? Animated water tiles?
+- Normal maps or emissive masks included? (If not, we auto-generate approximations.)
 - License terms (redistribution in a public web build).
 
 ## Asset list needed (logical keys)

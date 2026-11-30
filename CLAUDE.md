@@ -46,4 +46,4 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 
 - **Phase 0 done.** Next: **Phase 1 — core engine** (loop, ECS, input, tilemap, movement, camera).
 - Mongo is not reachable in the cloud container (no Docker daemon, mongodb downloads blocked); server runs with `db: down`.
-- **Open question:** spritesheet specs (see `docs/ASSETS.md`).
+- Sprite specs: 16×16 tiles, 32×32 characters, 4 directions (details still open in `docs/ASSETS.md`).

@@ -107,7 +107,7 @@ Pass order per frame:
 
 - **Asset manifest** (`client/src/game/assets/manifest.ts`): logical keys → `{ sheet, frame grid, animations }`. Game code only references logical keys (e.g. `player.warden.walk.down`). Swapping in the user's spritesheets = editing the manifest + dropping files.
 - **Placeholders** are drawn at runtime from manifest entries (`{ w, h, color }`), so everything works before real art.
-- Assumptions to confirm with user: tile size 16×16, character frames 16×24 or 32×32, 4- or 8-direction, animation frame counts. See `docs/ASSETS.md`.
+- Confirmed: 16×16 tiles, 32×32 character frames, 4 directions. Remaining questions in `docs/ASSETS.md`.
 
 ## 6. Content as data
 

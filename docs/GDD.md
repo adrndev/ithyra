@@ -69,7 +69,7 @@ Light/dark mechanic: Shade gets bonuses in darkness, Arcanist's spells emit ligh
 
 ## 4. Combat
 
-- Real-time action, top-down, 8-directional movement, mouse aim (keyboard/gamepad later).
+- Real-time action, top-down, 8-directional movement (sprites face 4 directions), mouse aim (keyboard/gamepad later).
 - Hitboxes are AABBs/circles on a fixed 60 Hz simulation.
 - **Damage formula** (in shared code so server can validate):
   `dmg = (weaponBase + flat) * (1 + %inc) * skillCoef * critMult * (1 - mitigation) * elementalMod`
