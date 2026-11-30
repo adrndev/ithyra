@@ -1,5 +1,6 @@
 // Visual test: node tools/visual/party.cjs <outdir> <prefix> (with `pnpm dev` running). Uses window.__game.
-// Phase 8: tavern hiring, party fighting + healing, company panel, downed/revive, taming a pet.
+// Followers (MMO rework): tavern hiring, a follower trailing the player while they fight, the
+// company panel's bonuses, taming a pet, and followers in the crypt.
 const { chromium } = require('playwright')
 const [SP, pre] = process.argv.slice(2)
 ;(async () => {
@@ -55,63 +56,31 @@ const [SP, pre] = process.argv.slice(2)
   await shot('tavern-hired')
   await p.keyboard.press('Escape')
 
-  // 2. Fight slimes east of town with the party; the player takes a beating so the cleric heals.
+  // 2. Walk and fight slimes east of town: the follower trails, gains xp and bond, never fights.
   await tp(46, 29)
   await p.waitForTimeout(600)
-  await g(() => {
-    window.__evs = []
-    const G = window.__game
-    const orig = G.onEvent.bind(G)
-    G.onEvent = (e) => (window.__evs.push(e.type), orig(e))
-    G.sim.player.hp = G.sim.player.stats.maxHp * 0.4
-  })
-  await freeze(2500)
+  await p.keyboard.down('KeyD')
+  await p.waitForTimeout(700)
+  await p.keyboard.up('KeyD')
+  await freeze(300)
   await shot('fight')
   await go()
-  await p.waitForTimeout(6000)
-  const counts = await g(() => {
-    const c = {}
-    for (const t of window.__evs) c[t] = (c[t] ?? 0) + 1
-    return c
-  })
-  console.log('events', counts)
-  console.log(
-    'party',
-    await g(() =>
-      window.__game.char.companions.map((c) => `${c.name} L${c.level} xp${c.xp} bond${c.bondXp}`),
-    ),
-  )
-
-  // 3. Downed: drop the sellsword, check the prompt, revive by holding F.
-  await g(() => {
+  const slimes = await g(() => {
     const G = window.__game
-    for (const u of G.sim.units) if (u.team === 'enemy') u.dead = true
-    const f = [...G.companionUnits.values()][0]
-    f.hp = -5 // below zero: regen ticks before the downed check
+    const before = G.char.companions.map((c) => c.xp + c.bondXp)
+    for (const u of G.sim.units) if (u.kind === 'slime') u.hp = -1
+    return before
   })
-  await p.waitForTimeout(300)
-  const down = await g(() => {
-    const f = [...window.__game.companionUnits.values()][0]
-    return [f.downed, f.m.x, f.m.y]
-  })
-  console.log('downed', down)
-  await g(
-    ([x, y]) => Object.assign(window.__game.sim.player.m, { x: x + 10, y }),
-    [down[1], down[2]],
-  )
-  await p.keyboard.down('KeyF')
-  await freeze(700)
+  await p.waitForTimeout(800)
   console.log(
-    'revive progress',
-    await g(() => [...window.__game.companionUnits.values()][0].reviveT),
-  )
-  await shot('downed')
-  await go()
-  await p.waitForTimeout(1200)
-  await p.keyboard.up('KeyF')
-  console.log(
-    'revived',
-    await g(() => [...window.__game.companionUnits.values()][0].downed === false),
+    'follower xp+bond',
+    slimes,
+    '→',
+    await g(() => window.__game.char.companions.map((c) => c.xp + c.bondXp)),
+    'party',
+    await g(() => window.__game.char.party),
+    'units',
+    await g(() => window.__game.sim.units.map((u) => u.kind).join(',')),
   )
 
   // 4. Company panel.

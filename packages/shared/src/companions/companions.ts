@@ -1,8 +1,10 @@
-// Companions: roster, party, gear, leveling, bond, talents, tavern mercenaries. GDD §5.
+// Followers (companions): roster, active follower, gear, leveling, bond, talents, tavern. GDD §5.
+// They never fight; everything here becomes bonuses for the player (followerMods → computeStats).
 import {
   BAD_TRAITS,
   BOND_PERKS,
   COMPANION_CLASSES,
+  FOLLOWER_GEAR_SHARE,
   GOOD_TRAITS,
   MAX_BOND,
   MERC_CLASSES,
@@ -14,15 +16,11 @@ import {
   TRAITS,
   type CompanionClassId,
   type PetKind,
-  type Tactic,
   type TraitId,
 } from '../data/companions'
-import { BASES, type Mods, type Rarity, type Slot, type StatKey } from '../data/items'
-import type { SkillId } from '../data/skills'
-import { UNITS } from '../data/units'
+import { BASES, type Mods, type Rarity, type Slot } from '../data/items'
 import { itemMods, type Item } from '../items/items'
 import { createRng } from '../rng/rng'
-import { combatStats, type CombatStats } from '../sim/stats'
 import type { Character } from '../character/character'
 
 export const COMP_SLOTS = ['weapon', 'armor', 'trinket1', 'trinket2'] as const
@@ -45,9 +43,6 @@ export interface Companion {
   bond: number
   bondXp: number
   traits: TraitId[]
-  tactic: Tactic
-  /** Prefer elites when picking a target. */
-  focusElites: boolean
   equipment: Partial<Record<CompSlot, Item>>
   talents: Record<string, number>
   points: number
@@ -91,90 +86,42 @@ export function createCompanion(
     bond: 0,
     bondXp: 0,
     traits,
-    tactic: COMPANION_CLASSES[cls].role === 'healer' ? 'support' : 'aggressive',
-    focusElites: false,
     equipment: {},
     talents: {},
     points: level - 1,
   }
 }
 
-const sumMods = (list: Mods[]) => {
-  const sum: Partial<Record<StatKey, number>> = {}
-  const skill: CombatStats['skill'] = {}
-  for (const m of list) {
-    for (const [k, v] of Object.entries(m))
-      if (k !== 'skill') sum[k as StatKey] = (sum[k as StatKey] ?? 0) + (v as number)
-    for (const [id, sm] of Object.entries(m.skill ?? {})) {
-      const cur = (skill[id as SkillId] ??= { cd: 1, dmg: 1 })
-      cur.cd *= sm.cd ?? 1
-      cur.dmg *= sm.dmg ?? 1
-    }
-  }
-  return { v: (k: StatKey) => sum[k] ?? 0, skill }
-}
+const scale = (m: Mods, k: number): Mods =>
+  Object.fromEntries(
+    Object.entries(m)
+      .filter(([key]) => key !== 'skill')
+      .map(([key, v]) => [key, Math.round((v as number) * k * 100) / 100]),
+  )
 
-const pow = (m: Mods, n: number): Mods[] => Array<Mods>(n).fill(m)
-
-/** Everything that modifies a companion: gear, talents, traits, bond perks. */
-function companionMods(c: Companion): Mods[] {
-  const list: Mods[] = []
+/**
+ * What a follower gives the player: role aura × level, a share of its gear, talents, traits and
+ * bond perks. Summed by computeStats like gear mods.
+ */
+export function followerMods(c: Companion): Mods[] {
+  const cls = COMPANION_CLASSES[c.cls]
+  const list: Mods[] = [scale(cls.aura, c.level)]
   for (const s of COMP_SLOTS) {
     const it = c.equipment[s]
-    if (it) list.push(...itemMods(it))
+    if (it) list.push(...itemMods(it).map((m) => scale(m, FOLLOWER_GEAR_SHARE)))
   }
-  for (const tl of COMPANION_CLASSES[c.cls].talents)
-    list.push(...pow(tl.mods, c.talents[tl.id] ?? 0))
+  for (const tl of cls.talents) {
+    const rank = c.talents[tl.id] ?? 0
+    if (rank) list.push(scale(tl.mods, rank))
+  }
   for (const tr of c.traits) list.push(TRAITS[tr].mods)
   for (const p of BOND_PERKS) if (c.bond >= p.level) list.push(p.mods)
   return list
 }
 
-export function companionStats(c: Companion): CombatStats {
-  const base = UNITS[COMPANION_CLASSES[c.cls].unit].stats
-  const { v, skill } = sumMods(companionMods(c))
-  const L = c.level - 1
-  const w = c.equipment.weapon
-  // Weapons add part of their damage (companions are support, not a second player).
-  const wd =
-    w && 'damage' in BASES[w.base]
-      ? (BASES[w.base] as { damage: readonly [number, number] }).damage.map(
-          (d) => d * 0.6 * (1 + 0.1 * (w.upgrade ?? 0)),
-        )
-      : [0, 0]
-  const mult = (1 + v('damagePct') / 100) * (1 + 0.06 * L)
-  return {
-    ...combatStats(base),
-    level: c.level,
-    maxHp: Math.round((base.maxHp * (1 + 0.12 * L) + v('maxHp')) * (1 + v('hpPct') / 100)),
-    damage: [
-      Math.round((base.damage[0] + wd[0]! + v('damage')) * mult),
-      Math.round((base.damage[1] + wd[1]! + v('damage')) * mult),
-    ],
-    armor: Math.round((base.armor + 2 * L + v('armor')) * (1 + v('armorPct') / 100)),
-    critChance: Math.min(0.6, base.critChance + v('critChance') / 100),
-    critMult: base.critMult + v('critMult') / 100,
-    speed: base.speed * (1 + v('moveSpeedPct') / 100),
-    lifeSteal: v('lifeSteal') / 100,
-    hpRegen: 0.3 + 0.05 * L + v('hpRegen'),
-    cdr: Math.min(0.4, v('cdr') / 100),
-    burnOnHit: v('burnOnHit'),
-    skill,
-  }
-}
-
-/** Bonuses the active party and pet give the player (party traits, scout talent, pet). */
+/** Bonuses from the active follower(s) and the pet, for the player's computeStats. */
 export function partyMods(ch: Character): Mods[] {
-  const list: Mods[] = []
-  for (const c of activeParty(ch)) {
-    for (const tr of c.traits) {
-      const t = TRAITS[tr] as { party?: Mods }
-      if (t.party) list.push(t.party)
-    }
-    for (const tl of COMPANION_CLASSES[c.cls].talents)
-      if (tl.mods.magicFind)
-        list.push(...pow({ magicFind: tl.mods.magicFind }, c.talents[tl.id] ?? 0))
-  }
+  const list = activeParty(ch).flatMap(followerMods)
   if (ch.pet) list.push(PETS[ch.pet.kind].mods)
   return list
 }
@@ -319,14 +266,15 @@ export function dismissCompanion(ch: Character, id: string): boolean {
   return true
 }
 
-/** Adds to / removes from the active party (max PARTY_SIZE). */
+/** Starts / stops a follower following (max PARTY_SIZE; a new one replaces the oldest). */
 export function toggleParty(ch: Character, id: string): boolean {
   if (ch.party.includes(id)) {
     ch.party = ch.party.filter((x) => x !== id)
     return true
   }
-  if (ch.party.length >= PARTY_SIZE || !find(ch, id)) return false
-  ch.party.push(id)
+  if (!find(ch, id)) return false
+  // Full: the new follower takes the oldest one's place.
+  ch.party = [...ch.party, id].slice(-PARTY_SIZE)
   return true
 }
 

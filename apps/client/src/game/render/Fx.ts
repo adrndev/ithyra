@@ -82,18 +82,12 @@ export class Fx {
     this.layer.addChild(this.additive)
   }
 
-  number(
-    x: number,
-    y: number,
-    amount: number,
-    style: 'enemy' | 'crit' | 'player' | 'dot' | 'heal',
-  ) {
+  number(x: number, y: number, amount: number, style: 'enemy' | 'crit' | 'player' | 'dot') {
     const color = {
       enemy: '#fff4e0',
       crit: '#ffd34a',
       player: '#ff5a4a',
       dot: '#ff9a3c',
-      heal: '#7dff8a',
     }[style]
     const s = new Sprite(numberTexture(String(amount), color))
     s.anchor.set(0.5, 1)

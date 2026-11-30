@@ -11,7 +11,8 @@
 |---|---|
 | **Eye-catching pixel art** | Low-res pixel-perfect world (480×270 internal) with modern lighting: dynamic point lights, 2D shadow casting, animated reflective water, bloom, color grading, weather particles. Think "Core Keeper meets Diablo". |
 | **Satisfying grind** | Every run drops something. Randomized affixes, rarity tiers, sets, uniques. Visible numbers going up. Short sessions (10–15 min dungeon run) that chain into long ones. |
-| **Companions matter** | You never adventure fully alone. Companions have personalities, roles, gear, bond levels and skill trees. Building a party is a second progression axis. |
+| **A shared world (MMO)** | Persistent online world: zones with channels, parties of players, private dungeon instances, shared events, personal loot. You play *with* people. |
+| **Followers** | A loyal follower walks with you and turns its level, gear, talents and bond into bonuses for you: a second progression axis. |
 | **Infinite but authored-feeling dungeons** | Procedural layouts built from hand-designed room templates + biome rules + modifiers, so every run is new but readable. |
 | **Living world** | Day/night cycle and weather that change visuals *and* gameplay (spawns, fishing, damage types, NPC schedules). |
 
@@ -82,26 +83,25 @@ Light/dark mechanic: Shade gets bonuses in darkness, Arcanist's spells emit ligh
 
 ---
 
-## 5. Companion / Follower System
+## 5. Followers (companions)
 
-Second main progression axis.
+Ithyra is an MMO: **other players are your party**. Companions are therefore **followers**: they walk behind you, never fight, can't be hit, and make *you* stronger. They are a second progression axis, not extra combatants (decided 2026-11-30).
 
-### 5.1 Getting companions
-- **Story companions** (6 total, unique personalities, recruited via questlines): e.g. *Brann* (dwarf shieldbearer, tank), *Lys* (elf archer), *Mirelle* (healer priestess), *Kett* (rogue tinkerer, traps), *Oru* (golem — slow, heavy), *Veyla* (rift-touched mage).
-- **Mercenaries** (hired in tavern, randomized names/stats/traits, cheaper, replaceable — grindable).
-- **Pets/familiars** (non-combat or light-combat; tamed from monsters with rare items; provide auto-loot pickup radius, MF bonus, small buffs).
+### 5.1 Getting followers
+- **Story followers** (recruited via questlines, fixed traits): *Brann* (dwarf shieldbearer), *Lys* (elf ranger); later *Mirelle*, *Kett*, *Oru*, *Veyla*.
+- **Mercenaries** (tavern, random names/traits, three new ones a day; cheap and replaceable).
+- **Pets** (tamed from weakened monsters with a Taming Charm): pickup radius, magic/gold find.
 
-### 5.2 Party rules
-- Active party: player + **2 companions** + **1 pet**. Unlock 3rd companion slot at lvl 40 / quest.
-- Companions level alongside player (share XP; idle companions get 50% "camp XP").
+### 5.2 Rules
+- **1 active follower + 1 pet** (keeps crowded MMO towns readable; a 2nd follower slot can unlock later).
+- Followers level with you from kills (capped at your level); resting followers get 50% "camp XP".
 
-### 5.3 Companion depth
-- **Equipment:** weapon, armor, 2 trinkets (subset of player slots). Uses the same item system.
-- **Role & skills:** each has a small skill tree (2 branches × 8 nodes) + 1 ultimate.
-- **Tactics (AI behavior presets, Dragon Age-lite):** Aggressive / Defensive / Support / Follow; plus toggleable rules ("heal player below 40% HP", "focus elites", "stay at range").
-- **Bond level (1–10):** increases from adventuring, gifts, and companion personal quests. Unlocks passives, dialogue, and at bond 10 a **combo ability** with the player.
-- **Traits** (random for mercenaries, fixed for story): Brave, Greedy (+GF, sometimes steals loot), Night-owl (+dmg at night), Hydrophobic, Lucky (+MF)...
-- **Downed state:** companions get "downed" instead of dying; player can revive (hold E) or they recover after combat at 30% HP.
+### 5.3 What a follower gives you
+- **Role aura** by class, growing with follower level: Shieldbearer → armor/health, Sellsword → damage, Ranger/Bowhand → crit, Hedge Cleric → health regen.
+- **Gear** (weapon, armor, 2 trinkets — same item system): half of each item's stats pass to you.
+- **Talents** (2 branches × 3, points from follower levels): direct bonuses to you.
+- **Traits** (Brave, Lucky, Greedy, ...) and **bond perks** (bond 1–10 from kills and gifts) also apply to you.
+- Later: bond-10 combo, follower personal quests, cosmetic follower skins.
 
 ---
 
@@ -236,13 +236,20 @@ Chest opening has an animated reveal (glow color hints at best item inside).
 
 ---
 
-## 11. Online Features (phased)
+## 11. MMO Structure
 
-1. **Accounts + cloud saves** (MVP).
-2. **Leaderboards** (Endless Rift depth/time, per class, per season).
-3. **Shared town presence** — see other players walking in Emberhold (WebSocket, low-rate position sync).
-4. **Co-op dungeons** (2–4 players, server-authoritative instance simulation).
-5. **Marketplace & chat.**
+Ithyra is a browser **MMO** (decided 2026-11-30): everything is designed for many players sharing a persistent world.
+
+- **Zones & channels:** each region is a zone run by the server; a zone has channels of ~50–100 players (auto-assigned, switchable). Dungeons and rifts are **private instances** per party.
+- **Server-authoritative:** the server simulates the world (the shared, deterministic sim in `packages/shared`); clients send inputs and render snapshots. No client pause; time, weather and world events are shared by everyone in a zone.
+- **Combat:** action combat (WASD + aim, dodge roll, skillshots) stays; hits are resolved on the server; the client predicts its own movement.
+- **Parties:** up to 4 players; shared XP in range, party frames, instance entry together. Bosses and events scale with party size.
+- **Loot:** **personal loot** — every player rolls and sees their own drops (no loot stealing); gold split per player.
+- **Death:** release to the zone's shrine (overworld) or the instance entrance; small durability/XP-free penalty (no gear loss in PvE).
+- **Social:** chat (zone / party / whisper / trade), friends, later guilds; trading window between players; marketplace (Phase 13).
+- **World events** (rift, thief, caravan, world boss) are shared: everyone nearby contributes and each participant gets their own reward.
+- **PvP:** none at launch; opt-in duels and arenas later.
+- **Persistence:** accounts and characters on the server; progress saved continuously.
 
 ---
 

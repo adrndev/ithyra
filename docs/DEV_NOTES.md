@@ -4,6 +4,13 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 14: MMO direction + followers rework (user decision)
+- **Ithyra is an MMO.** User decisions: keep action combat; PvE first (opt-in PvP later); zone channels (~50–100 players) + private dungeon instances per party; companions become **followers** that only follow and boost the player. GDD §5/§11, TECH_DESIGN "MMO architecture", and the plan (Phase 5 → "MMO foundation", Phase 13 → MMO social & economy) updated.
+- Followers: `followerMods(c)` = class aura × level + 50% of follower gear + talents + traits + bond perks, all applied to the player via `partyMods` → `computeStats`. Talents/traits/bond rebalanced to player-sized numbers. 1 active follower (`PARTY_SIZE`) + pet; toggling another follower replaces the current one.
+- Removed from the sim: companion AI/tactics, downed/revive, heal skill kind, taunt, companion skills (cleave/taunt/arrow/volley/smite/heal) and companion unit stats. Kept: multi-target enemy targeting (needed for multiple players), escort.
+- Client: followers + pet are view-only (`followers[]`, `renderFollowers`), trailing at different distances so the pet isn't hidden. HUD shows a follower frame (portrait, level, bond) instead of health frames; Company sheet shows "Gives you" bonuses.
+- Next: Phase 5 MMO foundation (doesn't need Mongo to start: in-memory/file `Store`).
+
 ## 2026-11-30 — Session 13: Phase 9 done (day/night, weather, world events, ambience)
 - Shared: `world/time.ts` (`dayPhase`, `worldClock(epoch)` → same time for everyone, `sunAt`), `data/weather.ts` + `world/weather.ts` (`weatherAt(region, seconds)`: Markov chain per 150 s segment, replayed from a 12-segment lookback so it's stateless/deterministic; params blend over the first 20%), `elementMods` (rain: fire ×0.8, lightning ×1.2; night: shadow ×1.15, holy ×0.9) → `w.elementMult` used in `damage()` and burn power.
 - Sim: spawns with `when` (night/day/storm) via `w.conditions` (client sets each frame); night units fade (`vanish` event) at dawn and reset so they return right at nightfall. New units shade (night, glows), thief (`ai.type: 'flee'`, `goldOnHit`), cart (`escort` route; rolls through its own side in `separate`). `events/worldEvents.ts` runs rift (3 waves → gilded chest), thief (30 s), caravan (ambush every 16 s → iron chest); leaving >520 px for 10 s fails.

@@ -33,37 +33,6 @@ export const UNITS = {
     hitbox: { w: 10, h: 6 },
     xp: 0,
   },
-  // Companions: base stats at level 1; companionStats() scales them (see data/companions).
-  brann: {
-    stats: { ...base, maxHp: 140, damage: [6, 9], armor: 16, speed: 86 },
-    radius: 7,
-    hitbox: { w: 10, h: 6 },
-    xp: 0,
-  },
-  lys: {
-    stats: { ...base, maxHp: 80, damage: [6, 10], armor: 4, critChance: 0.12, speed: 92 },
-    radius: 6,
-    hitbox: { w: 10, h: 6 },
-    xp: 0,
-  },
-  fighter: {
-    stats: { ...base, maxHp: 110, damage: [6, 9], armor: 9, speed: 88 },
-    radius: 6,
-    hitbox: { w: 10, h: 6 },
-    xp: 0,
-  },
-  archer: {
-    stats: { ...base, maxHp: 75, damage: [5, 9], armor: 3, critChance: 0.1, speed: 90 },
-    radius: 6,
-    hitbox: { w: 10, h: 6 },
-    xp: 0,
-  },
-  cleric: {
-    stats: { ...base, maxHp: 85, damage: [4, 7], armor: 5, speed: 86 },
-    radius: 6,
-    hitbox: { w: 10, h: 6 },
-    xp: 0,
-  },
   slime: {
     stats: { ...base, maxHp: 32, damage: [4, 6], armor: 2, speed: 52 },
     radius: 7,

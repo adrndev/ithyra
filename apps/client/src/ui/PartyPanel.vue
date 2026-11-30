@@ -6,17 +6,16 @@ import {
   canRankTalent,
   COMP_SLOTS,
   COMPANION_CLASSES,
-  companionStats,
+  followerMods,
   companionXpToNext,
   GIFT_BOND,
   MAX_BOND,
-  PARTY_SIZE,
   PETS,
-  TACTIC_INFO,
-  TACTICS,
+  STAT_LABELS,
   TALENT_MAX,
   TRAITS,
   type CompSlot,
+  type StatKey,
   type Item,
 } from '@ithyra/shared'
 import { gameApi, useGameStore } from '../stores/game'
@@ -24,13 +23,23 @@ import { iconUrl } from './icons'
 import ItemGrid from './ItemGrid.vue'
 import ItemTooltip from './ItemTooltip.vue'
 
-/** Company: roster on the left; the picked companion's sheet, gear, tactics and talents. */
+/** Company: roster on the left; the picked follower's bonuses, gear and talents. */
 const store = useGameStore()
 const c = computed(() => store.char!)
 const pickedId = ref<string | null>(c.value.party[0] ?? c.value.companions[0]?.id ?? null)
 const comp = computed(() => c.value.companions.find((x) => x.id === pickedId.value) ?? null)
 const cls = computed(() => (comp.value ? COMPANION_CLASSES[comp.value.cls] : null))
-const stats = computed(() => (comp.value ? companionStats(comp.value) : null))
+/** Everything the picked follower would give you, summed per stat. */
+const bonuses = computed(() => {
+  if (!comp.value) return []
+  const sum: Partial<Record<StatKey, number>> = {}
+  for (const m of followerMods(comp.value))
+    for (const [k, v] of Object.entries(m))
+      if (k !== 'skill') sum[k as StatKey] = (sum[k as StatKey] ?? 0) + (v as number)
+  return Object.entries(sum)
+    .filter(([, v]) => v)
+    .map(([k, v]) => STAT_LABELS[k as StatKey].replace('{v}', String(Math.round(v * 10) / 10)))
+})
 const inParty = (id: string) => c.value.party.includes(id)
 const SLOT_NAMES: Record<CompSlot, string> = {
   weapon: 'Weapon',
@@ -62,7 +71,7 @@ const pct = (a: number, b: number) => `${Math.min(100, (100 * a) / Math.max(1, b
   <section class="party px-panel" aria-label="Company">
     <header>
       <div class="px-title"><span>Company</span></div>
-      <span class="hint">Party {{ c.party.length }} / {{ PARTY_SIZE }}</span>
+      <span class="hint">Followers walk with you and make you stronger</span>
       <button class="px-btn close" aria-label="Close" @click="store.party = false" />
     </header>
     <div class="cols">
@@ -80,7 +89,7 @@ const pct = (a: number, b: number) => `${Math.min(100, (100 * a) / Math.max(1, b
             <b>{{ m.name }}</b>
             <small>Lv {{ m.level }} {{ COMPANION_CLASSES[m.cls].name }}</small>
           </span>
-          <img v-if="inParty(m.id)" class="tag" :src="iconUrl('bond_heart')" alt="In party" />
+          <img v-if="inParty(m.id)" class="tag" :src="iconUrl('bond_heart')" alt="Following" />
         </button>
         <p v-if="!c.companions.length" class="hint">
           No companions yet. Hire one at the Sleepy Lantern, or help Brann and Lys in Mossvale.
@@ -100,7 +109,7 @@ const pct = (a: number, b: number) => `${Math.min(100, (100 * a) / Math.max(1, b
       </div>
 
       <!-- sheet -->
-      <div v-if="comp && cls && stats" class="sheet">
+      <div v-if="comp && cls" class="sheet">
         <div class="head">
           <img class="portrait" :src="iconUrl(cls.portrait)" alt="" />
           <div class="id">
@@ -144,20 +153,11 @@ const pct = (a: number, b: number) => `${Math.min(100, (100 * a) / Math.max(1, b
             Bond {{ p.level }}: {{ p.desc }}
           </li>
         </ul>
-        <div class="stats">
-          <span
-            >Health <b>{{ stats.maxHp }}</b></span
-          >
-          <span
-            >Damage <b>{{ stats.damage[0] }}–{{ stats.damage[1] }}</b></span
-          >
-          <span
-            >Armor <b>{{ stats.armor }}</b></span
-          >
-          <span
-            >Crit <b>{{ Math.round(stats.critChance * 100) }}%</b></span
-          >
-        </div>
+        <h3>Gives you</h3>
+        <ul class="bonuses">
+          <li v-for="b in bonuses" :key="b">{{ b }}</li>
+        </ul>
+        <p class="hint">Aura: {{ cls.auraDesc }}, grows each level.</p>
 
         <h3>Gear</h3>
         <div class="gear">
@@ -179,36 +179,14 @@ const pct = (a: number, b: number) => `${Math.min(100, (100 * a) / Math.max(1, b
           </div>
         </div>
 
-        <h3>Tactics</h3>
-        <div class="tactics">
-          <button
-            v-for="t in TACTICS"
-            :key="t"
-            class="px-button"
-            :class="{ on: comp.tactic === t }"
-            :title="TACTIC_INFO[t]"
-            @click="gameApi().setTactic(comp.id, t)"
-          >
-            {{ t }}
-          </button>
-        </div>
-        <p class="hint">{{ TACTIC_INFO[comp.tactic] }}</p>
-        <label class="toggle">
-          <input
-            type="checkbox"
-            :checked="comp.focusElites"
-            @change="gameApi().setFocusElites(comp.id, ($event.target as HTMLInputElement).checked)"
-          />
-          Focus elites first
-        </label>
+        <p class="hint">Half of each item's stats pass to you.</p>
         <div class="actions">
           <button
             class="px-button"
             :class="{ on: inParty(comp.id) }"
-            :disabled="!inParty(comp.id) && c.party.length >= PARTY_SIZE"
             @click="gameApi().toggleParty(comp.id)"
           >
-            {{ inParty(comp.id) ? 'In party' : 'Join party' }}
+            {{ inParty(comp.id) ? 'Following you' : 'Follow me' }}
           </button>
           <button v-if="!comp.story" class="px-button" @click="gameApi().dismiss(comp.id)">
             Dismiss
@@ -263,7 +241,7 @@ const pct = (a: number, b: number) => `${Math.min(100, (100 * a) / Math.max(1, b
         <p class="hint">
           {{
             mode === 'equip'
-              ? 'Weapons, chest armor, amulets and rings fit companions.'
+              ? 'Weapons, chest armor, amulets and rings fit followers.'
               : 'Gifts are consumed. Rarer items build more bond.'
           }}
         </p>
@@ -432,14 +410,11 @@ h3 img {
 .perks .got {
   color: #ffb0c0;
 }
-.stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 10px;
+.bonuses {
+  margin: 2px 0;
+  padding-left: 16px;
   font-size: 13px;
-}
-.stats b {
-  color: var(--ink-gold);
+  color: #9fe8b0;
 }
 .gear {
   display: flex;
@@ -459,7 +434,6 @@ h3 img {
 .ghost {
   opacity: 0.5;
 }
-.tactics,
 .actions,
 .bagbar {
   display: flex;
@@ -470,21 +444,8 @@ h3 img {
 .actions {
   margin-top: 8px;
 }
-.tactics .px-button {
-  text-transform: capitalize;
-}
 .bagbar h3 {
   margin-right: auto;
-}
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  cursor: pointer;
-}
-.toggle input {
-  accent-color: #c89020;
 }
 .side {
   width: 330px;

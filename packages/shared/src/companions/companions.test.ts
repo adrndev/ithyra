@@ -3,7 +3,7 @@ import { createCharacter, computeStats, turnInQuest } from '../character/charact
 import { QUESTS } from '../data/quests'
 import {
   canRankTalent,
-  companionStats,
+  followerMods,
   dismissCompanion,
   equipCompanion,
   gainBond,
@@ -30,41 +30,45 @@ describe('companions', () => {
     expect(c.party).toEqual([m.id])
     expect(c.tavern.list).toHaveLength(2)
     hireMercenary(c, 0)
-    hireMercenary(c, 0)
-    expect(c.party).toHaveLength(2) // party is full; the third waits in the roster
-    expect(toggleParty(c, c.companions[2]!.id)).toBe(false)
-    expect(dismissCompanion(c, c.companions[0]!.id)).toBe(true)
-    expect(c.party).toHaveLength(1)
+    // One follower at a time: the newcomer waits in the roster until called.
+    expect(c.party).toEqual([m.id])
+    const other = c.companions[1]!.id
+    expect(toggleParty(c, other)).toBe(true) // takes over following
+    expect(c.party).toEqual([other])
+    expect(dismissCompanion(c, other)).toBe(true)
+    expect(c.party).toEqual([])
   })
 
-  it('levels, talents with tier gates, gear and bond all change stats', () => {
+  it('level, talents (tier-gated), half of the gear and bond all become player bonuses', () => {
     const c = createCharacter()
     c.gold = 10_000
     refreshTavern(c, 'd')
-    const m = hireMercenary(c, 0)! // fighter
-    const s0 = companionStats(m)
+    const m = hireMercenary(c, 0)! // sellsword: damage aura
+    m.traits = []
+    expect(followerMods(m)[0]).toEqual({ damagePct: m.level })
     gainCompanionXp(m, 1e9, 4)
     expect(m.level).toBe(4) // capped at the player's level
-    expect(canRankTalent(m, 'execute')).toBe(false) // tier 2 needs 4 points in branch
+    expect(followerMods(m)[0]).toEqual({ damagePct: 4 }) // aura grows with level
+    expect(canRankTalent(m, 'execute')).toBe(false) // tier 2 needs 4 points in its branch
     expect(rankTalent(m, 'edge')).toBe(true)
-    const s1 = companionStats(m)
-    expect(s1.maxHp).toBeGreaterThan(s0.maxHp)
-    expect(s1.damage[1]).toBeGreaterThan(s0.damage[1])
+    expect(followerMods(m)).toContainEqual({ damagePct: 3 })
     c.bag[0] = {
       id: 's',
       base: 'iron_sword',
-      rarity: 'common',
+      rarity: 'uncommon',
       ilvl: 5,
-      name: 'Iron Sword',
-      affixes: [],
+      name: 'Keen Iron Sword',
+      affixes: [{ stat: 'magicFind', value: 20, tier: 1 }],
     }
+    const mf = computeStats(c).magicFind
     expect(equipCompanion(c, m.id, 0)).toBe(true)
-    expect(companionStats(m).damage[1]).toBeGreaterThan(s1.damage[1])
+    expect(computeStats(c).magicFind).toBe(mf + 10) // half of the follower's gear
     c.bag[1] = generateItem(createRng(2), { ilvl: 5, rarity: 'epic' })
     expect(giveGift(c, m.id, 1)).toBe(1)
     expect(c.bag[1]).toBeNull()
+    const hp = computeStats(c).maxHp
     expect(gainBond(m, 10_000)).toBe(9)
-    expect(companionStats(m).maxHp).toBeGreaterThan(companionStats({ ...m, bond: 0 }).maxHp)
+    expect(computeStats(c).maxHp).toBeGreaterThan(hp) // bond perks
   })
 
   it('story companion joins via quest turn-in; party traits buff the player', () => {

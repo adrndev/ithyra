@@ -7,11 +7,10 @@ import type { Element } from '../world/weather'
  * - spin/slam: circle around the caster
  * - dash: caster rushes forward for `dashTime`, hitting each target once
  * - projectile: fires a bolt
- * - heal: restores health to the ally it was cast at (companions)
  */
 export interface SkillDef {
   id: string
-  kind: 'melee' | 'spin' | 'slam' | 'dash' | 'projectile' | 'heal'
+  kind: 'melee' | 'spin' | 'slam' | 'dash' | 'projectile'
   cooldown: number
   windup: number
   recovery: number
@@ -33,8 +32,6 @@ export interface SkillDef {
   /** Light color for projectiles/flashes (linear RGB). */
   light?: [number, number, number]
   status?: Status
-  /** Enemies hit switch their attention to the caster. */
-  taunt?: boolean
   /** Weather/night scale damage by element (world/weather.ts). Default physical. */
   element?: Element
 }
@@ -118,81 +115,6 @@ export const SKILLS = skill({
     moveMult: 0,
     light: [1, 0.75, 0.45],
     status: { kind: 'slow', time: 2.5, power: 0.5 },
-  },
-  // Companions
-  cleave: {
-    kind: 'melee',
-    cooldown: 0.9,
-    windup: 0.18,
-    recovery: 0.25,
-    coef: 1,
-    range: 22,
-    arc: 140,
-    knockback: 70,
-    moveMult: 0.3,
-  },
-  taunt: {
-    kind: 'slam',
-    cooldown: 9,
-    windup: 0.3,
-    recovery: 0.3,
-    coef: 0.6,
-    range: 56,
-    knockback: 60,
-    moveMult: 0,
-    light: [1, 0.55, 0.3],
-    taunt: true,
-  },
-  arrow: {
-    kind: 'projectile',
-    cooldown: 1.1,
-    windup: 0.3,
-    recovery: 0.2,
-    coef: 1,
-    range: 170,
-    knockback: 30,
-    moveMult: 0,
-    projectileSpeed: 210,
-    light: [0.9, 0.95, 0.7],
-  },
-  volley: {
-    kind: 'projectile',
-    cooldown: 7,
-    windup: 0.45,
-    recovery: 0.3,
-    coef: 0.8,
-    range: 170,
-    knockback: 40,
-    moveMult: 0,
-    projectileSpeed: 200,
-    count: 5,
-    spread: 40,
-    light: [0.9, 0.95, 0.7],
-  },
-  smite: {
-    kind: 'projectile',
-    cooldown: 1.5,
-    windup: 0.4,
-    recovery: 0.25,
-    coef: 0.9,
-    range: 150,
-    knockback: 30,
-    moveMult: 0,
-    projectileSpeed: 150,
-    light: [1, 0.9, 0.5],
-    element: 'holy',
-  },
-  heal: {
-    kind: 'heal',
-    cooldown: 4,
-    windup: 0.5,
-    recovery: 0.3,
-    coef: 2.2,
-    range: 140,
-    knockback: 0,
-    moveMult: 0,
-    light: [0.45, 1, 0.55],
-    element: 'holy',
   },
   // Enemies
   claw: {

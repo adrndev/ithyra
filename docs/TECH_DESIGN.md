@@ -122,13 +122,13 @@ All content is JSON in `packages/shared/src/data`, validated by zod at build (`t
 - `leaderboards` — season, category, characterId, value, time.
 - `market` (later), `chat` (later).
 
-### Trust model (phased)
-- **MVP (single-player online):** client simulates; server is authoritative for **progression & loot**:
-  - `POST /runs` → server creates seed + runId.
-  - Loot: `POST /runs/:id/loot` with `{ sourceId (chest/monster seeded id), floor }` → server checks source exists in seeded layout, not already claimed, plausible timing → rolls loot with server RNG → returns items.
-  - XP/kills reported in batches with sanity limits (max XP/min by level).
-  - Saves: periodic `PATCH /characters/:id` (debounced) of non-economy state (position, flags), economy changes only via dedicated endpoints.
-- **Co-op phase:** move dungeon simulation to server (shared ECS runs headless in Node), clients send inputs, server broadcasts snapshots at 20 Hz, client-side prediction for the local player.
+### MMO architecture (decided 2026-11-30)
+- **Zone servers:** a Node process hosts zone instances (overworld channels, dungeon instances). Each runs the shared sim (`packages/shared/sim`) at 60 Hz, headless, with all players in it as `team: 'player'` units.
+- **Protocol (ws, zod-validated):** client → `input {seq, move, aim, skill, dodge, interact}` at 60 Hz (batched); server → `snapshot {tick, ackSeq, entities[], events[]}` at 20 Hz, plus reliable messages (chat, inventory results, party). Only entities near the player are sent (area of interest; whole zone at first).
+- **Client:** predicts its own movement with the same `stepMover` and reconciles to the server position on each snapshot (replaying unacked inputs); other entities interpolate ~100 ms behind. Hits, damage, loot and XP come only from the server.
+- **Instances:** entering a dungeon creates (or joins the party's) instance with the run seed; the instance closes when empty.
+- **Persistence:** a `Store` interface (characters, accounts) with an in-memory/file implementation for development and Mongo when available; characters save on change (debounced) and on logout.
+- **Authority:** every economic action (loot pickup, buy/sell, salvage, upgrade, equip, quest turn-in) is a server message validated against server state; the client never sends items or stats.
 
 ### API sketch
 ```

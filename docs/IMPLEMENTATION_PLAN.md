@@ -64,14 +64,14 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - Deferred: sockets/gems/upgrades → Phase 11; branching skill tree → Phase 10; persistence → Phase 5; item comparison for equipped-slot hover.
 - **DoD:** met — `docs/screenshots/phase4-*.png`.
 
-## Phase 5 — Backend: accounts, characters, persistence, server loot
-- [ ] Mongoose models: User, Character, DungeonRun
-- [ ] Auth (register/login/refresh/logout), password hashing, rate limiting, helmet, CORS
-- [ ] Character CRUD, class selection screen (Vue), character select
-- [ ] Save/load: debounced safe-field saves; economy endpoints (equip, sell, salvage, buy)
-- [ ] Server-side loot rolling with run seeds; client loot requests
-- [ ] Server tests (supertest + mongodb-memory-server)
-- **DoD:** create account → create character → play → refresh browser → everything restored; loot comes from server.
+## Phase 5 — MMO foundation (was "Backend"; MMO decided 2026-11-30)
+- [ ] 5a Zone server: shared sim headless in Node, ws protocol (zod), input → snapshot at 20 Hz, area of interest
+- [ ] 5b Client netcode: own-movement prediction + reconciliation, interpolation for others, other players rendered with nameplates
+- [ ] 5c Accounts & characters: `Store` interface (memory/file now, Mongo when reachable), login + character select (Vue, pixel UI kit)
+- [ ] 5d Server-owned progression: personal loot, XP, inventory/vendor/forge/quest actions as validated server messages
+- [ ] 5e Social core: chat (zone/party/whisper), parties of 4 with party frames, party dungeon instances, shared world events
+- [ ] 5f Server tests (sim-on-server, protocol, store); remove client-only pause
+- **DoD:** two browsers log in, see each other in Mossvale, party up, clear a dungeon instance together with personal loot, reload and everything is restored.
 
 ## Phase 6 — Procedural dungeons ✅ (server run validation pending Phase 5)
 - [x] Generator `shared/dungeon/generate.ts` → **Tiled JSON** (same pipeline as authored maps): rooms (rect/round/cross/pillared/CA cave), MST + loop corridors (1–2 wide), off-center pools (reverted if they cut the level), wall faces/tops, wall torches, stairs; boss floor with pillared arena
@@ -103,7 +103,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - Deferred: NPC schedules (Phase 9), fast travel/waypoints (needs a 2nd region, Phase 10), branching story dialogue graphs (with Act 2 content), persistence (Phase 5).
 - **DoD:** met — `docs/screenshots/phase7-*.png`.
 
-## Phase 8 — Companions ✅
+## Phase 8 — Companions ✅ (reworked into non-combat followers for the MMO, see GDD §5)
 - [x] Companion entity + AI (follow, combat roles, tactics presets + rules)
 - [x] Companion equipment, leveling, skill tree (small), downed/revive
 - [x] Bond system + gifts + bond passives
@@ -146,12 +146,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] Balance pass with a simulator script (time-to-level, drop rates, gold flow)
 - **DoD:** a level-60 character has clear, infinite goals.
 
-## Phase 13 — Online social
-- [ ] WebSocket server; shared town presence (see other players)
-- [ ] Chat (global/town, rate-limited, basic filtering)
-- [ ] Co-op dungeons: headless shared sim on server, input → snapshot, client prediction
-- [ ] Marketplace for materials/gems
-- **DoD:** two browsers clear a dungeon together.
+## Phase 13 — MMO social & economy
+- [ ] Friends, guilds (roster, chat, bank), player trading window
+- [ ] Marketplace / auction house for materials, gems and gear
+- [ ] Opt-in duels and arenas (PvP)
+- [ ] World bosses on a schedule (zone-wide, personal loot)
+- **DoD:** sell an item to another player through the market and duel them in town.
 
 ## Phase 14 — Polish & release
 - [ ] Settings (keybinds, audio, graphics, accessibility: colorblind rarity markers, screen shake toggle)

@@ -1,6 +1,6 @@
 # CLAUDE.md — Ithyra
 
-2D top-down pixel-art action RPG for the browser (online). Grindy loot + leveling + companions + procedural dungeons, with eye-catching lighting, 2D shadows, reflective water, weather, day/night and post-processing.
+2D top-down pixel-art action **MMO**RPG for the browser. Grindy loot + leveling + companions + procedural dungeons, with eye-catching lighting, 2D shadows, reflective water, weather, day/night and post-processing.
 
 ## Read first
 
@@ -48,6 +48,7 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 
 ## Current status
 
-- **Phase 9 done** (shared world clock, weather state machine + visuals, sun/cloud shadows, fog, puddles, lightning, night spawns, elemental weather mods, world events rift/thief/caravan, procedural ambience; M mute). Phases 6–8 and terrain blending done. **Phase 5 (backend) blocked** on a reachable MongoDB. Next: Phase 10 (content expansion) or Phase 5 once a DB is available.
+- **Ithyra is an MMO** (zone channels, party instances, server-authoritative sim, personal loot, PvE first; see GDD §11 and TECH_DESIGN "MMO architecture"). Design every feature for many players sharing a world: no client pause, shared time/weather/events, server-validated economy. Companions are non-combat **followers** that boost the player.
+- **Phase 9 done** (shared world clock, weather state machine + visuals, sun/cloud shadows, fog, puddles, lightning, night spawns, elemental weather mods, world events rift/thief/caravan, procedural ambience; M mute). Phases 6–8 and terrain blending done. **Next: Phase 5 — MMO foundation** (zone server + netcode first; persistence behind a `Store` interface, Mongo once reachable).
 - Mongo is not reachable in the cloud container (no Docker daemon, mongodb downloads blocked); server runs with `db: down`.
 - Sprite specs: 16×16 tiles, 32×32 characters, 4 directions (details still open in `docs/ASSETS.md`).

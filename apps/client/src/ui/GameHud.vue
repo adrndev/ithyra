@@ -40,24 +40,15 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
       </div>
     </div>
 
-    <div v-if="hud.snap.party.length" class="partyframes">
-      <div
-        v-for="m in hud.snap.party"
-        :key="m.id"
-        class="pframe px-tooltip"
-        :class="{ downed: m.downed }"
-      >
-        <img class="face" :src="iconUrl(m.portrait)" alt="" />
+    <div v-if="hud.snap.follower || hud.snap.pet" class="partyframes">
+      <div v-if="hud.snap.follower" class="pframe px-tooltip">
+        <img class="face" :src="iconUrl(hud.snap.follower.portrait)" alt="" />
         <div class="pinfo">
           <div class="pname">
-            {{ m.name }} <small>Lv {{ m.level }}</small>
+            {{ hud.snap.follower.name }} <small>Lv {{ hud.snap.follower.level }}</small>
           </div>
-          <div class="px-bar ally small" :aria-label="`${m.name} health`">
-            <div
-              class="fill"
-              :style="{ width: m.downed ? `${m.revive * 100}%` : `${(100 * m.hp) / m.maxHp}%` }"
-            />
-            <span class="label">{{ m.downed ? 'DOWNED · hold F' : `${m.hp}` }}</span>
+          <div class="bond" :title="`Bond ${hud.snap.follower.bond} / 10`">
+            <img :src="iconUrl('bond_heart')" alt="" />{{ hud.snap.follower.bond }}
           </div>
         </div>
       </div>
@@ -208,15 +199,12 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 190px;
+  width: 160px;
 }
 .pframe .face {
   width: 32px;
   height: 32px;
   image-rendering: pixelated;
-}
-.pframe.downed .face {
-  filter: grayscale(1) brightness(0.6);
 }
 .pinfo {
   flex: 1;
@@ -230,14 +218,16 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
 .pname small {
   color: var(--ink-gold);
 }
-.pframe .px-bar {
-  height: 16px;
+.bond {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #ffb0c0;
 }
-.pframe .label {
-  font-size: 11px;
-}
-.pframe.downed .px-bar {
-  --fill: var(--px-fill_xp);
+.bond img {
+  width: 14px;
+  image-rendering: pixelated;
 }
 .petline {
   display: flex;

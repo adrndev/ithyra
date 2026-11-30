@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import {
   CHARM_PRICE,
   COMPANION_CLASSES,
-  PARTY_SIZE,
   TRAITS,
   EQUIP_SLOTS,
   itemTitle,
@@ -191,7 +190,7 @@ const close = () => (store.screen = null)
         </template>
       </div>
       <div v-if="screen === 'tavern'" class="bag">
-        <h3>Your company · party {{ c.party.length }} / {{ PARTY_SIZE }}</h3>
+        <h3>Your company</h3>
         <div v-for="m in c.companions" :key="m.id" class="merc">
           <img class="face" :src="iconUrl(COMPANION_CLASSES[m.cls].portrait)" alt="" />
           <div class="who">
@@ -201,17 +200,16 @@ const close = () => (store.screen = null)
           <button
             class="px-button"
             :class="{ on: c.party.includes(m.id) }"
-            :disabled="!c.party.includes(m.id) && c.party.length >= PARTY_SIZE"
             @click="gameApi().toggleParty(m.id)"
           >
-            {{ c.party.includes(m.id) ? 'In party' : 'Rest' }}
+            {{ c.party.includes(m.id) ? 'Following' : 'Resting' }}
           </button>
           <button v-if="!m.story" class="px-button" @click="gameApi().dismiss(m.id)">
             Dismiss
           </button>
         </div>
         <p v-if="!c.companions.length" class="hint">Hire someone to start your company.</p>
-        <p class="hint">U opens the company sheet: gear, tactics, talents, gifts.</p>
+        <p class="hint">U opens the company sheet: bonuses, gear, talents, gifts.</p>
       </div>
       <div v-else class="bag">
         <h3>Your bag</h3>
