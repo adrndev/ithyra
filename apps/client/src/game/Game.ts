@@ -1883,7 +1883,9 @@ export class Game {
       night,
       waterAt,
       (x, y) => !waterAt(x, y) && !isSolid(this.level.map, Math.floor(x / T), Math.floor(y / T)),
+      (x, y) => waterAt(x, y) && this.level.water[(Math.floor(y) * W + Math.floor(x)) * 4]! > 10,
     )
+    this.lighting.setRipples(this.weatherFx.ripples)
     this.renderProps()
     this.renderMarkers()
     if ((this.minimapTimer -= dt) <= 0) {

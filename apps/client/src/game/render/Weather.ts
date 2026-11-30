@@ -25,11 +25,29 @@ interface Firefly {
   phase: number
   s: Sprite
   light: MapLight & { haze: number }
+  /** Water fireflies stay hovering over the pond they were born over. */
+  home?: { x: number; y: number }
+}
+export interface Ripple {
+  x: number
+  y: number
+  age: number
+  strength: number
+}
+interface Drop {
+  s: Sprite
+  x: number
+  y: number
+  z: number
+  vx: number
+  vz: number
 }
 
 /** Target particle counts at full intensity. */
 const MAX: Record<Kind, number> = { rain: 320, snow: 220, ash: 160, veil: 70 }
 const FIREFLIES = 14
+const WATER_FIREFLIES = 18
+const RIPPLE_LIFE = 1.6
 const MARGIN = 40
 
 /**
@@ -43,6 +61,10 @@ export class WeatherFx {
   private parts: Particle[] = []
   private splashes: Splash[] = []
   private flies: Firefly[] = []
+  private drops: Drop[] = []
+  private rippleTimer = 1
+  /** Fish rings for the lighting pass (lighting.frag draws them). */
+  ripples: Ripple[] = []
   /** Lights the fireflies give off this frame. */
   lights: (MapLight & { haze: number })[] = []
 
@@ -60,6 +82,8 @@ export class WeatherFx {
     night: number,
     isWater: (x: number, y: number) => boolean,
     isOpen: (x: number, y: number) => boolean,
+    /** Water at least a few px from the shore (fish live there). */
+    isDeep: (x: number, y: number) => boolean,
   ) {
     const want: Record<Kind, number> = {
       rain: Math.round(MAX.rain * w.rain),
@@ -109,29 +133,55 @@ export class WeatherFx {
       return false
     })
 
-    // Fireflies drift over open ground at night, blinking with a tiny light each.
-    const n = Math.round(FIREFLIES * night * (1 - Math.min(1, w.rain + w.snow)))
-    while (this.flies.length < n) {
+    // Fish: now and then a ring spreads where one rose (sometimes it jumps: a few droplets).
+    this.ripples = this.ripples.filter((r) => (r.age += dt) < RIPPLE_LIFE)
+    if ((this.rippleTimer -= dt) <= 0) {
+      this.rippleTimer = rnd(0.6, 2.2)
+      for (let t = 0; t < 12; t++) {
+        const x = Math.round(rnd(camX, camX + VIEW.w))
+        const y = Math.round(rnd(camY, camY + VIEW.h))
+        if (!isDeep(x, y)) continue
+        if (this.ripples.length < 8) this.ripples.push({ x, y, age: 0, strength: rnd(0.6, 1) })
+        if (Math.random() < 0.3) this.jump(x, y)
+        break
+      }
+    }
+    this.drops = this.drops.filter((d) => {
+      d.vz -= 260 * dt
+      d.z += d.vz * dt
+      d.x += d.vx * dt
+      if (d.z <= 0) {
+        d.s.destroy()
+        return false
+      }
+      d.s.position.set(Math.round(d.x), Math.round(d.y - d.z))
+      return true
+    })
+
+    // Fireflies drift over open ground at night, blinking with a tiny light each; more of them
+    // hover low over ponds and lakes, where their light pools on the water.
+    const calm = night * (1 - Math.min(1, w.rain + w.snow))
+    const n = Math.round(FIREFLIES * calm)
+    const nWater = Math.round(WATER_FIREFLIES * calm)
+    const count = (water: boolean) => this.flies.filter((f) => !!f.home === water).length
+    for (let i = count(false); i < n; i++) {
       const x = rnd(camX, camX + VIEW.w)
       const y = rnd(camY, camY + VIEW.h)
       if (!isOpen(x, y)) break
-      const s = new Sprite(Texture.WHITE)
-      s.setSize(1, 1)
-      s.tint = 0xd8ff80
-      this.additive.addChild(s)
-      this.flies.push({
-        x,
-        y,
-        vx: rnd(-6, 6),
-        vy: rnd(-4, 4),
-        phase: rnd(0, 10),
-        s,
-        light: { x, y, radius: 12, color: [0.75, 1, 0.4], intensity: 0, flicker: false, haze: 0.6 },
-      })
+      this.fly(x, y)
     }
-    this.flies = this.flies.filter((f, i) => {
+    for (let i = count(true), t = 0; i < nWater && t < 20; t++) {
+      const x = rnd(camX - 30, camX + VIEW.w + 30)
+      const y = rnd(camY - 30, camY + VIEW.h + 30)
+      if (!isWater(x, y)) continue
+      this.fly(x, y, true)
+      i++
+    }
+    let open = n
+    let water = nWater
+    this.flies = this.flies.filter((f) => {
       const gone =
-        i >= n ||
+        (f.home ? water-- : open--) <= 0 ||
         f.x < camX - 60 ||
         f.x > camX + VIEW.w + 60 ||
         f.y < camY - 60 ||
@@ -143,15 +193,54 @@ export class WeatherFx {
       f.phase += dt
       f.vx += rnd(-12, 12) * dt
       f.vy += rnd(-12, 12) * dt
+      if (f.home) {
+        // A soft tether keeps it over its pond.
+        f.vx += (f.home.x - f.x) * 0.5 * dt
+        f.vy += (f.home.y - f.y) * 0.5 * dt
+        f.vx *= 1 - dt * 0.4
+        f.vy *= 1 - dt * 0.4
+      }
       f.x += f.vx * dt
       f.y += f.vy * dt + Math.sin(f.phase * 1.7) * 3 * dt
       const blink = Math.max(0, Math.sin(f.phase * 1.3)) ** 3
+      const alt = f.home ? 5 : 8
       f.s.alpha = 0.2 + 0.8 * blink
-      f.s.position.set(Math.round(f.x), Math.round(f.y - 8))
-      Object.assign(f.light, { x: f.x, y: f.y - 8, intensity: 0.7 * blink })
+      f.s.position.set(Math.round(f.x), Math.round(f.y - alt))
+      Object.assign(f.light, { x: f.x, y: f.y - alt, intensity: (f.home ? 0.9 : 0.7) * blink })
       return true
     })
     this.lights = this.flies.map((f) => f.light)
+  }
+
+  private fly(x: number, y: number, water = false) {
+    const rnd = (a: number, b: number) => a + Math.random() * (b - a)
+    const s = new Sprite(Texture.WHITE)
+    s.setSize(1, 1)
+    s.tint = water ? 0xb8ffb0 : 0xd8ff80
+    this.additive.addChild(s)
+    this.flies.push({
+      x,
+      y,
+      vx: rnd(-6, 6),
+      vy: rnd(-4, 4),
+      phase: rnd(0, 10),
+      s,
+      light: { x, y, radius: 12, color: [0.75, 1, 0.4], intensity: 0, flicker: false, haze: 0.6 },
+      home: water ? { x, y } : undefined,
+    })
+  }
+
+  /** A fish breaks the surface: 3-5 droplets arc up and fall back. */
+  private jump(x: number, y: number) {
+    const n = 3 + Math.floor(Math.random() * 3)
+    for (let i = 0; i < n; i++) {
+      const s = new Sprite(Texture.WHITE)
+      s.setSize(1, 1)
+      s.tint = 0xd8ecff
+      this.layer.addChild(s)
+      const a = (i / n) * Math.PI * 2
+      this.drops.push({ s, x, y, z: 1, vx: Math.cos(a) * 14, vz: 55 + Math.random() * 30 })
+    }
   }
 
   private spawn(kind: Kind, camX: number, camY: number, anywhere: boolean) {
@@ -204,6 +293,9 @@ export class WeatherFx {
     for (const p of this.parts) p.s.destroy()
     for (const s of this.splashes) s.s.destroy()
     for (const f of this.flies) f.s.destroy()
+    for (const d of this.drops) d.s.destroy()
+    this.drops = []
+    this.ripples = []
     this.parts = []
     this.splashes = []
     this.flies = []

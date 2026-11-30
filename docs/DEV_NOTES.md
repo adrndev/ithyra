@@ -4,6 +4,12 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-12-02 — Session 20: water look, fish ripples, fireflies over water (user request)
+- **Water (lighting.frag):** 4 depth bands (shallow turquoise → deep blue) with a narrow ordered-dither seam (`bayer4`), drifting wave dashes on 2 px rows (light crests / darker troughs), lighter shallows, a second foam line that breathes; sun glints only on crests (the old sparkle field read as static).
+- **Gotcha:** Pixi compiles our filter as **GLSL ES 1.00** (its compat header `#define in varying`…), so no array constructors / non-constant indexing of const arrays — the first Bayer version blacked out the screen. Arithmetic Bayer instead. Check the browser console for shader errors when the frame goes black.
+- **Fish:** `WeatherFx` spawns a ring every 0.6–2.2 s at a random deep water pixel in view (≥ 10 px from shore), 30% with jump droplets; up to 8 rings go to `uRipples` (`Lighting.setRipples`), drawn as squashed 1 px ellipses (plus an inner ring) that fade over 1.6 s.
+- **Night:** up to 18 extra fireflies spawn over water and are tethered to their spot, hovering low; their light pools on the surface via the water glint.
+
 ## 2026-12-02 — Session 19: portrait phones, dungeon autoplay, more flicker work (user requests)
 - **Portrait:** `VIEW` (constants.ts) is mutable; `Game.fit` picks 480×270 landscape or 270×(300–480) portrait — 270 wide at a whole device-pixel scale, as tall as leaves ~270 CSS px of thumb room — and `setView` resizes renderer, entity mask, filter area (`uMaskSize` follows `VIEW` each frame). View top-aligned; `--view-h` places the touch menu row right under it (`body.portrait .touch .menu` in App.vue — `:global(x) .y` in scoped CSS compiles to just `x`!). Panels: portrait zoom = w/560, `max-width: var(--vw)`. Rotate prompt removed.
 - **Autoplay** (`shared/sim/autoplay.ts`, Z / touch button, dungeons only): nearest foe (best ready skill in reach, dodge-roll at kiting casters) → nearby loot first → chests → stairs / boss portal; A* paths re-planned on goal tile change or when wedged. Gives up a goal after 4 s (8 s fights) *without progress* (route getting shorter or the foe losing HP), and sweeps skipped goals twice before leaving. Manual input overrides it for that step; potions at 35% HP; turns off back in town. Test: clears three generated floors headless.

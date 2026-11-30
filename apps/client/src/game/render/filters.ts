@@ -63,6 +63,8 @@ export function createLightingFilter(map: GameMap, water: Uint8Array, mask: Rend
     uFogColor: { value: new Float32Array([0.75, 0.78, 0.85]), type: 'vec3<f32>' },
     uWet: { value: 0, type: 'f32' },
     uRain: { value: 0, type: 'f32' },
+    uRipples: { value: new Float32Array(8 * 4), type: 'vec4<f32>', size: 8 },
+    uRippleCount: { value: 0, type: 'f32' },
     uMaskSize: { value: new Float32Array([mask.width, mask.height]), type: 'vec2<f32>' },
   })
   const filter = new Filter({

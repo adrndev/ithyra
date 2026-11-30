@@ -61,6 +61,17 @@ export class Lighting {
     this.grade.u.uFlash = w.flash
   }
 
+  /** Fish ripples on water (WeatherFx.ripples): position, age in seconds, strength. */
+  setRipples(list: readonly { x: number; y: number; age: number; strength: number }[]) {
+    const u = this.lighting.u
+    const n = Math.min(8, list.length)
+    for (let i = 0; i < n; i++) {
+      const r = list[i]!
+      u.uRipples.set([r.x, r.y, r.age, r.strength], i * 4)
+    }
+    u.uRippleCount = n
+  }
+
   /** camX/camY: world position of the top-left screen pixel. */
   /** `haze: 0` turns off a light's in-air glow (carried lights would fog their carrier). */
   update(

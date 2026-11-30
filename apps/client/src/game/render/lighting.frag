@@ -33,6 +33,8 @@ uniform float uFog;
 uniform vec3 uFogColor;
 uniform float uWet;      // ground wetness → darker ground and puddles
 uniform float uRain;     // ripples in puddles and water
+uniform vec4 uRipples[8]; // fish rings: (x, y, age s, strength)
+uniform float uRippleCount;
 
 const int MAX_LIGHTS = 32;
 const float BANDS = 8.0;
@@ -56,6 +58,11 @@ float noise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
+
+// Ordered 4×4 dither threshold for a pixel: banded colors with crisp, pixel-art transitions.
+// (Arithmetic form: Pixi compiles filters as GLSL ES 1.00, which has no array constructors.)
+float bayer2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
+float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
 
 float fbm(vec2 p) {
   return noise(p) * 0.55 + noise(p * 2.03 + 17.0) * 0.3 + noise(p * 4.1 + 41.0) * 0.15;
@@ -161,7 +168,17 @@ void main() {
     float shore = wf.r * 255.0 - 0.5;
     float up = wf.g > 0.99 ? 1e3 : wf.g * 255.0 - 0.5;
     float depth = clamp(shore / (3.0 * T), 0.0, 1.0);
-    col = mix(col, mix(vec3(0.22, 0.52, 0.58), vec3(0.04, 0.14, 0.3), depth), 0.8);
+    // Four depth bands (shallow turquoise → deep blue), dithered where they meet.
+    float band = clamp(floor(depth * 3.0 + 0.5 + (bayer4(w) - 0.5) * 0.45), 0.0, 3.0);
+    vec3 water = band < 0.5 ? vec3(0.26, 0.58, 0.6) : band < 1.5 ? vec3(0.15, 0.4, 0.5)
+      : band < 2.5 ? vec3(0.08, 0.24, 0.38) : vec3(0.05, 0.15, 0.3);
+    col = mix(col, water, 0.85);
+    // Drifting wave dashes on 2 px rows: light crests, darker troughs.
+    float row = floor(w.y / 2.0);
+    float crest = noise(vec2(w.x * 0.07 + uTime * 0.25, row * 0.45 + uTime * 0.05)) * 0.6
+                + noise(vec2(w.x * 0.05 - uTime * 0.18 + 13.0, row * 0.4 - 7.0)) * 0.4;
+    if (crest > 0.7) col += vec3(0.1, 0.16, 0.16) * (1.0 - depth * 0.4);
+    else if (crest < 0.3) col *= 0.9;
 
     // Mirror whatever stands on the north shore, with a pixel-snapped horizontal wobble.
     if (uReflections > 0.5 && up < 999.0) {
@@ -176,10 +193,28 @@ void main() {
       }
     }
 
+    // Fish rings: thin ellipses (squashed for the top-down view) spreading and fading.
+    for (int i = 0; i < 8; i++) {
+      if (float(i) >= uRippleCount) break;
+      vec4 r = uRipples[i];
+      vec2 d = w - r.xy;
+      d.y *= 1.8;
+      float dist = length(d);
+      float rad = 2.0 + r.z * 14.0;
+      float life = clamp(1.0 - r.z / 1.6, 0.0, 1.0);
+      float ring = step(abs(dist - rad), 0.6) + 0.5 * step(4.0, rad - 3.0) * step(abs(dist - (rad - 4.0)), 0.6);
+      col = mix(col, vec3(0.72, 0.86, 0.94), min(1.0, ring) * life * 0.75 * r.w);
+    }
+
+    // Shore: lighter shallows, a foam line, and a second one that breathes in and out.
+    if (shore < 5.0) col = mix(col, vec3(0.42, 0.74, 0.72), 0.3);
     float foam = 1.0 + floor(noise(vec2(w.x * 0.25 + uTime * 0.8, w.y * 0.25 - uTime * 0.5)) * 2.5);
+    float surf = foam + 2.0 + floor(1.5 + 1.5 * sin(uTime * 1.3 + (w.x + w.y) * 0.04));
     if (shore <= foam) col = mix(col, vec3(0.85, 0.95, 1.0), 0.6);
+    else if (abs(shore - surf) < 0.5) col = mix(col, vec3(0.85, 0.95, 1.0), 0.22);
     glint = 0.22; // water mirrors light sources: warm glow pools on the surface
-    sparkle = step(0.993, hash(floor(w / 2.0) + floor(uTime * 3.0))) * (1.0 - depth * 0.5);
+    // Sun glints only on wave crests.
+    sparkle = step(0.985, hash(floor(w / 2.0) + floor(uTime * 2.0))) * step(0.66, crest);
   }
 
   // Wet ground darkens; low spots collect puddles that mirror light (and ripple in the rain).
