@@ -1,0 +1,234 @@
+<script setup lang="ts">
+import { useHudStore } from '../stores/hud'
+import { useGameStore } from '../stores/game'
+import { iconUrl } from './icons'
+
+const hud = useHudStore()
+const store = useGameStore()
+const KEYS: Record<string, string> = { slam: 'E', whirlwind: 'Q', bash: 'RMB', slash: 'LMB' }
+const NAMES: Record<string, string> = {
+  slash: 'Slash',
+  bash: 'Shield Bash',
+  whirlwind: 'Whirlwind',
+  slam: 'Ground Slam',
+}
+// Bar order left → right as players expect (basic attack first).
+const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
+</script>
+
+<template>
+  <template v-if="hud.snap">
+    <div class="topleft">
+      <div>
+        {{ hud.snap.place }} · {{ hud.snap.clock }} · {{ hud.snap.fps }} fps ·
+        {{ hud.snap.quality }}
+      </div>
+      <div class="hint">
+        WASD move · mouse aim · Space roll · 1 potion · I bag · C character · F4 quality
+      </div>
+      <div v-if="hud.snap.debug" class="debug">
+        entities {{ hud.snap.entities }} · chunks {{ hud.snap.chunks }} · lights
+        {{ hud.snap.lights }} · tile {{ hud.snap.player.tx }},{{ hud.snap.player.ty }} ·
+        {{ hud.snap.player.state }}
+      </div>
+    </div>
+
+    <div v-if="hud.snap.boss" class="boss" role="status">
+      <img class="skull" :src="iconUrl('skull')" alt="" />
+      <div class="px-title">
+        <span>{{ hud.snap.boss.name }}</span>
+      </div>
+      <div class="px-bar boss" :aria-label="`${hud.snap.boss.name} health`">
+        <div
+          class="fill"
+          :style="{ width: `${(100 * hud.snap.boss.hp) / hud.snap.boss.maxHp}%` }"
+        />
+      </div>
+    </div>
+
+    <div class="actionbar px-panel">
+      <div class="left">
+        <div class="px-badge" :title="`Level ${hud.snap.level}`">{{ hud.snap.level }}</div>
+        <div class="bars">
+          <div class="px-bar hp" :aria-label="`Health ${hud.snap.hp} of ${hud.snap.maxHp}`">
+            <div class="fill" :style="{ width: `${(100 * hud.snap.hp) / hud.snap.maxHp}%` }" />
+            <span class="label">{{ hud.snap.hp }} / {{ hud.snap.maxHp }}</span>
+          </div>
+          <div
+            class="px-bar xp small"
+            :aria-label="`Experience ${Math.round(hud.snap.xpFrac * 100)}%`"
+          >
+            <div class="fill" :style="{ width: `${hud.snap.xpFrac * 100}%` }" />
+          </div>
+        </div>
+      </div>
+      <div class="slots">
+        <div
+          v-for="id in ORDER"
+          :key="id"
+          class="px-slot"
+          :class="{ ready: hud.snap.cooldowns[id] === 0 }"
+          :title="NAMES[id]"
+        >
+          <img :src="iconUrl(`skill_${id}`)" :alt="NAMES[id]" class="skill" />
+          <div class="cd" :style="{ height: `${hud.snap.cooldowns[id]! * 100}%` }" />
+          <span class="px-key">{{ KEYS[id] }}</span>
+        </div>
+        <div class="px-slot potion" title="Health potion">
+          <img :src="iconUrl('potion')" alt="Health potion" />
+          <div class="cd" :style="{ height: `${hud.snap.potionCd * 100}%` }" />
+          <span class="px-key">1</span>
+          <span class="count">{{ hud.snap.potions }}</span>
+        </div>
+      </div>
+      <div class="gold"><img :src="iconUrl('gold')" alt="" class="coin" />{{ hud.snap.gold }}</div>
+    </div>
+
+    <div v-if="hud.snap.dead" class="center">
+      <div class="px-banner big">You died</div>
+    </div>
+    <div v-else-if="hud.snap.paused" class="center">
+      <div class="px-banner info">Paused</div>
+    </div>
+  </template>
+  <div v-if="store.toast" class="toast" role="status">
+    <div class="px-banner" :class="{ info: store.toastKind === 'info' }">{{ store.toast }}</div>
+  </div>
+</template>
+
+<style scoped>
+.topleft {
+  position: fixed;
+  top: 8px;
+  left: 10px;
+  font-size: 14px;
+  text-shadow: 2px 2px 0 #000;
+  pointer-events: none;
+}
+.hint,
+.debug {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.actionbar {
+  position: fixed;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 4px;
+  pointer-events: none;
+}
+.left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bars {
+  display: grid;
+  gap: 2px;
+  width: 220px;
+}
+.px-bar.small {
+  height: 20px;
+}
+.slots {
+  display: flex;
+  gap: 2px;
+}
+.slots .px-slot {
+  overflow: hidden;
+}
+.slots .skill {
+  width: 40px;
+  height: 40px;
+}
+.cd {
+  position: absolute;
+  bottom: -10px;
+  left: -10px;
+  right: -10px;
+  background: rgba(10, 4, 14, 0.72);
+}
+.slots .px-key {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+}
+.count {
+  position: absolute;
+  bottom: -10px;
+  right: -6px;
+  font: 600 18px var(--font-body);
+  color: #fff4dc;
+  text-shadow: 2px 2px 0 #1b1420;
+}
+.gold {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 16px var(--font-body);
+  color: var(--ink-gold);
+  text-shadow: 2px 2px 0 #1b1420;
+}
+.coin {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+.boss {
+  position: fixed;
+  top: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 460px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.boss .px-title {
+  position: relative;
+  z-index: 1;
+}
+.boss .px-bar {
+  width: 100%;
+  height: 28px;
+}
+.skull {
+  width: 36px;
+  height: 24px;
+  image-rendering: pixelated;
+  margin-bottom: -6px;
+  z-index: 1;
+}
+.center,
+.toast {
+  position: fixed;
+  left: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.center {
+  inset: 0;
+  background: rgba(20, 0, 8, 0.35);
+}
+.toast {
+  top: 20%;
+  animation: rise 0.25s ease-out;
+}
+.px-banner.big {
+  height: 64px;
+  font-size: 24px;
+}
+@keyframes rise {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+</style>

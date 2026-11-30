@@ -257,14 +257,14 @@ export class Game {
     this.scene.filterArea = new Rectangle(0, 0, W, H)
     this.overlay.addChild(this.hpBars, this.fx.layer, this.debugGfx)
     this.app.stage.addChild(this.scene, this.overlay)
+    this.minimap.className = 'px-minimap'
     Object.assign(this.minimap.style, {
       position: 'absolute',
       right: '8px',
       top: '8px',
       imageRendering: 'pixelated',
-      width: '256px',
-      opacity: '0.85',
-      background: 'rgba(10, 6, 14, 0.55)',
+      width: '200px',
+      background: '#120c18',
       pointerEvents: 'none',
     })
     this.viewport.appendChild(this.minimap)
@@ -1015,7 +1015,7 @@ export class Game {
     g.clearRect(0, 0, this.minimap.width, this.minimap.height)
     for (let i = 0; i < this.explored.length; i++) {
       if (!this.explored[i]) continue
-      g.fillStyle = map.water[i] ? '#2a5a8a' : map.solid[i] ? '#3a3046' : '#8a8096'
+      g.fillStyle = map.water[i] ? '#24427a' : map.solid[i] ? '#1b1420' : '#58476e' // kit palette: floor i, walls k
       g.fillRect((i % map.width) * 2, Math.floor(i / map.width) * 2, 2, 2)
     }
     const dot = (x: number, y: number, color: string, size = 2) => {

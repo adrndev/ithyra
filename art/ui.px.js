@@ -2,51 +2,7 @@
 // Build: pnpm art   (pxl skill, .claude/skills/pxl-pixel-art) → apps/client/public/assets/ui/
 // Icons are drawn 14×14 and outlined, so every exported icon is 16×16.
 
-pal({
-  k: '#1b1420', // outline
-  // steel
-  m: '#3a4152',
-  M: '#6b7488',
-  s: '#a7b0c2',
-  w: '#eef2f8',
-  // rust / copper
-  R: '#4a2a1e',
-  r: '#8a5236',
-  o: '#c07a48',
-  // wood
-  D: '#3e2416',
-  d: '#6e4426',
-  b: '#a06a38',
-  // leather
-  L: '#3c2618',
-  l: '#6c4a30',
-  n: '#9a7048',
-  // gold / brass
-  Y: '#7a4e10',
-  y: '#c89020',
-  z: '#ffe070',
-  // gems / accents
-  q: '#8a2030',
-  Q: '#e04858',
-  u: '#24427a',
-  U: '#4f86d8',
-  g: '#2f6a3a',
-  G: '#62b85a',
-  // fire / light
-  f: '#d0521c',
-  F: '#ffa838',
-  h: '#fff2a8',
-  // bone
-  e: '#b8ad92',
-  E: '#ece2c8',
-  // UI
-  v: '#1e1828',
-  V: '#2e2440',
-  x: '#433657',
-  p: '#7a3ac8',
-  P: '#c890ff',
-})
-ramps('kmMsw', 'kRro', 'kDdb', 'kLln', 'kYyz', 'kqQ', 'kuU', 'kgG', 'fFh', 'keE')
+include("palette.px.js")
 
 // Draw an outlined part, then center it in a fixed 16×16 icon.
 function icon(name, opts, grid) {
@@ -373,34 +329,7 @@ icon(
   .YyyyY...`,
 )
 
-// --- UI frames (9-slice: 8px corners) ---------------------------------------
-sprite(
-  'panel',
-  { w: 24, h: 24 },
-  rect(0, 0, 24, 24, 'v'),
-  box(0, 0, 24, 24, 'k'),
-  box(1, 1, 22, 22, 'Y'),
-  box(2, 2, 20, 20, 'k'),
-  hline(3, 3, 18, 'x'),
-  vline(3, 3, 18, 'x'),
-  px(1, 1, 'z'),
-  px(22, 1, 'z'),
-  px(1, 22, 'z'),
-  px(22, 22, 'z'),
-)
-sprite(
-  'slot',
-  { w: 20, h: 20 },
-  rect(0, 0, 20, 20, 'v'),
-  box(0, 0, 20, 20, 'k'),
-  hline(1, 1, 18, 'k'),
-  vline(1, 1, 18, 'k'),
-  hline(1, 18, 18, 'x'),
-  vline(18, 1, 18, 'x'),
-)
-
 sheet('skills', ['skill_*', 'potion', 'gold'], { pad: 1 })
-sheet('frames', ['panel', 'slot'], { pad: 1 })
 
 sheet(
   'items',

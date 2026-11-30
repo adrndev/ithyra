@@ -49,21 +49,22 @@ export type EliteAffix = (typeof ELITE_AFFIXES)[number]
 
 function placeRooms(rng: Rng, W: number, H: number, boss: boolean): Room[] {
   const rooms: Room[] = []
-  const target = rng.int(8, 12)
+  const target = rng.int(9, 13)
   const fits = (x: number, y: number, w: number, h: number) =>
     rooms.every((r) => x + w + 2 < r.x || r.x + r.w + 2 < x || y + h + 2 < r.y || r.y + r.h + 2 < y)
   const shapes: RoomShape[] = ['rect', 'rect', 'round', 'cross', 'pillars', 'cave']
   if (boss) {
     // Arena first so it always gets space.
-    const w = 18
-    const h = 13
+    const w = 26
+    const h = 18
     const x = rng.int(2, W - w - 2)
     const y = rng.int(2, H - h - 2)
     rooms.push({ x, y, w, h, shape: 'pillars', cx: x + (w >> 1), cy: y + (h >> 1) })
   }
-  for (let i = 0; i < 400 && rooms.length < target; i++) {
-    const w = rng.int(6, 13)
-    const h = rng.int(5, 10)
+  for (let i = 0; i < 600 && rooms.length < target; i++) {
+    // Roomy halls: room to dodge, kite and fight packs.
+    const w = rng.int(11, 20)
+    const h = rng.int(9, 15)
     const x = rng.int(2, W - w - 2)
     const y = rng.int(2, H - h - 2)
     if (fits(x, y, w, h))
@@ -194,8 +195,8 @@ export interface FloorInfo {
 }
 
 export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
-  const W = o.width ?? 64
-  const H = o.height ?? 48
+  const W = o.width ?? 100
+  const H = o.height ?? 76
   const seed = attempt ? `${o.seed}#${attempt}` : String(o.seed)
   const rng = createRng(seed)
   const g = new Uint8Array(W * H) // all WALL
@@ -326,7 +327,7 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
       obj('enemy', 'boss', r.cx, r.cy + 2, [prop('level', o.level + 2)])
       return
     }
-    const count = Math.min(cells.length, rng.int(2, 4) + Math.floor(o.depth / 2))
+    const count = Math.min(cells.length, rng.int(3, 6) + Math.floor(o.depth / 2))
     const kinds = ['slime', 'slime', 'pyromancer', 'boar']
     const eliteIndex = rng.chance(0.15 + o.depth * 0.05) ? 0 : -1
     for (let n = 0; n < count; n++) {

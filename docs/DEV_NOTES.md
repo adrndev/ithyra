@@ -4,6 +4,15 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 9: pixel UI kit (user: "focus on UI, detailed, all from claude-pxl") + bigger rooms
+- **All HUD/UI chrome is pxl art** (`art/hud.px.js`): panel (ornate brass corners + rivets), title plaque, slots (plain/equip), bar frame + tiled fills (hp/xp/boss), keycap, +/close buttons, tooltip glass, ribbon banners (reward red / info plum), divider + gem, level badge, boss skull, empty-slot ghost silhouettes (item icons recolored). Art entry: `art/all.px.js` (includes `palette.px.js`, `ui.px.js`, `hud.px.js`).
+- `ui/kit.css` maps each piece to a class (`px-panel`, `px-title`, `px-slot[.equip]`, `px-bar.{hp,xp,boss}`, `px-key`, `px-btn.{plus,close}`, `px-tooltip`, `px-banner[.info]`, `px-divider`, `px-badge`); art is exposed as CSS vars `--px-<name>` by `ui/icons.ts`. Border widths = 2 × slice sizes (noted in the art file).
+- Fonts: Pixelify Sans (body) + Silkscreen (titles) via @fontsource (OFL).
+- HUD moved to `ui/GameHud.vue` (action bar, boss bar, banners); panels rebuilt; toasts have kinds (`reward` red ribbon, `info` plum).
+- Rooms 11–20 × 9–15 tiles on a 100×76 floor, boss arena 26×18, packs 3–6.
+- Screenshot findings fixed: panel dither band (filler noise), boss plaque hidden under the bar, character sheet cut off at 720p, keycaps/badge/potion count too small, minimap colors.
+- Known: a wall-face pixel right next to a wall torch can still blow out to white.
+
 ## 2026-11-30 — Session 8: Phase 6 done (dungeons); Phase 5 blocked
 - Phase 5 needs MongoDB; container has no Docker daemon and `fastdl.mongodb.org` is blocked. Proposed an `ithyra` environment allowing it → **user declined**; user chose to do Phase 6 first. Don't re-propose; Phase 5 needs a DB the user provides (local docker or Atlas) or a later decision.
 - Generator emits Tiled JSON → zero new rendering code for dungeons. `loadMap(url, raw?)` takes an in-memory map; `url` anchors tileset paths.

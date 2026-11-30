@@ -10,6 +10,7 @@ import {
   xpToNext,
 } from '@ithyra/shared'
 import { gameApi, useGameStore } from '../stores/game'
+import { iconUrl } from './icons'
 
 const store = useGameStore()
 const c = computed(() => store.char!)
@@ -31,7 +32,7 @@ const pct = (v: number) => `${Math.round(v * 1000) / 10}%`
 const rows = computed(() => [
   ['Damage', `${s.value.damage[0]}–${s.value.damage[1]}`],
   ['Health', String(s.value.maxHp)],
-  ['Armor', `${s.value.armor} (−${pct(mitigation(s.value.armor, c.value.level))} dmg)`],
+  ['Armor', `${s.value.armor} (−${pct(mitigation(s.value.armor, c.value.level))})`],
   ['Crit chance', pct(s.value.critChance)],
   ['Crit damage', `×${s.value.critMult.toFixed(2)}`],
   ['Move speed', String(Math.round(s.value.speed))],
@@ -44,43 +45,65 @@ const rows = computed(() => [
 </script>
 
 <template>
-  <aside class="panel" aria-label="Character">
+  <aside class="panel px-panel" aria-label="Character">
     <header>
-      Warden · Level {{ c.level }}
-      <button aria-label="Close character sheet" @click="store.character = false">×</button>
+      <div class="px-title"><span>Warden</span></div>
+      <button
+        class="px-btn close"
+        aria-label="Close character sheet"
+        @click="store.character = false"
+      />
     </header>
-    <div class="xp" :title="`${c.xp} / ${xpToNext(c.level)} XP`">
-      <div :style="{ width: `${(100 * c.xp) / xpToNext(c.level)}%` }" />
+    <div class="level">
+      <div class="px-badge">{{ c.level }}</div>
+      <div class="px-bar xp" :title="`${c.xp} / ${xpToNext(c.level)} XP`">
+        <div class="fill" :style="{ width: `${(100 * c.xp) / xpToNext(c.level)}%` }" />
+        <span class="label">{{ c.xp }} / {{ xpToNext(c.level) }}</span>
+      </div>
     </div>
+
     <h3>
-      Attributes <span v-if="c.attrPoints" class="pts">{{ c.attrPoints }} points</span>
+      Attributes <span v-if="c.attrPoints" class="pts">+{{ c.attrPoints }}</span>
     </h3>
     <div v-for="a in ATTRS" :key="a" class="row">
       <span>{{ NAMES[a] }}</span>
       <b>{{ c.attrs[a] }}</b>
-      <button v-if="c.attrPoints" :aria-label="`Add ${NAMES[a]}`" @click="gameApi().spendAttr(a)">
-        +
-      </button>
+      <button
+        v-if="c.attrPoints"
+        class="px-btn plus"
+        :aria-label="`Add ${NAMES[a]}`"
+        @click="gameApi().spendAttr(a)"
+      />
+      <span v-else />
       <small>{{ ATTR_INFO[a] }}</small>
     </div>
+
+    <div class="px-divider" />
     <h3>
-      Skills <span v-if="c.skillPoints" class="pts">{{ c.skillPoints }} points</span>
+      Skills <span v-if="c.skillPoints" class="pts">+{{ c.skillPoints }}</span>
     </h3>
-    <div v-for="k in PLAYER_SKILLS" :key="k" class="row">
-      <span>{{ SKILL_NAMES[k] }}</span>
-      <b>{{ c.skillRanks[k] ?? 0 }}/{{ MAX_SKILL_RANK }}</b>
+    <div v-for="k in PLAYER_SKILLS" :key="k" class="skill">
+      <img :src="iconUrl(`skill_${k}`)" alt="" />
+      <div>
+        <div>{{ SKILL_NAMES[k] }}</div>
+        <div class="pips" :aria-label="`Rank ${c.skillRanks[k] ?? 0} of ${MAX_SKILL_RANK}`">
+          <i v-for="n in MAX_SKILL_RANK" :key="n" :class="{ on: n <= (c.skillRanks[k] ?? 0) }" />
+          <small>+{{ Math.round(SKILL_RANK_DMG * 100) }}% dmg/rank</small>
+        </div>
+      </div>
       <button
         v-if="c.skillPoints && (c.skillRanks[k] ?? 0) < MAX_SKILL_RANK"
+        class="px-btn plus"
         :aria-label="`Rank up ${SKILL_NAMES[k]}`"
         @click="gameApi().rankSkill(k)"
-      >
-        +
-      </button>
-      <small>+{{ Math.round(SKILL_RANK_DMG * 100) }}% dmg per rank</small>
+      />
     </div>
-    <h3>Stats</h3>
-    <div v-for="[k, v] in rows" :key="k" class="stat">
-      <span>{{ k }}</span><b>{{ v }}</b>
+
+    <div class="px-divider" />
+    <div class="stats">
+      <div v-for="[k, v] in rows" :key="k" class="stat">
+        <span>{{ k }}</span><b>{{ v }}</b>
+      </div>
     </div>
   </aside>
 </template>
@@ -88,70 +111,86 @@ const rows = computed(() => [
 <style scoped>
 .panel {
   position: fixed;
-  left: 12px;
-  top: 60px;
-  width: 300px;
-  padding: 10px;
-  border: 16px solid transparent;
-  border-image: var(--frame-panel) 8 fill / 16px stretch;
-  image-rendering: pixelated;
-  color: #e8e0c8;
-  font: 12px monospace;
+  left: 10px;
+  top: 40px;
+  width: 340px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  font-size: 14px;
 }
 header {
   display: flex;
   justify-content: space-between;
-  font-size: 14px;
-  color: #e8c890;
+  align-items: center;
 }
-header button {
-  background: none;
-  border: none;
-  color: inherit;
-  font-size: 16px;
-  cursor: pointer;
+.level {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 4px;
 }
-.xp {
-  height: 6px;
-  margin: 6px 0;
-  background: #1c1622;
-  border: 1px solid #3a2e44;
-}
-.xp div {
-  height: 100%;
-  background: #c8a040;
+.level .px-bar {
+  flex: 1;
 }
 h3 {
-  margin: 10px 0 4px;
-  font-size: 12px;
-  color: #b0a090;
+  margin: 4px 0 2px;
+  font: 13px var(--font-title);
+  color: var(--ink-gold);
 }
 .pts {
-  color: #6fe06a;
+  color: #7fe07a;
 }
 .row {
   display: grid;
-  grid-template-columns: 96px 36px 22px 1fr;
+  grid-template-columns: 96px 30px 26px 1fr;
   align-items: center;
-  gap: 4px;
-  padding: 1px 0;
+  min-height: 24px;
 }
-.row button {
-  width: 20px;
-  height: 18px;
-  padding: 0;
-  background: #2a4a2a;
-  color: #b0ffb0;
-  border: 1px solid #4a8a4a;
-  cursor: pointer;
+.row small,
+.pips small {
+  color: var(--ink-dim);
+  font-size: 12px;
 }
-.row small {
-  color: #6a6070;
-  font-size: 10px;
+.skill {
+  display: grid;
+  grid-template-columns: 32px 1fr 26px;
+  gap: 8px;
+  align-items: center;
+  margin: 2px 0;
+}
+.skill img {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.pips {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.pips i {
+  width: 8px;
+  height: 8px;
+  background: #120c18;
+  border: 2px solid #7a4e10;
+}
+.pips i.on {
+  background: #ffe08a;
+}
+.pips small {
+  margin-left: 6px;
+}
+.stats {
+  columns: 2;
+  column-gap: 16px;
 }
 .stat {
   display: flex;
   justify-content: space-between;
-  padding: 1px 0;
+  font-size: 13px;
+  break-inside: avoid;
+}
+.stat span {
+  color: var(--ink-dim);
 }
 </style>

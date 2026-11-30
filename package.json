@@ -14,7 +14,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "gen:placeholder-map": "tsx tools/gen-placeholder-map.ts",
-    "art": "node .claude/skills/pxl-pixel-art/bin/pxl.js build art/ui.px.js --out apps/client/public/assets/ui --no-preview && rm -rf apps/client/public/assets/ui/sprites"
+    "art": "node .claude/skills/pxl-pixel-art/bin/pxl.js build art/all.px.js --out apps/client/public/assets/ui --no-preview && rm -rf apps/client/public/assets/ui/sprites"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

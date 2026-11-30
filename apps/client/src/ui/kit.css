@@ -1,0 +1,237 @@
+/*
+ * Pixel UI kit: classes backed by the pxl HUD sheet (art/hud.px.js), drawn at 2×.
+ * Border widths are 2 × the slice sizes noted in the art file.
+ */
+@import '@fontsource/pixelify-sans/400.css';
+@import '@fontsource/pixelify-sans/600.css';
+@import '@fontsource/silkscreen/400.css';
+
+:root {
+  --ink: #efe3c4;
+  --ink-dim: #9c8fae;
+  --ink-gold: #ffe08a;
+  --font-body: 'Pixelify Sans', monospace;
+  --font-title: 'Silkscreen', monospace;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--ink);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+
+.px-panel,
+.px-title,
+.px-slot,
+.px-bar,
+.px-key,
+.px-tooltip,
+.px-banner {
+  border-style: solid;
+  border-color: transparent;
+  image-rendering: pixelated;
+  box-sizing: border-box;
+}
+
+/* Panel: 32×32 art, slice 10. */
+.px-panel {
+  border-width: 20px;
+  border-image: var(--px-panel) 10 fill / 20px stretch;
+  color: var(--ink);
+}
+
+/* Title plaque: 48×14 art, slice 7/10. */
+.px-title {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  border-width: 14px 20px;
+  border-image: var(--px-title) 7 10 fill / 14px 20px stretch;
+  font: 16px var(--font-title);
+  color: var(--ink-gold);
+  text-shadow: 2px 2px 0 #1b1420;
+  white-space: nowrap;
+}
+.px-title > * {
+  line-height: 16px;
+}
+
+/* Slots: 20×20 art, slice 5 → 52px slot holds a 32px icon. */
+.px-slot {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-width: 10px;
+  border-image: var(--px-slot) 5 fill / 10px stretch;
+  display: grid;
+  place-items: center;
+}
+.px-slot.equip {
+  border-image-source: var(--px-slot_equip);
+}
+.px-slot img,
+.px-icon {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.px-slot:hover {
+  filter: brightness(1.25);
+}
+/* Rarity: a soft glow in the well plus a thin colored inner line. */
+.px-slot .rarity {
+  position: absolute;
+  inset: -2px;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--c);
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--c) 35%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+/* Bars: 24×12 art frame, slice 4; fills tile horizontally. */
+.px-bar {
+  position: relative;
+  height: 24px;
+  border-width: 8px;
+  border-image: var(--px-bar) 4 fill / 8px stretch;
+}
+.px-bar .fill {
+  height: 100%;
+  background: var(--fill) repeat-x;
+  background-size: 4px 12px;
+  image-rendering: pixelated;
+  transition: width 0.2s;
+}
+.px-bar .label {
+  position: absolute;
+  inset: -8px 0;
+  display: grid;
+  place-items: center;
+  font: 600 14px var(--font-body);
+  color: #fff4dc;
+  text-shadow:
+    -2px 0 #1b1420,
+    2px 0 #1b1420,
+    0 -2px #1b1420,
+    0 2px #1b1420;
+}
+.px-bar.hp {
+  --fill: var(--px-fill_hp);
+}
+.px-bar.xp {
+  --fill: var(--px-fill_xp);
+}
+.px-bar.boss {
+  --fill: var(--px-fill_boss);
+}
+
+/* Key badge: 9×9 art, slice 3. */
+.px-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 2px;
+  border-width: 6px;
+  border-image: var(--px-key) 3 fill / 6px stretch;
+  font: 8px var(--font-title);
+  line-height: 0;
+  color: var(--ink);
+}
+
+/* Buttons: 11×11 art. */
+.px-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: var(--img) center / 22px 22px no-repeat;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+.px-btn.plus {
+  --img: var(--px-btn_plus);
+}
+.px-btn.plus:hover {
+  --img: var(--px-btn_plus_hover);
+}
+.px-btn.close {
+  --img: var(--px-btn_close);
+}
+.px-btn.close:hover {
+  filter: brightness(1.3);
+}
+.px-btn:focus-visible {
+  outline: 2px solid var(--ink-gold);
+  outline-offset: 2px;
+}
+
+/* Tooltip: 16×16 art, slice 5. */
+.px-tooltip {
+  border-width: 10px;
+  border-image: var(--px-tooltip) 5 fill / 10px stretch;
+  padding: 2px 4px;
+}
+
+/* Ribbon banner: 64×24 art, slice 0/18. */
+.px-banner {
+  display: inline-grid;
+  place-items: center;
+  height: 48px;
+  padding: 0 8px;
+  border-width: 0 36px;
+  border-image: var(--px-banner) 0 18 fill / 0 36px stretch;
+  font: 16px var(--font-title);
+  color: var(--ink-gold);
+  text-shadow: 2px 2px 0 #1b1420;
+  white-space: nowrap;
+}
+.px-banner.info {
+  border-image-source: var(--px-banner_info);
+}
+
+/* Divider: repeating brass rail with a gem in the middle. */
+.px-divider {
+  position: relative;
+  height: 6px;
+  margin: 10px 0;
+  background: var(--px-divider) repeat-x;
+  background-size: 16px 6px;
+  image-rendering: pixelated;
+}
+.px-divider::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  background: var(--px-gem) center / 14px 14px no-repeat;
+  image-rendering: pixelated;
+}
+
+/* Level badge: 16×16 art. */
+.px-badge {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--px-badge) center / 32px 32px no-repeat;
+  image-rendering: pixelated;
+  font: 600 16px var(--font-body);
+  color: #fff4dc;
+  text-shadow: 2px 2px 0 #1b1420;
+}
+
+.px-select {
+  background: #120c18;
+  color: var(--ink);
+  border: 2px solid #7a4e10;
+  font: 13px var(--font-body);
+  padding: 1px 4px;
+}

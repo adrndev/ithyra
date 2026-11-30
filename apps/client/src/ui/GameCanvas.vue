@@ -15,10 +15,7 @@ game.onCharacter = (c, s) => {
   store.stats = structuredClone(s)
 }
 game.onToast = (text) => store.showToast(text)
-game.onLevelUp = (level) =>
-  store.showToast(
-    level > 0 ? `Level ${level}!  New attribute & skill points (C)` : 'Your bag is full',
-  )
+game.onLevelUp = (level) => store.showToast(`Level ${level}! · New points (C)`, 'reward')
 // Dev-only handle for automated visual tests (teleport, set time, trigger fx).
 if (import.meta.env.DEV)
   void import('@ithyra/shared').then((shared) =>

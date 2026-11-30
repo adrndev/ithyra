@@ -1,11 +1,12 @@
 // Pixel icons and UI frames from the pxl sheets (art/ui.px.js → public/assets/ui, built by `pnpm art`).
-const SHEETS = ['items', 'skills', 'frames', 'props'] as const
+const SHEETS = ['items', 'skills', 'props', 'hud'] as const
 
 interface SheetJson {
   frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }>
 }
 
 const canvases = new Map<string, HTMLCanvasElement>()
+const hudNames: string[] = []
 const urls = new Map<string, string>()
 
 /** Loads every sheet and cuts it into per-icon canvases. Call once before the UI shows icons. */
@@ -31,13 +32,13 @@ export async function loadIcons() {
         c.height = f.h
         c.getContext('2d')!.drawImage(img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h)
         canvases.set(name, c)
+        if (sheet === 'hud') hudNames.push(name)
       }
     }),
   )
-  // 9-slice frames for CSS border-image.
+  // Every HUD kit piece becomes a CSS variable (--px-<name>) for ui/kit.css.
   const root = document.documentElement.style
-  root.setProperty('--frame-panel', `url(${iconUrl('panel')})`)
-  root.setProperty('--frame-slot', `url(${iconUrl('slot')})`)
+  for (const name of hudNames) root.setProperty(`--px-${name}`, `url(${iconUrl(name)})`)
 }
 
 export function iconCanvas(name: string): HTMLCanvasElement {

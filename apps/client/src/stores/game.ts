@@ -15,10 +15,12 @@ export const useGameStore = defineStore('game', {
     inventory: false,
     character: false,
     toast: '',
+    toastKind: 'info' as 'info' | 'reward',
   }),
   actions: {
-    showToast(text: string) {
+    showToast(text: string, kind: 'info' | 'reward' = 'info') {
       this.toast = text
+      this.toastKind = kind
       setTimeout(() => this.toast === text && (this.toast = ''), 2200)
     },
   },

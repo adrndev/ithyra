@@ -85,6 +85,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - Deferred: traps, shrines, breakable pots, difficulty tiers (Torment) → Phase 12; room templates from Tiled (generator already emits Tiled JSON; stamping user rooms is the next step once rooms exist); summoner/exploder archetypes; `/runs` server validation → Phase 5.
 - **DoD:** met (except server part) — `docs/screenshots/phase6-*.png`.
 
+## UI kit pass ✅ (user request, between phases)
+- [x] Complete pxl-generated HUD/UI kit + pixel fonts; HUD, inventory, character sheet, tooltips, banners, boss bar, minimap rebuilt on it (`docs/screenshots/ui-kit-*.png`)
+- [x] Dungeon rooms enlarged
+
 ## Phase 7 — Town hub, NPCs, quests, dialogue
 - [ ] Emberhold town map (placeholder), NPC entities with schedules
 - [ ] Dialogue system (branching graph JSON, conditions, Vue dialogue box with portrait & typewriter)
