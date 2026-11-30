@@ -46,6 +46,6 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 
 ## Current status
 
-- **Phase 3 done** (combat sim in shared, Warden kit, 3 enemy types, full hit feedback). Next: **Phase 4 — items, loot, inventory, leveling**.
+- **Phase 4 done** (items, loot beams/labels, inventory, character sheet, leveling, potions). Next: **Phase 5 — backend: accounts, persistence, server loot**.
 - Mongo is not reachable in the cloud container (no Docker daemon, mongodb downloads blocked); server runs with `db: down`.
 - Sprite specs: 16×16 tiles, 32×32 characters, 4 directions (details still open in `docs/ASSETS.md`).

@@ -4,6 +4,15 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 7: Phase 4 done (items & progression) + light falloff
+- Character state lives in `Game.char` (shared `Character`), cloned into Pinia (`stores/game.ts`) on change; UI calls `gameApi()` methods. Sim player gets `computeStats(char)` via `setPlayerStats`.
+- `Unit.stats: CombatStats` replaced `def.stats` everywhere (enemies scale by spawn `level`).
+- **Found via tests:** Stormbreaker could drop below its base's item level (data bug).
+- **Found via screenshots:** loot labels merged into one line → stacking pass; HUD skill name truncated.
+- Dev hook now also exposes `window.__shared` (spawn showcase items in tests). `tools/visual/loot.cjs` covers the whole loop.
+- Gotcha: `Game.stats` and the sim player's `stats` are the same object; mutate via `applyStats()` only.
+- **Next:** Phase 5 — backend (accounts, persistence, server-side loot). Needs MongoDB reachable (see Session 2 note).
+
 ## 2026-11-30 — Light falloff softened (user feedback)
 - User: light rings still too sharp. Falloff now 8 bands mixed 75% toward smooth (was 5 bands, 30%). Prefer smooth light gradients; pixel texture comes from the low resolution, not visible bands.
 

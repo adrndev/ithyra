@@ -53,16 +53,16 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - Deferred: summoner/exploder archetypes → Phase 6 content; spatial hash (shortcut noted in `separate()`); death animations (need real sprites).
 - **DoD:** met — `docs/screenshots/phase3-*.png`.
 
-## Phase 4 — Character progression, items & inventory
-- [ ] Data schemas (zod) + JSON: item bases, affixes (tiers), rarities, legendaries (5 to start), sets (1)
-- [ ] Item generator (ilvl, rarity w/ MF, affixes, sockets, names) in shared + tests (distribution sanity over 100k rolls)
-- [ ] Loot tables (nested, weighted, conditional) + bad luck protection
-- [ ] Ground loot with rarity light beams + pickup + loot labels + loot filter setting
-- [ ] Inventory grid UI (Vue): drag & drop, equip, tooltips with compare, rarity colors
-- [ ] Equipment → stat aggregation; character sheet UI
-- [ ] Leveling: XP curve, level-up FX, attribute points; skill tree data + UI (Warden tree)
-- [ ] Consumables: health/resource potions, hotbar
-- **DoD:** kill monsters → random items drop → equip → stats change visibly → level up and spend points.
+## Phase 4 — Character progression, items & inventory ✅
+- [x] Item data (`shared/data/items.ts`): 6 rarities, 11 slots (2 rings), 21 bases, 20 tiered affixes, 5 legendaries with real powers (burn on hit, skill cd/dmg, life steal, speed), 1 three-piece set with bonuses, tooltip stat labels
+- [x] Generator (`shared/items/items.ts`): rarity roll with magic find, legendary pity (bad-luck protection), item-level-gated bases and affix tiers, generated names — tested over 20k rolls
+- [x] Loot (`shared/items/loot.ts`) per enemy: item/gold/potion; enemy level scaling (hp/dmg/armor/xp); drops in sim + `pickUpDrops`
+- [x] Ground loot: icons, hop-out, rarity beams + ground light for rare+, DOM name labels with overlap stacking, label rarity filter, walk-over pickup (bag-full toast)
+- [x] Inventory (I/B): paper doll + 40-slot bag, drag & drop, double/right-click equip/unequip, discard zone, tooltips with "if equipped" stat diff
+- [x] Character model (`shared/character/character.ts`): XP curve, level-ups (+5 attr, +1 skill point), 5 attributes, skill ranks (max 5, +15% dmg each), equip rules, set bonuses, `computeStats` → sim player stats; character sheet (C)
+- [x] Health potions (key 1, 3 s cooldown, heal 50%), level-up FX + full heal + toast, HUD level/gold/XP bar
+- Deferred: sockets/gems/upgrades → Phase 11; branching skill tree → Phase 10; persistence → Phase 5; item comparison for equipped-slot hover.
+- **DoD:** met — `docs/screenshots/phase4-*.png`.
 
 ## Phase 5 — Backend: accounts, characters, persistence, server loot
 - [ ] Mongoose models: User, Character, DungeonRun

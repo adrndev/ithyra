@@ -4,7 +4,9 @@ import { UNITS, type UnitDef, type UnitKind } from '../data/units'
 import { lineClear, moveBox, type Grid } from '../world/collision'
 import { buildFlowField, flowDir, type FlowField } from '../world/flowfield'
 import { createMover, DIR_VEC, dirOf, stepMover, type Intent, type Mover } from './player'
-import { rollDamage } from './stats'
+import { rollLoot, type LootDrop } from '../items/loot'
+import type { LootLuck } from '../items/items'
+import { combatStats, rollDamage, type CombatStats } from './stats'
 import { applyStatus, isStunned, speedMult, tickStatuses, type Status } from './status'
 
 export type Team = 'player' | 'enemy'
@@ -24,6 +26,8 @@ export interface Unit {
   kind: UnitKind
   team: Team
   def: UnitDef
+  /** Live stats: enemies scale with level, the player's come from the character sheet. */
+  stats: CombatStats
   m: Mover
   hp: number
   statuses: Status[]
@@ -65,14 +69,26 @@ export type SimEvent =
   | { type: 'windup'; unit: number; skill: SkillId }
   | { type: 'fire'; unit: number; skill: SkillId; x: number; y: number; dx: number; dy: number }
   | { type: 'impact'; skill: SkillId; x: number; y: number }
+  | { type: 'drop'; drop: Drop }
 
 export interface WorldMap extends Grid {
   /** Blocks sight and projectiles (walls, not water). */
   occluder: Uint8Array
 }
 
+/** Loot lying on the ground. */
+export interface Drop {
+  id: number
+  x: number
+  y: number
+  loot: LootDrop
+  /** Seconds until it despawns. */
+  ttl: number
+}
+
 interface Spawner {
   kind: UnitKind
+  level: number
   x: number
   y: number
   unit: Unit | null
@@ -90,6 +106,9 @@ export interface SimWorld {
   player: Unit
   flow: FlowField | null
   nextId: number
+  drops: Drop[]
+  /** The player's bad-luck protection (persisted on the character). */
+  luck: LootLuck
 }
 
 export interface PlayerInput extends Intent {
@@ -103,12 +122,14 @@ export const BODY = 6
 const RESPAWN_TIME = 25
 const RESPAWN_MIN_DIST = 220
 const PROJECTILE_RADIUS = 3
+const DROP_TTL = 180
 
 export function createWorld(
   map: WorldMap,
   seed: number | string,
   player: { kind: UnitKind; x: number; y: number },
-  spawns: { kind: UnitKind; x: number; y: number }[],
+  spawns: { kind: UnitKind; x: number; y: number; level?: number }[],
+  luck: LootLuck = { legendaryPity: 0 },
 ): SimWorld {
   const w = {
     map,
@@ -118,25 +139,44 @@ export function createWorld(
     events: [],
     flow: null,
     nextId: 1,
+    drops: [],
+    luck,
   } as unknown as SimWorld
   w.player = spawnUnit(w, player.kind, 'player', player.x, player.y)
   w.spawners = spawns.map((s) => ({
     ...s,
-    unit: spawnUnit(w, s.kind, 'enemy', s.x, s.y),
+    level: s.level ?? 1,
+    unit: spawnUnit(w, s.kind, 'enemy', s.x, s.y, s.level ?? 1),
     timer: 0,
   }))
   return w
 }
 
-export function spawnUnit(w: SimWorld, kind: UnitKind, team: Team, x: number, y: number): Unit {
+export function spawnUnit(
+  w: SimWorld,
+  kind: UnitKind,
+  team: Team,
+  x: number,
+  y: number,
+  level = 1,
+): Unit {
   const def: UnitDef = UNITS[kind]
+  const L = level - 1
+  const stats = combatStats({
+    ...def.stats,
+    level,
+    maxHp: Math.round(def.stats.maxHp * (1 + 0.3 * L)),
+    damage: [def.stats.damage[0] * (1 + 0.2 * L), def.stats.damage[1] * (1 + 0.2 * L)],
+    armor: def.stats.armor + 2 * L,
+  })
   const u: Unit = {
     id: w.nextId++,
     kind,
     team,
     def,
+    stats,
     m: createMover(x, y, def.stats.speed, def.hitbox),
-    hp: def.stats.maxHp,
+    hp: stats.maxHp,
     statuses: [],
     cooldowns: {},
     action: null,
@@ -156,7 +196,7 @@ export function spawnUnit(w: SimWorld, kind: UnitKind, team: Team, x: number, y:
 export function respawnPlayer(w: SimWorld, x: number, y: number) {
   const p = w.player
   Object.assign(p, {
-    hp: p.def.stats.maxHp,
+    hp: p.stats.maxHp,
     dead: false,
     statuses: [],
     action: null,
@@ -186,7 +226,7 @@ function tryCast(w: SimWorld, u: Unit, id: SkillId, tx: number, ty: number): boo
   if (len < 0.001) [dx, dy] = DIR_VEC[u.m.facing]
   else [dx, dy] = [dx / len, dy / len]
   u.action = { skill: SKILLS[id], t: 0, dx, dy, fired: false, hit: [] }
-  u.cooldowns[id] = SKILLS[id].cooldown
+  u.cooldowns[id] = SKILLS[id].cooldown * (1 - u.stats.cdr) * (u.stats.skill[id]?.cd ?? 1)
   u.m.facing = dirOf(dx, dy)
   w.events.push({ type: 'windup', unit: u.id, skill: id })
   return true
@@ -201,8 +241,13 @@ function damage(
   fromY: number,
 ) {
   if (target.dead || target.m.state === 'roll') return // rolling = i-frames
-  const { amount, crit } = rollDamage(src.def.stats, target.def.stats, skill.coef, w.rng)
+  const coef = skill.coef * (src.stats.skill[skill.id as SkillId]?.dmg ?? 1)
+  const { amount, crit } = rollDamage(src.stats, target.stats, coef, w.rng)
   target.hp -= amount
+  if (src.stats.lifeSteal && !src.dead)
+    src.hp = Math.min(src.stats.maxHp, src.hp + amount * src.stats.lifeSteal)
+  if (src.stats.burnOnHit)
+    applyStatus(target.statuses, { kind: 'burn', time: 2, power: src.stats.burnOnHit })
   const dx = target.m.x - fromX
   const dy = target.m.y - fromY
   const len = Math.hypot(dx, dy) || 1
@@ -318,7 +363,7 @@ function enemyIntent(w: SimWorld, u: Unit): Intent {
 
   if (u.returning) {
     if (Math.hypot(u.homeX - u.m.x, u.homeY - u.m.y) < 6)
-      Object.assign(u, { returning: false, hp: u.def.stats.maxHp })
+      Object.assign(u, { returning: false, hp: u.stats.maxHp })
     return u.returning ? toward(u.homeX, u.homeY) : none
   }
   if (p.dead) return none
@@ -426,6 +471,7 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
   for (const u of w.units) {
     if (u.dead) continue
     for (const id in u.cooldowns) u.cooldowns[id as SkillId]! -= dt
+    u.hp = Math.min(u.stats.maxHp, u.hp + u.stats.hpRegen * dt)
     u.dotAcc += tickStatuses(u.statuses, dt)
     if (u.dotAcc >= 1) {
       const n = Math.floor(u.dotAcc)
@@ -471,16 +517,64 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
       team: u.team,
       x: u.m.x,
       y: u.m.y,
-      xp: u.def.xp,
+      xp: Math.round(u.def.xp * (1 + 0.25 * (u.stats.level - 1))),
     })
+    if (u.def.loot) {
+      const ps = p.stats
+      for (const loot of rollLoot(
+        w.rng,
+        u.def.loot,
+        u.stats.level,
+        ps.magicFind,
+        ps.goldFind,
+        w.luck,
+      )) {
+        // Scatter around the corpse so several drops don't stack into one pickup.
+        const a = w.rng.range(0, Math.PI * 2)
+        const r = w.rng.range(4, 14)
+        const drop: Drop = {
+          id: w.nextId++,
+          x: u.m.x + Math.cos(a) * r,
+          y: u.m.y + Math.sin(a) * r * 0.6,
+          loot,
+          ttl: DROP_TTL,
+        }
+        w.drops.push(drop)
+        w.events.push({ type: 'drop', drop })
+      }
+    }
   }
   w.units = w.units.filter((u) => !u.dead || u === p)
+
+  w.drops = w.drops.filter((d) => (d.ttl -= dt) > 0)
 
   for (const s of w.spawners) {
     if (s.unit && !s.unit.dead) continue
     if (s.unit) [s.unit, s.timer] = [null, RESPAWN_TIME]
     s.timer -= dt
     if (s.timer <= 0 && Math.hypot(p.m.x - s.x, p.m.y - s.y) > RESPAWN_MIN_DIST)
-      s.unit = spawnUnit(w, s.kind, 'enemy', s.x, s.y)
+      s.unit = spawnUnit(w, s.kind, 'enemy', s.x, s.y, s.level)
   }
+}
+
+/** Applies new player stats (gear/level change), keeping the same health fraction. */
+export function setPlayerStats(w: SimWorld, stats: CombatStats) {
+  const p = w.player
+  const frac = p.hp / p.stats.maxHp
+  p.stats = stats
+  p.m.speed = stats.speed
+  if (!p.dead) p.hp = Math.max(1, Math.round(frac * stats.maxHp))
+}
+
+/** Removes and returns the drops within `radius` of (x, y) that `accept` takes. */
+export function pickUpDrops(
+  w: SimWorld,
+  x: number,
+  y: number,
+  radius: number,
+  accept: (d: Drop) => boolean,
+): Drop[] {
+  const taken = w.drops.filter((d) => Math.hypot(d.x - x, d.y - y) <= radius && accept(d))
+  if (taken.length) w.drops = w.drops.filter((d) => !taken.includes(d))
+  return taken
 }

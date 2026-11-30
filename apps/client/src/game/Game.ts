@@ -8,9 +8,23 @@ import {
   TextureSource,
 } from 'pixi.js'
 import {
+  addToBag,
   BODY,
   clockLabel,
+  computeStats,
+  createCharacter,
   createWorld,
+  equipFromBag,
+  gainXp,
+  moveItem,
+  pickUpDrops,
+  rankSkill,
+  RARITIES,
+  RARITY,
+  setPlayerStats,
+  spendAttr,
+  unequip,
+  xpToNext,
   DAY_SECONDS,
   isSolid,
   respawnPlayer,
@@ -18,7 +32,15 @@ import {
   SKILLS,
   stepWorld,
   UNITS,
+  type Attr,
+  type Character,
+  type CombatStats,
+  type Drop,
+  type EquipSlot,
+  type ItemLoc,
   type MapLight,
+  type PlayerSkill as SheetSkill,
+  type Rarity,
   type SimEvent,
   type SimWorld,
   type SkillId,
@@ -33,6 +55,7 @@ import { loadMap, type LoadedMap } from './map/loadMap'
 import { Fx } from './render/Fx'
 import { Lighting } from './render/Lighting'
 import { QUALITY, type Quality } from './render/quality'
+import { itemIconCanvas } from '../ui/itemIcon'
 
 TextureSource.defaultOptions.scaleMode = 'nearest'
 
@@ -42,6 +65,63 @@ type PlayerSkill = (typeof PLAYER_SKILLS)[number]
 const RESPAWN_DELAY = 3
 /** A skill tapped while busy (e.g. during another attack's recovery) is retried for this long. */
 const INPUT_BUFFER = 0.3
+const PICKUP_RADIUS = 12
+const POTION_COOLDOWN = 3
+const POTION_HEAL = 0.5
+/** Rarities that get a light beam + ground light. */
+const BEAM_RARITIES: Rarity[] = ['rare', 'epic', 'legendary', 'set']
+
+interface DropView {
+  sprite: Sprite
+  beam: Sprite | null
+  label: HTMLDivElement | null
+  /** Label width in screen px (measured once). */
+  labelW: number
+  light: (MapLight & { haze: number }) | null
+  born: number
+}
+
+const hexRgb = (hex: string) =>
+  [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255) as [number, number, number]
+
+/** Vertical additive glow column for loot beams (white; tinted per rarity). */
+function beamTexture(): Texture {
+  const c = document.createElement('canvas')
+  c.width = 3
+  c.height = 48
+  const g = c.getContext('2d')!
+  for (let y = 0; y < 48; y++) {
+    const a = (y / 47) ** 1.6
+    g.fillStyle = `rgba(255,255,255,${a * 0.35})`
+    g.fillRect(0, y, 3, 1)
+    g.fillStyle = `rgba(255,255,255,${a * 0.8})`
+    g.fillRect(1, y, 1, 1)
+  }
+  return Texture.from(c)
+}
+
+function pickupTexture(kind: 'gold' | 'potion'): Texture {
+  const c = document.createElement('canvas')
+  c.width = c.height = 8
+  const g = c.getContext('2d')!
+  if (kind === 'gold') {
+    g.fillStyle = '#8a6010'
+    g.fillRect(1, 4, 6, 3)
+    g.fillStyle = '#ffd34a'
+    g.fillRect(1, 3, 3, 3)
+    g.fillRect(4, 4, 3, 2)
+    g.fillStyle = '#fff4b0'
+    g.fillRect(2, 3, 1, 1)
+  } else {
+    g.fillStyle = '#d8d0c0'
+    g.fillRect(3, 0, 2, 2)
+    g.fillStyle = '#c02030'
+    g.fillRect(2, 2, 4, 5)
+    g.fillStyle = '#ff6070'
+    g.fillRect(3, 3, 1, 2)
+  }
+  return Texture.from(c)
+}
 
 interface View {
   root: Container
@@ -67,7 +147,11 @@ export interface HudSnapshot {
   quality: Quality
   hp: number
   maxHp: number
-  xp: number
+  level: number
+  xpFrac: number
+  gold: number
+  potions: number
+  potionCd: number
   dead: boolean
   /** Remaining cooldown fraction per player skill, 0 = ready. */
   cooldowns: Record<string, number>
@@ -104,7 +188,19 @@ export class Game {
   private views = new Map<number, View>()
   private projectiles = new Map<number, Sprite>()
   private npcs: View[] = []
-  private xp = 0
+  char: Character = createCharacter()
+  stats: CombatStats = computeStats(this.char)
+  /** Called whenever the character sheet changes (inventory, level, points). */
+  onCharacter: (c: Character, s: CombatStats) => void = () => {}
+  /** Called on level-up with the new level. */
+  onLevelUp: (level: number) => void = () => {}
+  /** Labels hidden below this rarity. */
+  lootFilter: Rarity = 'common'
+  private dropViews = new Map<number, DropView>()
+  private labelLayer = document.createElement('div')
+  private beamTex!: Texture
+  private potionCd = 0
+  private fullMsgCd = 0
   private buffered: { skill: PlayerSkill; t: number } | null = null
   private deathTimer = 0
   private camX = NaN
@@ -132,7 +228,15 @@ export class Game {
     })
     Object.assign(this.app.canvas.style, { position: 'absolute', imageRendering: 'pixelated' })
     this.viewport.appendChild(this.app.canvas)
+    Object.assign(this.labelLayer.style, {
+      position: 'absolute',
+      inset: '0',
+      pointerEvents: 'none',
+      overflow: 'hidden',
+    })
+    this.viewport.appendChild(this.labelLayer)
     host.appendChild(this.viewport)
+    this.beamTex = beamTexture()
     this.input = new Input(this.viewport)
 
     this.level = await loadMap(mapUrl)
@@ -157,7 +261,8 @@ export class Game {
           throw new Error(`${mapUrl}: enemy "${o.name}" unknown; use one of ${Object.keys(UNITS)}`)
         return { kind: o.name as UnitKind, x: o.x, y: o.y }
       })
-    this.sim = createWorld(map, mapUrl, { kind: 'warden', ...this.spawn }, enemies)
+    this.sim = createWorld(map, mapUrl, { kind: 'warden', ...this.spawn }, enemies, this.char.luck)
+    this.applyStats()
     for (const o of map.objects)
       if (o.type === 'npc') this.npcs.push(this.makeView('npc', o.x, o.y))
 
@@ -213,6 +318,9 @@ export class Game {
         this.acc -= SIM_DT
       }
       this.fx.update(dt)
+      this.potionCd = Math.max(0, this.potionCd - dt)
+      this.fullMsgCd = Math.max(0, this.fullMsgCd - dt)
+      if (i.consume('potion')) this.drinkPotion()
       if (this.sim.player.dead && (this.deathTimer -= dt) <= 0)
         respawnPlayer(this.sim, this.spawn.x, this.spawn.y)
     }
@@ -259,6 +367,90 @@ export class Game {
         this.buffered = null
       this.onEvent(e)
     }
+    this.pickUp()
+  }
+
+  /** Walk-over pickup; items only while the bag has room. */
+  private pickUp() {
+    const p = this.sim.player
+    if (p.dead) return
+    let changed = false
+    let full = false
+    const taken = pickUpDrops(this.sim, p.m.x, p.m.y, PICKUP_RADIUS, (d) => {
+      if (d.loot.kind !== 'item') return true
+      if (addToBag(this.char, d.loot.item)) return true
+      full = true
+      return false
+    })
+    for (const d of taken) {
+      if (d.loot.kind === 'gold') this.char.gold += d.loot.amount
+      if (d.loot.kind === 'potion') this.char.potions++
+      const color =
+        d.loot.kind === 'item'
+          ? hexRgb(RARITY[d.loot.item.rarity].color)
+          : d.loot.kind === 'gold'
+            ? ([1, 0.85, 0.3] as [number, number, number])
+            : ([1, 0.4, 0.4] as [number, number, number])
+      this.fx.sparks(d.x, d.y - 3, color, 6, 40, -40, 0.4)
+      changed = true
+    }
+    if (full && this.fullMsgCd === 0) {
+      this.fullMsgCd = 3
+      this.onLevelUp(-1) // -1 = "bag full" toast
+    }
+    if (changed) this.emitCharacter()
+  }
+
+  private drinkPotion() {
+    const p = this.sim.player
+    if (p.dead || this.char.potions <= 0 || this.potionCd > 0 || p.hp >= p.stats.maxHp) return
+    this.char.potions--
+    this.potionCd = POTION_COOLDOWN
+    p.hp = Math.min(p.stats.maxHp, p.hp + p.stats.maxHp * POTION_HEAL)
+    this.fx.sparks(p.m.x, p.m.y - 10, [1, 0.35, 0.4], 14, 30, -60, 0.6)
+    this.fx.flash(p.m.x, p.m.y - 8, [1, 0.4, 0.4], 50, 0.6, 0.3)
+    this.emitCharacter()
+  }
+
+  private applyStats() {
+    this.stats = computeStats(this.char)
+    setPlayerStats(this.sim, this.stats)
+    this.emitCharacter()
+  }
+
+  private emitCharacter() {
+    this.onCharacter(this.char, this.stats)
+  }
+
+  // --- API for the UI (inventory / character panels) ---
+  moveItem(from: ItemLoc, to: ItemLoc) {
+    if (moveItem(this.char, from, to)) this.applyStats()
+  }
+  equipFromBag(i: number) {
+    if (equipFromBag(this.char, i)) this.applyStats()
+  }
+  unequip(slot: EquipSlot) {
+    if (unequip(this.char, slot)) this.applyStats()
+  }
+  discard(loc: ItemLoc) {
+    if ('bag' in loc) this.char.bag[loc.bag] = null
+    else delete this.char.equipment[loc.equip]
+    this.applyStats()
+  }
+  spendAttr(a: Attr) {
+    if (spendAttr(this.char, a)) this.applyStats()
+  }
+  rankSkill(s: SheetSkill) {
+    if (rankSkill(this.char, s)) this.applyStats()
+  }
+  /** Stats as they would be with bag item `i` equipped (for tooltip comparison). */
+  previewEquip(i: number): CombatStats {
+    const copy = structuredClone(this.char)
+    equipFromBag(copy, i)
+    return computeStats(copy)
+  }
+  setLootFilter(r: Rarity) {
+    this.lootFilter = r
   }
 
   private onEvent(e: SimEvent) {
@@ -301,7 +493,7 @@ export class Game {
           this.deathTimer = RESPAWN_DELAY
           fx.shake(0.8)
         } else {
-          this.xp += e.xp
+          this.grantXp(e.xp)
           this.views.get(e.unit)?.root.destroy({ children: true })
           this.views.delete(e.unit)
         }
@@ -325,6 +517,23 @@ export class Game {
         if (s.kind === 'projectile') fx.flash(e.x, e.y, s.light!, 30, 0.8, 0.15)
         break
       }
+      case 'drop': {
+        const loot = e.drop.loot
+        const color =
+          loot.kind === 'item'
+            ? hexRgb(RARITY[loot.item.rarity].color)
+            : ([1, 0.85, 0.4] as [number, number, number])
+        fx.sparks(
+          e.drop.x,
+          e.drop.y - 4,
+          color,
+          loot.kind === 'item' && BEAM_RARITIES.includes(loot.item.rarity) ? 18 : 5,
+          50,
+          60,
+          0.5,
+        )
+        break
+      }
       case 'impact': {
         const s = SKILLS[e.skill]
         fx.sparks(e.x, e.y, s.light ?? [1, 1, 1], 10, 60, 40)
@@ -338,6 +547,7 @@ export class Game {
     for (const u of this.sim.units) this.renderUnit(u, this.viewOf(u), alpha, dt)
     for (const v of this.npcs) this.animate(v, 'idle', 'down', -1, dt)
     this.renderProjectiles(dt)
+    this.renderDrops()
     this.updateCamera(dt)
     this.drawHpBars()
 
@@ -346,6 +556,7 @@ export class Game {
       x: p.x,
       y: p.y - 10,
       intensity: this.sim.player.dead ? 0 : 0.5,
+      radius: 70 + this.stats.lightRadius,
     })
     const projLights = this.sim.projectiles.map((pr) => ({
       x: pr.x,
@@ -363,6 +574,7 @@ export class Game {
       ...this.level.map.lights,
       this.lanternLight,
       ...this.fx.lights,
+      ...[...this.dropViews.values()].flatMap((v) => (v.light ? [v.light] : [])),
       ...projLights,
     ])
     this.debugGfx.visible = this.debug
@@ -446,6 +658,117 @@ export class Game {
       }
   }
 
+  private grantXp(xp: number) {
+    const levels = gainXp(this.char, xp)
+    if (levels > 0) {
+      const p = this.sim.player
+      this.applyStats()
+      p.hp = p.stats.maxHp // level-up fully heals
+      this.fx.sparks(p.m.x, p.m.y - 10, [1, 0.85, 0.4], 40, 70, -50, 0.9)
+      this.fx.ring(p.m.x, p.m.y - 4, 4, 28, [1, 0.85, 0.5], 0.5)
+      this.fx.flash(p.m.x, p.m.y - 10, [1, 0.85, 0.5], 90, 1.2, 0.6)
+      this.onLevelUp(this.char.level)
+    }
+    this.emitCharacter()
+  }
+
+  private renderDrops() {
+    const live = new Set<number>()
+    const minRank = RARITIES.indexOf(this.lootFilter)
+    const labels: { v: DropView; x: number; y: number }[] = []
+    for (const d of this.sim.drops) {
+      live.add(d.id)
+      let v = this.dropViews.get(d.id)
+      if (!v) v = this.makeDropView(d)
+      // Pop out of the corpse with a little hop.
+      const age = this.time - v.born
+      const hop = age < 0.35 ? Math.sin((age / 0.35) * Math.PI) * 8 : 0
+      v.sprite.position.set(Math.round(d.x), Math.round(d.y - hop))
+      v.sprite.zIndex = d.y - 100 // under characters standing on it
+      if (v.beam) {
+        v.beam.position.set(Math.round(d.x), Math.round(d.y - 2))
+        v.beam.alpha = 0.55 + 0.25 * Math.sin(this.time * 3 + d.id)
+      }
+      if (v.label) {
+        const show = d.loot.kind === 'item' && RARITIES.indexOf(d.loot.item.rarity) >= minRank
+        v.label.style.display = show ? '' : 'none'
+        if (show)
+          labels.push({
+            v,
+            x: (d.x - this.camX) * this.scale,
+            y: (d.y - 14 - this.camY) * this.scale,
+          })
+      }
+    }
+    // Stack overlapping labels upward (nearest-to-bottom keeps its spot) so nearby drops stay readable.
+    const H = 17
+    const placed: { l: number; r: number; y: number }[] = []
+    labels.sort((a, b) => b.y - a.y)
+    for (const lb of labels) {
+      if (!lb.v.labelW) lb.v.labelW = lb.v.label!.offsetWidth
+      const l = lb.x - lb.v.labelW / 2 - 2
+      const r = lb.x + lb.v.labelW / 2 + 2
+      let y = lb.y
+      for (
+        let i = 0;
+        i < 20 && placed.some((p) => p.l < r && l < p.r && Math.abs(p.y - y) < H);
+        i++
+      )
+        y -= H
+      placed.push({ l, r, y })
+      lb.v.label!.style.transform = `translate(${Math.round(lb.x)}px, ${Math.round(y)}px) translate(-50%, -100%)`
+    }
+    for (const [id, v] of this.dropViews)
+      if (!live.has(id)) {
+        v.sprite.destroy()
+        v.beam?.destroy()
+        v.label?.remove()
+        this.dropViews.delete(id)
+      }
+  }
+
+  private makeDropView(d: Drop): DropView {
+    const loot = d.loot
+    const tex =
+      loot.kind === 'item'
+        ? Texture.from(itemIconCanvas(loot.item.base, loot.item.rarity))
+        : pickupTexture(loot.kind)
+    const sprite = new Sprite(tex)
+    sprite.anchor.set(0.5, 1)
+    if (loot.kind === 'item') sprite.scale.set(0.75)
+    this.entityLayer.addChild(sprite)
+    let beam: Sprite | null = null
+    let label: HTMLDivElement | null = null
+    let light: DropView['light'] = null
+    if (loot.kind === 'item') {
+      const color = RARITY[loot.item.rarity].color
+      label = document.createElement('div')
+      label.className = 'loot-label'
+      label.textContent = loot.item.name
+      label.style.color = color
+      this.labelLayer.appendChild(label)
+      if (BEAM_RARITIES.includes(loot.item.rarity)) {
+        beam = new Sprite(this.beamTex)
+        beam.anchor.set(0.5, 1)
+        beam.tint = parseInt(color.slice(1), 16)
+        beam.blendMode = 'add'
+        this.fx.layer.addChild(beam)
+        light = {
+          x: d.x,
+          y: d.y - 4,
+          radius: 36,
+          color: hexRgb(color),
+          intensity: 0.9,
+          flicker: false,
+          haze: 0.6,
+        }
+      }
+    }
+    const v: DropView = { sprite, beam, label, labelW: 0, light, born: this.time }
+    this.dropViews.set(d.id, v)
+    return v
+  }
+
   private drawHpBars() {
     const g = this.hpBars.clear()
     for (const u of this.sim.units) {
@@ -521,11 +844,18 @@ export class Game {
       clock: clockLabel(this.timeOfDay),
       quality: this.lighting.quality,
       hp: Math.max(0, Math.ceil(pu.hp)),
-      maxHp: pu.def.stats.maxHp,
-      xp: this.xp,
+      maxHp: pu.stats.maxHp,
+      level: this.char.level,
+      xpFrac: this.char.xp / xpToNext(this.char.level),
+      gold: this.char.gold,
+      potions: this.char.potions,
+      potionCd: this.potionCd / POTION_COOLDOWN,
       dead: pu.dead,
       cooldowns: Object.fromEntries(
-        PLAYER_SKILLS.map((id) => [id, Math.max(0, (pu.cooldowns[id] ?? 0) / SKILLS[id].cooldown)]),
+        PLAYER_SKILLS.map((id) => {
+          const full = SKILLS[id].cooldown * (1 - pu.stats.cdr) * (pu.stats.skill[id]?.cd ?? 1)
+          return [id, Math.max(0, (pu.cooldowns[id] ?? 0) / full)]
+        }),
       ),
       player: {
         x: Math.round(m.x),

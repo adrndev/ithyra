@@ -39,7 +39,7 @@ describe('stepWorld', () => {
       idle(w, { skill: 'slash', aimX: slime.m.x, aimY: slime.m.y - 6 }),
     )
     expect(events.some((e) => e.type === 'hit' && e.target === slime.id)).toBe(true)
-    expect(events).toContainEqual(expect.objectContaining({ type: 'death', kind: 'slime', xp: 5 }))
+    expect(events).toContainEqual(expect.objectContaining({ type: 'death', kind: 'slime', xp: 8 }))
     expect(w.units).toHaveLength(1)
     run(w, 30) // player still close: no respawn
     expect(w.units).toHaveLength(1)
@@ -105,5 +105,37 @@ describe('stepWorld', () => {
     expect(boar.returning).toBe(false)
     expect(boar.hp).toBe(boar.def.stats.maxHp)
     expect(Math.abs(boar.m.x - boar.homeX)).toBeLessThan(8)
+  })
+})
+
+describe('loot and gear effects', () => {
+  it('dead enemies drop loot that can be picked up; life steal heals; cooldown reduction applies', async () => {
+    const { UNITS } = await import('../data/units')
+    const { pickUpDrops } = await import('./world')
+    const w = createWorld(map(30, 10), 9, { kind: 'warden', ...at(5, 5) }, [
+      { kind: 'slime', ...at(6, 5), level: 3 },
+    ])
+    const slime = w.units[1]!
+    expect(slime.stats.maxHp).toBeGreaterThan(UNITS.slime.stats.maxHp) // level scaling
+    slime.def = { ...slime.def, loot: { item: 1, gold: [5, 5], potion: 1 } }
+    Object.assign(w.player.stats, { lifeSteal: 0.5, cdr: 0.4 })
+    w.player.hp = 50
+    const events = run(w, 4, (w) =>
+      idle(w, { skill: 'slash', aimX: slime.m.x, aimY: slime.m.y - 6 }),
+    )
+    expect(w.player.hp).toBeGreaterThan(50)
+    const kinds = events
+      .filter((e) => e.type === 'drop')
+      .map((e) => e.type === 'drop' && e.drop.loot.kind)
+    expect(kinds).toContain('item')
+    expect(kinds).toContain('potion')
+    const item = w.drops.find((d) => d.loot.kind === 'item')!
+    expect(item.loot.kind === 'item' && item.loot.item.ilvl).toBe(3)
+    expect(pickUpDrops(w, slime.m.x, slime.m.y, 30, () => true).length).toBe(kinds.length)
+    expect(w.drops).toEqual([])
+    w.player.cooldowns = {}
+    w.player.action = null // the held slash may still be recovering
+    run(w, SIM_DT, (w) => idle(w, { skill: 'slash' }))
+    expect(w.player.cooldowns.slash).toBeCloseTo(0.38 * 0.6) // 40% cdr
   })
 })

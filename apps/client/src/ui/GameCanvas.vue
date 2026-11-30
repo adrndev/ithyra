@@ -2,12 +2,26 @@
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { Game } from '../game/Game'
 import { useHudStore } from '../stores/hud'
+import { setGame, useGameStore } from '../stores/game'
 
 const host = useTemplateRef<HTMLDivElement>('host')
 const hud = useHudStore()
+const store = useGameStore()
 const game = new Game()
+setGame(game)
+game.onCharacter = (c, s) => {
+  store.char = structuredClone(c)
+  store.stats = structuredClone(s)
+}
+game.onLevelUp = (level) =>
+  store.showToast(
+    level > 0 ? `Level ${level}!  New attribute & skill points (C)` : 'Your bag is full',
+  )
 // Dev-only handle for automated visual tests (teleport, set time, trigger fx).
-if (import.meta.env.DEV) Object.assign(window, { __game: game })
+if (import.meta.env.DEV)
+  void import('@ithyra/shared').then((shared) =>
+    Object.assign(window, { __game: game, __shared: shared }),
+  )
 let ready: Promise<void> | undefined
 const fit = () => game.fit(window.innerWidth, window.innerHeight)
 

@@ -1,9 +1,27 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue'
 import GameCanvas from './ui/GameCanvas.vue'
+import InventoryPanel from './ui/InventoryPanel.vue'
+import CharacterPanel from './ui/CharacterPanel.vue'
 import { useHudStore } from './stores/hud'
+import { useGameStore } from './stores/game'
 
 const hud = useHudStore()
+const store = useGameStore()
+function onKey(e: KeyboardEvent) {
+  if (e.code === 'KeyI' || e.code === 'KeyB') store.inventory = !store.inventory
+  else if (e.code === 'KeyC') store.character = !store.character
+  else if (e.code === 'Escape') store.inventory = store.character = false
+}
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 const keys: Record<string, string> = { slash: 'LMB', bash: 'RMB', whirlwind: 'Q', slam: 'E' }
+const short: Record<string, string> = {
+  slash: 'slash',
+  bash: 'bash',
+  whirlwind: 'whirl',
+  slam: 'slam',
+}
 </script>
 
 <template>
@@ -11,8 +29,8 @@ const keys: Record<string, string> = { slash: 'LMB', bash: 'RMB', whirlwind: 'Q'
   <div v-if="hud.snap" class="hud">
     <div>Ithyra · {{ hud.snap.fps }} FPS · {{ hud.snap.clock }} · {{ hud.snap.quality }}</div>
     <div class="hint">
-      WASD move · mouse aim · LMB/RMB/Q/E skills · Space roll · P pause · T time · F4 quality · F3
-      debug
+      WASD move · mouse aim · LMB/RMB/Q/E skills · Space roll · 1 potion · I bag · C character · P
+      pause · T time · F4 quality · F3 debug
     </div>
     <div v-if="hud.snap.debug" class="debug">
       <div>
@@ -38,16 +56,82 @@ const keys: Record<string, string> = { slash: 'LMB', bash: 'RMB', whirlwind: 'Q'
       >
         <div class="cd" :style="{ height: `${cd * 100}%` }" />
         <span class="key">{{ keys[id] }}</span>
-        <span class="name">{{ id }}</span>
+        <span class="name">{{ short[id] }}</span>
       </div>
     </div>
-    <div class="xp">XP {{ hud.snap.xp }}</div>
+    <div class="skill potion" :class="{ ready: hud.snap.potions > 0 && hud.snap.potionCd === 0 }">
+      <div class="cd" :style="{ height: `${hud.snap.potionCd * 100}%` }" />
+      <span class="key">1</span>
+      <span class="count">{{ hud.snap.potions }}</span>
+      <span class="name">potion</span>
+    </div>
+    <div class="info">
+      <div>Lv {{ hud.snap.level }}</div>
+      <div class="gold">● {{ hud.snap.gold }}</div>
+    </div>
   </div>
+  <div
+    v-if="hud.snap"
+    class="xpbar"
+    :aria-label="`Experience ${Math.round(hud.snap.xpFrac * 100)}%`"
+  >
+    <div :style="{ width: `${hud.snap.xpFrac * 100}%` }" />
+  </div>
+  <div v-if="store.toast" class="toast" role="status">{{ store.toast }}</div>
+  <InventoryPanel v-if="store.inventory && store.char" />
+  <CharacterPanel v-if="store.character && store.char" />
   <div v-if="hud.snap?.dead" class="overlay dead">You died</div>
   <div v-else-if="hud.snap?.paused" class="overlay">Paused</div>
 </template>
 
 <style>
+.loot-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 4px;
+  background: rgba(10, 6, 12, 0.75);
+  font: bold 11px monospace;
+  white-space: nowrap;
+}
+.xpbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: #1a1420;
+}
+.xpbar div {
+  height: 100%;
+  background: linear-gradient(#f0c860, #b08020);
+  transition: width 0.3s;
+}
+.toast {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  font: bold 18px monospace;
+  color: #ffd870;
+  text-shadow: 2px 2px 0 #000;
+  background: rgba(20, 12, 4, 0.7);
+  border: 2px solid #8a6020;
+  pointer-events: none;
+}
+.skill .count {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  color: #ff8080;
+}
+.info {
+  font-size: 13px;
+}
+.info .gold {
+  color: #ffd34a;
+}
 html,
 body,
 #app {
