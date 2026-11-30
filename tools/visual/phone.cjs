@@ -1,6 +1,6 @@
 // Visual test: node tools/visual/phone.cjs <outdir> <prefix> (with `pnpm dev` running).
 // Phone in landscape (touch, high DPI): world fills the screen, joystick moves, buttons attack,
-// panels fit; plus the portrait "turn your phone" prompt.
+// panels fit; plus portrait (tall view, controls below it).
 const { chromium } = require('playwright')
 const [SP, pre] = process.argv.slice(2)
 ;(async () => {

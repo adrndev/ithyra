@@ -33,14 +33,19 @@ const touch = ref(
 const zoom = ref(1)
 /** Viewport height in the zoomed UI's own px (100vh would shrink along with the zoom). */
 const vh = ref(window.innerHeight)
-const portrait = ref(false)
+const vw = ref(window.innerWidth)
 function layout() {
   const w = window.innerWidth
   const h = window.innerHeight
-  zoom.value = Math.max(0.55, Math.min(1, w / 1150, h / 640))
+  const portrait = h > w
+  // Upright phones: panels fit the width (they wrap/scroll inside); landscape: fit both.
+  zoom.value = portrait
+    ? Math.max(0.6, Math.min(1, w / 560))
+    : Math.max(0.55, Math.min(1, w / 1150, h / 640))
   vh.value = Math.round(h / zoom.value)
-  portrait.value = touch.value && h > w
+  vw.value = Math.round(w / zoom.value)
   document.body.classList.toggle('touch', touch.value)
+  document.body.classList.toggle('portrait', portrait)
 }
 const onTouch = () => {
   touch.value = true
@@ -62,7 +67,7 @@ onBeforeUnmount(() => {
   <div class="root">
     <GameCanvas />
     <TouchControls v-show="touch" />
-    <div class="ui" :style="{ zoom, '--vh': `${vh}px` }">
+    <div class="ui" :style="{ zoom, '--vh': `${vh}px`, '--vw': `${vw}px` }">
       <GameHud />
       <InventoryPanel v-if="store.inventory && store.char" />
       <CharacterPanel v-if="store.character && store.char" />
@@ -74,7 +79,6 @@ onBeforeUnmount(() => {
       <CraftPanel v-if="store.screen === 'craft' && store.char" />
       <CodexPanel v-if="store.codex && store.char" />
     </div>
-    <div v-show="portrait" class="rotate px-panel">Turn your phone sideways to play</div>
   </div>
 </template>
 
@@ -122,13 +126,27 @@ body.touch .px-minimap {
     display: none;
   }
 }
-.rotate {
-  position: fixed;
-  inset: 30% 10% auto;
-  z-index: 10;
-  text-align: center;
-  font: 16px var(--font-title);
-  color: var(--ink-gold);
+/* Upright phones: the view sits on top, thumbs below; panels never wider than the screen. */
+body.portrait .ui .px-panel {
+  max-width: calc(var(--vw) - 12px);
+  box-sizing: border-box;
+  overflow-x: auto;
+}
+body.portrait .touch .menu {
+  top: calc(var(--view-h, 60vh) + 6px);
+  right: auto;
+  left: 8px;
+  transform-origin: top left;
+}
+body.portrait .px-minimap {
+  top: 84px !important;
+  width: 24% !important;
+}
+body.touch .autoplay {
+  top: 80px;
+  left: auto;
+  right: 16px;
+  transform: none;
 }
 /* Ground loot labels are created by the game (DOM), styled here. */
 .loot-label {

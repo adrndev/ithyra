@@ -1,6 +1,6 @@
 import { Container, Sprite, Texture } from 'pixi.js'
 import type { MapLight, WeatherParams } from '@ithyra/shared'
-import { VIEW_H, VIEW_W } from '../constants'
+import { VIEW } from '../constants'
 
 type Kind = 'rain' | 'snow' | 'ash' | 'veil'
 interface Particle {
@@ -82,9 +82,9 @@ export class WeatherFx {
         (p.kind === 'snow' ? Math.sin(p.phase * 2) * 8 * dt : 0)
       const offscreen =
         p.x < camX - MARGIN ||
-        p.x > camX + VIEW_W + MARGIN ||
+        p.x > camX + VIEW.w + MARGIN ||
         p.y < camY - MARGIN ||
-        p.y > camY + VIEW_H + MARGIN * 3
+        p.y > camY + VIEW.h + MARGIN * 3
       const landed = p.kind === 'veil' ? p.z > 70 : p.z <= 0
       if (landed || offscreen) {
         if (landed && p.kind === 'rain') this.splash(p.x, p.y, isWater(p.x, p.y))
@@ -112,8 +112,8 @@ export class WeatherFx {
     // Fireflies drift over open ground at night, blinking with a tiny light each.
     const n = Math.round(FIREFLIES * night * (1 - Math.min(1, w.rain + w.snow)))
     while (this.flies.length < n) {
-      const x = rnd(camX, camX + VIEW_W)
-      const y = rnd(camY, camY + VIEW_H)
+      const x = rnd(camX, camX + VIEW.w)
+      const y = rnd(camY, camY + VIEW.h)
       if (!isOpen(x, y)) break
       const s = new Sprite(Texture.WHITE)
       s.setSize(1, 1)
@@ -133,9 +133,9 @@ export class WeatherFx {
       const gone =
         i >= n ||
         f.x < camX - 60 ||
-        f.x > camX + VIEW_W + 60 ||
+        f.x > camX + VIEW.w + 60 ||
         f.y < camY - 60 ||
-        f.y > camY + VIEW_H + 60
+        f.y > camY + VIEW.h + 60
       if (gone) {
         f.s.destroy()
         return false
@@ -183,8 +183,8 @@ export class WeatherFx {
   /** New ground target in (or just above) the view; `anywhere` scatters heights for a full sky. */
   private respawn(p: Particle, camX: number, camY: number, anywhere: boolean) {
     const top = { rain: 220, snow: 160, ash: 160, veil: 0 }[p.kind]
-    p.x = camX - MARGIN + Math.random() * (VIEW_W + MARGIN * 2)
-    p.y = camY + Math.random() * (VIEW_H + top)
+    p.x = camX - MARGIN + Math.random() * (VIEW.w + MARGIN * 2)
+    p.y = camY + Math.random() * (VIEW.h + top)
     p.z = p.kind === 'veil' ? 0 : anywhere ? Math.random() * top : top * (0.8 + Math.random() * 0.2)
     p.vz = { rain: -430, snow: -32, ash: -40, veil: 22 }[p.kind] * (0.85 + Math.random() * 0.3)
   }

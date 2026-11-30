@@ -43,8 +43,10 @@ function press(a: Btn, down: boolean, e: PointerEvent) {
  * preview (claude.ai's artifact viewer) can be under 300; everything shrinks together.
  */
 const tc = ref(1)
-const resize = () =>
-  (tc.value = Math.min(1.2, Math.max(0.55, Math.min(innerHeight / 430, innerWidth / 820))))
+const resize = () => {
+  const [short, long] = [Math.min(innerWidth, innerHeight), Math.max(innerWidth, innerHeight)]
+  tc.value = Math.min(1.2, Math.max(0.55, Math.min(short / 430, long / 820)))
+}
 onMounted(() => {
   resize()
   window.addEventListener('resize', resize)

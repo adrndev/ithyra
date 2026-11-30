@@ -144,7 +144,7 @@ import {
 } from '@ithyra/shared'
 import { anims, characters, type AnimState, type CharKey } from './assets/manifest'
 import { getFrames } from './assets/textures'
-import { BORDER, VIEW_H, VIEW_W } from './constants'
+import { BORDER, VIEW } from './constants'
 import { Input } from './input'
 import { loadMap, type LoadedMap } from './map/loadMap'
 import { Fx } from './render/Fx'
@@ -375,8 +375,8 @@ export class Game {
   private sunShadows = new Graphics()
   /** Entities only, rendered each frame so the lighting pass knows what stands over water. */
   private mask = RenderTexture.create({
-    width: VIEW_W + BORDER * 2,
-    height: VIEW_H + BORDER * 2,
+    width: VIEW.w + BORDER * 2,
+    height: VIEW.h + BORDER * 2,
     scaleMode: 'nearest',
   })
   private lootKey = ''
@@ -455,8 +455,8 @@ export class Game {
   private autoDoing = ''
 
   async init(host: HTMLElement, mapUrl: string, onHud: (s: HudSnapshot) => void) {
-    const W = VIEW_W + BORDER * 2
-    const H = VIEW_H + BORDER * 2
+    const W = VIEW.w + BORDER * 2
+    const H = VIEW.h + BORDER * 2
     // Custom shaders are GLSL only, so force WebGL even where WebGPU exists.
     await this.app.init({
       width: W,
@@ -2324,16 +2324,16 @@ export class Game {
   private updateCamera(dt: number) {
     const { map } = this.level
     const p = this.views.get(this.sim.player.id)!.root.position
-    const tx = p.x - VIEW_W / 2
-    const ty = p.y - 12 - VIEW_H / 2 // center on the body, not the feet
+    const tx = p.x - VIEW.w / 2
+    const ty = p.y - 12 - VIEW.h / 2 // center on the body, not the feet
     if (Number.isNaN(this.camX)) [this.camX, this.camY] = [tx, ty] // first frame: snap
     const k = 1 - Math.exp(-10 * dt) // frame-rate independent smoothing
     this.camX += (tx - this.camX) * k
     this.camY += (ty - this.camY) * k
     const clamp = (v: number, size: number, view: number) =>
       size <= view ? (size - view) / 2 : Math.min(Math.max(v, 0), size - view)
-    this.camX = clamp(this.camX, map.width * map.tileSize, VIEW_W)
-    this.camY = clamp(this.camY, map.height * map.tileSize, VIEW_H)
+    this.camX = clamp(this.camX, map.width * map.tileSize, VIEW.w)
+    this.camY = clamp(this.camY, map.height * map.tileSize, VIEW.h)
 
     // Pixel-perfect world at integer camera; the leftover fraction shifts the upscaled canvas smoothly.
     const [sx, sy] = this.fx.shakeOffset()
@@ -2346,9 +2346,9 @@ export class Game {
 
     for (const c of this.level.chunks)
       c.container.visible =
-        c.x < ix + VIEW_W + BORDER &&
+        c.x < ix + VIEW.w + BORDER &&
         c.x + c.size > ix - BORDER &&
-        c.y < iy + VIEW_H + BORDER &&
+        c.y < iy + VIEW.h + BORDER &&
         c.y + c.size > iy - BORDER
   }
 
@@ -2358,8 +2358,8 @@ export class Game {
     const T = map.tileSize
     const x0 = Math.floor(this.camX / T)
     const y0 = Math.floor(this.camY / T)
-    for (let ty = y0; ty <= y0 + VIEW_H / T + 1; ty++)
-      for (let tx = x0; tx <= x0 + VIEW_W / T + 1; tx++)
+    for (let ty = y0; ty <= y0 + VIEW.h / T + 1; ty++)
+      for (let tx = x0; tx <= x0 + VIEW.w / T + 1; tx++)
         if (isSolid(map, tx, ty)) g.rect(tx * T, ty * T, T, T)
     g.stroke({ color: 0xff4040, width: 1, alpha: 0.6 })
     for (const { m, def, dead } of this.sim.units) {
@@ -2433,13 +2433,13 @@ export class Game {
         const ty = ev.main && !ev.main.dead ? ev.main.m.y : ev.y
         const sx = tx - this.camX
         const sy = ty - this.camY
-        const on = sx > 0 && sx < VIEW_W && sy > 0 && sy < VIEW_H
+        const on = sx > 0 && sx < VIEW.w && sy > 0 && sy < VIEW.h
         return {
           name: WORLD_EVENTS[ev.kind].name,
           goal: WORLD_EVENTS[ev.kind].goal,
           left: Math.max(0, Math.ceil(WORLD_EVENTS[ev.kind].time - ev.t)),
           wave: ev.kind === 'rift' ? ev.wave : 0,
-          dir: on ? null : Math.atan2(sy - VIEW_H / 2, sx - VIEW_W / 2),
+          dir: on ? null : Math.atan2(sy - VIEW.h / 2, sx - VIEW.w / 2),
         }
       })(),
       cooldowns: Object.fromEntries(
@@ -2465,18 +2465,39 @@ export class Game {
    * `scale` is CSS px per world px (fractional when devicePixelRatio isn't 1).
    */
   fit(width: number, height: number) {
+    if (!this.app.renderer) return // resize before init finished; fit runs again after
+    // Phones held upright get a tall view; the controls live in the space below it.
     const dpr = window.devicePixelRatio || 1
-    const fitK = Math.min((width * dpr) / VIEW_W, (height * dpr) / VIEW_H)
+    const portrait = height > width
+    if (portrait) {
+      // 270 world px across; as tall as fits above ~270 CSS px of thumb room for the controls.
+      const k = Math.max(1, Math.floor((width * dpr) / 270))
+      this.setView(270, Math.max(300, Math.min(480, Math.floor(((height - 270) * dpr) / k))))
+    } else this.setView(480, 270)
+    this.viewport.style.alignSelf = portrait ? 'start' : ''
+    const fitK = Math.min((width * dpr) / VIEW.w, (height * dpr) / VIEW.h)
     // Uneven nearest-neighbor steps shimmer while the camera scrolls (tablet "flicker"), so only
     // tiny embedded frames, where rounding down would waste a third of the space, fill fractionally.
     const k = dpr >= 2 && fitK < 3 ? Math.max(1, fitK) : Math.max(1, Math.floor(fitK))
     this.scale = k / dpr
     const s = this.scale
-    Object.assign(this.viewport.style, { width: `${VIEW_W * s}px`, height: `${VIEW_H * s}px` })
+    Object.assign(this.viewport.style, { width: `${VIEW.w * s}px`, height: `${VIEW.h * s}px` })
+    document.documentElement.style.setProperty('--view-h', `${VIEW.h * s}px`) // portrait controls sit below
     Object.assign(this.app.canvas.style, {
-      width: `${(VIEW_W + BORDER * 2) * s}px`,
-      height: `${(VIEW_H + BORDER * 2) * s}px`,
+      width: `${(VIEW.w + BORDER * 2) * s}px`,
+      height: `${(VIEW.h + BORDER * 2) * s}px`,
     })
+  }
+
+  /** Resizes the world view (orientation change): canvas, entity mask and filter area. */
+  private setView(w: number, h: number) {
+    if (VIEW.w === w && VIEW.h === h) return
+    Object.assign(VIEW, { w, h })
+    const [W, H] = [w + BORDER * 2, h + BORDER * 2]
+    this.app.renderer.resize(W, H)
+    this.mask.resize(W, H)
+    this.scene.filterArea = new Rectangle(0, 0, W, H)
+    this.camX = this.camY = NaN // re-centre on the player
   }
 
   destroy() {

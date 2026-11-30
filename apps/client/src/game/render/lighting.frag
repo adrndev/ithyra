@@ -1,4 +1,6 @@
 precision highp float;
+// Pixi declares undeclared samplers lowp; on phones that quantizes the shore-distance/mask data.
+precision highp sampler2D;
 // World lighting pass at low resolution: ambient + point lights with tile shadows, water.
 // Input texture = unlit world (albedo). Tile data: R = occluder, G = water.
 // Water field (per world pixel, from loadMap): R = px to shore (0 = land), G = px run to north shore.

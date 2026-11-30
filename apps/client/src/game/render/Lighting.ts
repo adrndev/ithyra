@@ -1,7 +1,7 @@
 import type { Filter, RenderTexture } from 'pixi.js'
 import { AdvancedBloomFilter } from 'pixi-filters'
 import { ambientAt, type GameMap, type MapLight } from '@ithyra/shared'
-import { VIEW_H, VIEW_W } from '../constants'
+import { BORDER, VIEW } from '../constants'
 import { createGradeFilter, createLightingFilter, MAX_LIGHTS } from './filters'
 import { QUALITY, type Quality } from './quality'
 
@@ -75,6 +75,7 @@ export class Lighting {
     const q = QUALITY[this.quality]
     const u = this.lighting.u
     const ambient = ambientOverride ?? ambientAt(timeOfDay)
+    u.uMaskSize.set([VIEW.w + BORDER * 2, VIEW.h + BORDER * 2]) // view turns with the phone
     u.uCam[0] = camX
     u.uCam[1] = camY
     u.uAmbient.set(ambient.color)
@@ -84,15 +85,15 @@ export class Lighting {
     u.uSaturation = ambient.saturation
 
     // Keep the lights touching the view, nearest to its center first.
-    const cx = camX + VIEW_W / 2
-    const cy = camY + VIEW_H / 2
+    const cx = camX + VIEW.w / 2
+    const cy = camY + VIEW.h / 2
     const visible = lights
       .filter(
         (l) =>
           l.x + l.radius > camX &&
-          l.x - l.radius < camX + VIEW_W &&
+          l.x - l.radius < camX + VIEW.w &&
           l.y + l.radius > camY &&
-          l.y - l.radius < camY + VIEW_H,
+          l.y - l.radius < camY + VIEW.h,
       )
       .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))
       .slice(0, Math.min(q.maxLights, MAX_LIGHTS))

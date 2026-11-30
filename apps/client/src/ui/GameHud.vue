@@ -230,6 +230,11 @@ const DOING: Record<string, string> = {
   transform: translateX(-50%);
   pointer-events: none;
 }
+.autoplay .px-banner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .autoplay img {
   width: 14px;
   height: 14px;
