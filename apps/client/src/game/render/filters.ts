@@ -1,5 +1,6 @@
 import {
   BufferImageSource,
+  RenderTexture,
   defaultFilterVert,
   Filter,
   GlProgram,
@@ -42,7 +43,8 @@ function waterTexture(map: GameMap, water: Uint8Array): Texture {
   return new Texture({ source })
 }
 
-export function createLightingFilter(map: GameMap, water: Uint8Array) {
+/** `mask`: entity layer rendered each frame (see Game.renderMask), canvas-sized. */
+export function createLightingFilter(map: GameMap, water: Uint8Array, mask: RenderTexture) {
   const uniforms = new UniformGroup({
     uCam: { value: new Float32Array(2), type: 'vec2<f32>' },
     uMapTiles: { value: new Float32Array([map.width, map.height]), type: 'vec2<f32>' },
@@ -61,6 +63,7 @@ export function createLightingFilter(map: GameMap, water: Uint8Array) {
     uFogColor: { value: new Float32Array([0.75, 0.78, 0.85]), type: 'vec3<f32>' },
     uWet: { value: 0, type: 'f32' },
     uRain: { value: 0, type: 'f32' },
+    uMaskSize: { value: new Float32Array([mask.width, mask.height]), type: 'vec2<f32>' },
   })
   const filter = new Filter({
     glProgram: GlProgram.from({
@@ -72,6 +75,7 @@ export function createLightingFilter(map: GameMap, water: Uint8Array) {
       lightingUniforms: uniforms,
       uTiles: tileTexture(map).source,
       uWater: waterTexture(map, water).source,
+      uMask: mask.source,
     },
   })
   return { filter, u: uniforms.uniforms }

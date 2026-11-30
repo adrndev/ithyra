@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { gameApi, useGameStore } from '../stores/game'
 import { useHudStore } from '../stores/hud'
 import { iconUrl } from './icons'
@@ -37,8 +37,20 @@ function press(a: Btn, down: boolean, e: PointerEvent) {
   held.value = s
 }
 
+/**
+ * Control scale from the space we get: a phone in landscape is ~400 px tall, but an embedded
+ * preview (claude.ai's artifact viewer) can be under 300; everything shrinks together.
+ */
+const tc = ref(1)
+const resize = () =>
+  (tc.value = Math.min(1.2, Math.max(0.55, Math.min(innerHeight / 430, innerWidth / 820))))
+onMounted(() => {
+  resize()
+  window.addEventListener('resize', resize)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', resize))
 // Floating joystick: appears where the thumb lands, knob clamps to the base radius.
-const R = 48
+const R0 = 48
 const stick = ref<{ x: number; y: number; kx: number; ky: number; id: number } | null>(null)
 function stickDown(e: PointerEvent) {
   e.preventDefault()
@@ -52,6 +64,7 @@ function stickMove(e: PointerEvent) {
   let dx = e.clientX - s.x
   let dy = e.clientY - s.y
   const d = Math.hypot(dx, dy)
+  const R = R0 * tc.value
   if (d > R) [dx, dy] = [(dx / d) * R, (dy / d) * R]
   s.kx = dx
   s.ky = dy
@@ -92,7 +105,7 @@ watch(panelOpen, (open) => {
 </script>
 
 <template>
-  <div v-if="hud.snap" class="touch">
+  <div v-if="hud.snap" class="touch" :style="{ '--tc': tc }">
     <div
       v-if="!panelOpen"
       class="stick-zone"
@@ -221,19 +234,19 @@ watch(panelOpen, (open) => {
 }
 .stick {
   position: fixed;
-  width: 120px;
-  height: 120px;
-  margin: -60px 0 0 -60px;
+  width: calc(120px * var(--tc));
+  height: calc(120px * var(--tc));
+  margin: calc(-60px * var(--tc)) 0 0 calc(-60px * var(--tc));
   display: grid;
   place-items: center;
-  background: var(--px-stick_base) center / 120px 120px no-repeat;
+  background: var(--px-stick_base) center / 100% 100% no-repeat;
   image-rendering: pixelated;
   opacity: 0.85;
 }
 .knob {
-  width: 56px;
-  height: 56px;
-  background: var(--px-stick_knob) center / 56px 56px no-repeat;
+  width: calc(56px * var(--tc));
+  height: calc(56px * var(--tc));
+  background: var(--px-stick_knob) center / 100% 100% no-repeat;
   image-rendering: pixelated;
 }
 .tb {
@@ -278,10 +291,12 @@ watch(panelOpen, (open) => {
 }
 .pad {
   position: absolute;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: 14px;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: 10px;
   width: 190px;
   height: 190px;
+  transform: scale(var(--tc));
+  transform-origin: bottom right;
 }
 .pad .big {
   right: 10px;
@@ -307,12 +322,16 @@ watch(panelOpen, (open) => {
   width: 48px;
   height: 48px;
 }
+/* Beside the pad (not above it): short screens have no room for a second row. */
 .context {
   position: absolute;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: 214px;
+  right: calc(max(10px, env(safe-area-inset-right)) + 196px * var(--tc));
+  bottom: 10px;
   display: flex;
+  flex-direction: column;
   gap: 6px;
+  transform: scale(var(--tc));
+  transform-origin: bottom right;
 }
 .context .tb {
   position: relative;
@@ -325,6 +344,8 @@ watch(panelOpen, (open) => {
   right: max(8px, env(safe-area-inset-right));
   display: flex;
   gap: 4px;
+  transform: scale(var(--tc));
+  transform-origin: top right;
 }
 .mbtn {
   width: 40px;

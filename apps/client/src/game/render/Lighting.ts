@@ -1,4 +1,4 @@
-import type { Filter } from 'pixi.js'
+import type { Filter, RenderTexture } from 'pixi.js'
 import { AdvancedBloomFilter } from 'pixi-filters'
 import { ambientAt, type GameMap, type MapLight } from '@ithyra/shared'
 import { VIEW_H, VIEW_W } from '../constants'
@@ -31,8 +31,8 @@ export class Lighting {
   quality: Quality = 'high'
   visibleLights = 0
 
-  constructor(map: GameMap, water: Uint8Array) {
-    this.lighting = createLightingFilter(map, water)
+  constructor(map: GameMap, water: Uint8Array, mask: RenderTexture) {
+    this.lighting = createLightingFilter(map, water, mask)
   }
 
   get filters(): Filter[] {

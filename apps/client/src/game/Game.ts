@@ -3,6 +3,7 @@ import {
   Container,
   Graphics,
   Rectangle,
+  RenderTexture,
   Sprite,
   Texture,
   TextureSource,
@@ -367,6 +368,12 @@ export class Game {
   private flashAgain = 0
   private windOff = 0
   private sunShadows = new Graphics()
+  /** Entities only, rendered each frame so the lighting pass knows what stands over water. */
+  private mask = RenderTexture.create({
+    width: VIEW_W + BORDER * 2,
+    height: VIEW_H + BORDER * 2,
+    scaleMode: 'nearest',
+  })
   private lootKey = ''
   /** Active overworld world event and the time until the next one. */
   event: WorldEvent | null = null
@@ -482,7 +489,7 @@ export class Game {
       right: '8px',
       top: '8px',
       imageRendering: 'pixelated',
-      width: '200px',
+      width: 'min(200px, 20%)', // small views (phones, embedded previews) keep most of the world
       background: '#120c18',
       pointerEvents: 'none',
     })
@@ -565,7 +572,7 @@ export class Game {
       this.weatherFx.layer,
     )
     const quality = this.lighting?.quality
-    this.lighting = new Lighting(map, this.level.water)
+    this.lighting = new Lighting(map, this.level.water, this.mask)
     if (quality) this.lighting.quality = quality
     this.scene.filters = this.lighting.filters
 
@@ -1857,6 +1864,7 @@ export class Game {
     }))
     const ix = Math.floor(this.camX)
     const iy = Math.floor(this.camY)
+    this.renderMask()
     this.lighting.aberration = this.fx.aberration
     this.lighting.setWorld(this.worldLook())
     this.lighting.update(
@@ -2109,6 +2117,14 @@ export class Game {
         flicker: true,
         haze: 1,
       }))
+  }
+
+  /** Renders just the entity layer (with the camera) into `mask`. */
+  private renderMask() {
+    const hide = [this.level.below, this.sunShadows, this.level.above, this.weatherFx.layer]
+    for (const c of hide) c.visible = false
+    this.app.renderer.render({ container: this.world, target: this.mask, clear: true })
+    for (const c of hide) c.visible = true
   }
 
   /** Night creatures and the Gilded Thief glow. */
@@ -2403,7 +2419,10 @@ export class Game {
    */
   fit(width: number, height: number) {
     const dpr = window.devicePixelRatio || 1
-    const k = Math.max(1, Math.floor(Math.min((width * dpr) / VIEW_W, (height * dpr) / VIEW_H)))
+    const fitK = Math.min((width * dpr) / VIEW_W, (height * dpr) / VIEW_H)
+    // At 2+ device pixels per CSS pixel, uneven nearest-neighbor steps are invisible, so fill
+    // the space instead of rounding down (3.7× → 3× wasted a fifth of a small phone frame).
+    const k = dpr >= 2 ? Math.max(1, fitK) : Math.max(1, Math.floor(fitK))
     this.scale = k / dpr
     const s = this.scale
     Object.assign(this.viewport.style, { width: `${VIEW_W * s}px`, height: `${VIEW_H * s}px` })

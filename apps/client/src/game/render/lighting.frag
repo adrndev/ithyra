@@ -8,6 +8,8 @@ out vec4 finalColor;
 uniform sampler2D uTexture;
 uniform sampler2D uTiles;
 uniform sampler2D uWater;
+uniform sampler2D uMask;  // entities drawn this frame (alpha): no water/puddle look on them
+uniform vec2 uMaskSize;   // canvas size in px
 uniform vec4 uInputSize;
 uniform vec4 uOutputFrame;
 
@@ -141,7 +143,9 @@ void main() {
   vec3 haze;
   vec3 light = lightAt(w, tile, here.r > 0.5, haze);
   vec2 mapPx = uMapTiles * uTileSize;
-  vec4 wf = (w.x < 0.0 || w.y < 0.0 || w.x >= mapPx.x || w.y >= mapPx.y)
+  // Pixels covered by a character/prop show the sprite, not the ground under it.
+  bool onSprite = texture(uMask, screen / uMaskSize).a > 0.5;
+  vec4 wf = onSprite || (w.x < 0.0 || w.y < 0.0 || w.x >= mapPx.x || w.y >= mapPx.y)
     ? vec4(0.0) : texture(uWater, w / mapPx);
   if (wf.r > 0.0) {
     float T = uTileSize;
@@ -171,7 +175,7 @@ void main() {
   }
 
   // Wet ground darkens; low spots collect puddles that mirror light (and ripple in the rain).
-  if (uWet > 0.0 && ground && wf.r == 0.0) {
+  if (uWet > 0.0 && ground && !onSprite && wf.r == 0.0) {
     col *= 1.0 - 0.14 * uWet;
     float pm = noise(w / 26.0 + 3.7) * 0.7 + noise(w / 7.0) * 0.3;
     float edge = 1.0 - 0.22 * uWet;

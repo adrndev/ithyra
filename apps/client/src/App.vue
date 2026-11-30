@@ -100,6 +100,28 @@ body.touch {
 body.touch .hud-desktop {
   display: none !important;
 }
+/* Phones: bars and minimap go top-left; thumbs own the bottom. */
+body.touch .actionbar {
+  top: 26px !important;
+  bottom: auto !important;
+  left: 6px !important;
+  transform: none !important;
+}
+body.touch .partyframes {
+  top: 112px !important;
+}
+body.touch .px-minimap {
+  top: 66px !important;
+  right: auto !important;
+  left: 6px !important;
+  width: 15% !important;
+  opacity: 0.8;
+}
+@media (max-height: 520px) {
+  body.touch .tracker {
+    display: none;
+  }
+}
 .rotate {
   position: fixed;
   inset: 30% 10% auto;

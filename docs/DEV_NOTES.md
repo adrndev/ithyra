@@ -4,6 +4,10 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-12-01 — Session 17: phone-frame layout + water draw order (user reports)
+- **Phone in claude.ai's artifact viewer** is a ~686×286 CSS px frame: controls now scale with the space (`--tc` in TouchControls), context buttons sit beside the pad, the action bar/minimap move top-left on touch, the quest tracker hides under 520 px tall, and at DPR ≥ 2 the world scales fractionally to fill the frame (integer device-pixel steps wasted a fifth of it). Test: 686×286 @3.5 touch viewport.
+- **Water over sprites:** the lighting pass tinted every pixel on a water tile, so a player on the south shore had their head "under water". `Game.renderMask` renders only the entity layer into a canvas-sized RenderTexture each frame; lighting.frag skips water/foam/puddles where `uMask` alpha > 0.5. Reflections still sample the full image (players reflect).
+
 ## 2026-12-01 — Session 16: phone support + Phase 11 (gathering, fishing, crafting, codex)
 - **Phone:** `ui/TouchControls.vue` (floating joystick on the left 45%, attack + 3 skills + dodge, interact/potion/tame, menu row). `Input.touchButton/stick` feed the same actions; touch auto-aims (`Game.autoAim`, nearest enemy ahead). `Game.fit` scales by whole *device* pixels (`scale` is CSS px per world px, fractional with DPR) → big crisp view on phones. `.ui` CSS zoom for small screens with `--vh` (zoom shrinks `100vh`). Controls hide while panels are open and release held buttons (a button removed mid-press never gets pointerup). Rotate prompt in portrait. Vite `base: './'` + `BASE_URL` map paths so the build runs from a sub-path.
 - **Gotcha:** an HTML comment between `v-if` siblings in App's root fragment mounted GameCanvas twice (two Game instances) after a state change. Single root element + `v-show` fixed it.
