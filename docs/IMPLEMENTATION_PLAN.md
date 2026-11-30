@@ -89,6 +89,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Complete pxl-generated HUD/UI kit + pixel fonts; HUD, inventory, character sheet, tooltips, banners, boss bar, minimap rebuilt on it (`docs/screenshots/ui-kit-*.png`)
 - [x] Dungeon rooms enlarged
 
+## Terrain blending ✅ (user request, between phases)
+- [x] Per-pixel terrain edge blending via tile `terrain` props (rounded corners, organic edges, variant blobs instead of a tile checkerboard)
+- [x] Per-pixel water field (rounded shores; depth, foam and reflections follow it)
+
 ## Phase 7 — Town hub, NPCs, quests, dialogue ✅
 - [x] Mossvale as the hub (test-field): 5 NPCs with roles (`shared/data/npcs.ts`), bounty board, stash, forge props; F to interact with prompt; "!"/"?" markers (red "!" for bounties)
 - [x] Quest engine (`shared/quests/quests.ts`): sequential objectives (kill [kind/elite], chests, depth, boss, talk), prerequisites, min level, progress text, turn-in rewards (xp, gold, item rarity) — tested

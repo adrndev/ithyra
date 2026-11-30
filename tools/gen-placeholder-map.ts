@@ -25,6 +25,17 @@ const tiles = [
 ] as const
 const collides = new Set(['wall', 'water', 'rock', 'cwall', 'ctop'])
 const rng = createRng('placeholder')
+// Blended terrains (docs/MAPS.md): group, edge roughness, rim shade where it meets another terrain.
+const terrain: Partial<Record<(typeof tiles)[number], [string, number, number?]>> = {
+  grass: ['grass', 0.18],
+  grass2: ['grass', 0.18],
+  flowers: ['grass', 0.18],
+  dirt: ['dirt', 0.22, 0.78],
+  stone: ['stone', 0.1, 0.8],
+  water: ['water', 0.05],
+  cfloor: ['crypt', 0.1],
+  cfloor2: ['crypt', 0.1],
+}
 
 // --- tileset image ---
 const W = COLS * T
@@ -148,6 +159,15 @@ writeFileSync(
       properties: [
         ...(collides.has(n) ? [{ name: 'collides', type: 'bool', value: true }] : []),
         ...(n === 'water' ? [{ name: 'water', type: 'bool', value: true }] : []),
+        ...(terrain[n]
+          ? [
+              { name: 'terrain', type: 'string', value: terrain[n][0] },
+              { name: 'terrain_rough', type: 'float', value: terrain[n][1] },
+              ...(terrain[n][2]
+                ? [{ name: 'terrain_edge', type: 'float', value: terrain[n][2] }]
+                : []),
+            ]
+          : []),
         ...(n === 'torch'
           ? [
               { name: 'light', type: 'color', value: '#ffffa050' },

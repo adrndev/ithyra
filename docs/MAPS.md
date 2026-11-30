@@ -25,6 +25,13 @@ Characters collide with a small box at their feet (10×6 px), so they can overla
 ## Water
 Tileset tile property **`water = true`**: the tile renders as animated water (depth tint, shore foam, sparkles, and reflections of whatever stands on the shore *above* it). Water lets light through. Add `collides = true` too if it should block walking (deep water).
 
+## Terrain blending
+Tileset tile property **`terrain`** (string) opts a tile into per-pixel edge blending on non-`above` layers. Tiles with the same name are one terrain (e.g. `grass` for grass, grass2, flowers); variants blend into each other as soft blobs, different terrains meet in rounded, organic edges (straight edges stay on the tile seam, corners round off over ~1.5 tiles). Tiles without `terrain` (walls, rocks, props) keep hard edges and don't bleed into neighbors.
+- `terrain_rough` (float, default 0.15): edge wobble. ~0.2 for grass/dirt, ~0.05 for smooth shorelines.
+- `terrain_edge` (float, default 1): brightness of this terrain's 1px rim where it meets another (e.g. 0.78 darkens a dirt path's border).
+- Water tiles should also have `terrain` (e.g. `water`) so shores round off; the water shader follows the blended shape. Collision stays per tile.
+- The layer is baked once on map load (≈0.1–0.4 s for big maps).
+
 ## Lights
 - **On tiles** (torches, braziers, crystals): tileset tile property **`light`** (type *color*) makes every placed copy emit light from the tile center. Optional: `light_radius` (px, default 96), `light_intensity` (default 1), `light_flicker` (bool, default true).
 - **Free-placed:** point object of class **`light`** with optional properties `color` (color), `radius`, `intensity`, `flicker`.

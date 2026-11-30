@@ -1,11 +1,13 @@
 precision highp float;
 // World lighting pass at low resolution: ambient + point lights with tile shadows, water.
 // Input texture = unlit world (albedo). Tile data: R = occluder, G = water.
+// Water field (per world pixel, from loadMap): R = px to shore (0 = land), G = px run to north shore.
 in vec2 vTextureCoord;
 out vec4 finalColor;
 
 uniform sampler2D uTexture;
 uniform sampler2D uTiles;
+uniform sampler2D uWater;
 uniform vec4 uInputSize;
 uniform vec4 uOutputFrame;
 
@@ -109,19 +111,14 @@ void main() {
   vec4 here = tileAt(tile);
   vec3 haze;
   vec3 light = lightAt(w, tile, here.r > 0.5, haze);
-  if (here.g > 0.5) {
+  vec2 mapPx = uMapTiles * uTileSize;
+  vec4 wf = (w.x < 0.0 || w.y < 0.0 || w.x >= mapPx.x || w.y >= mapPx.y)
+    ? vec4(0.0) : texture(uWater, w / mapPx);
+  if (wf.r > 0.0) {
     float T = uTileSize;
-    vec2 inTile = w - tile * T;
-    // Distance in px to the shore in each direction (tile-resolution scan).
-    float up = 1e3, down = 1e3, left = 1e3, right = 1e3;
-    for (int k = 1; k <= 6; k++) {
-      float fk = float(k);
-      if (up > 999.0 && tileAt(tile + vec2(0, -fk)).g < 0.5) up = inTile.y + (fk - 1.0) * T;
-      if (down > 999.0 && tileAt(tile + vec2(0, fk)).g < 0.5) down = T - inTile.y + (fk - 1.0) * T;
-      if (left > 999.0 && tileAt(tile + vec2(-fk, 0)).g < 0.5) left = inTile.x + (fk - 1.0) * T;
-      if (right > 999.0 && tileAt(tile + vec2(fk, 0)).g < 0.5) right = T - inTile.x + (fk - 1.0) * T;
-    }
-    float shore = min(min(up, down), min(left, right));
+    // Rounded shoreline: exact per-pixel distances, so depth and foam follow the blended shape.
+    float shore = wf.r * 255.0 - 0.5;
+    float up = wf.g > 0.99 ? 1e3 : wf.g * 255.0 - 0.5;
     float depth = clamp(shore / (3.0 * T), 0.0, 1.0);
     col = mix(col, mix(vec3(0.22, 0.52, 0.58), vec3(0.04, 0.14, 0.3), depth), 0.8);
 

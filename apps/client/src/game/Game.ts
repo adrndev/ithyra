@@ -358,7 +358,7 @@ export class Game {
     this.level.above.zIndex = 2
     this.world.addChild(this.level.below, this.entityLayer, this.level.above)
     const quality = this.lighting?.quality
-    this.lighting = new Lighting(map)
+    this.lighting = new Lighting(map, this.level.water)
     if (quality) this.lighting.quality = quality
     this.scene.filters = this.lighting.filters
 

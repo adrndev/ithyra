@@ -4,6 +4,12 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 11: terrain blending + rounded water (user request)
+- `apps/client/src/game/map/terrain.ts`: ground layers with `terrain` tiles are baked per pixel at load. Per pixel: cubic B-spline (5×5 tiles) weight per neighbor gid → pick terrain (value-noise wobble scaled by `terrain_rough`, skipped when one side clearly wins) → pick variant within it (noise + own-tile bonus `OWN` so lone flower tiles survive). Kernel is separable per gid (`rows`) for speed; 1px rim pass for `terrain_edge`.
+- Water: the shader no longer scans tiles. loadMap builds a per-pixel water mask (blended result) → `waterField` (exact EDT, Felzenszwalb) → texture `uWater`: R = px to shore, G = px run to north shore (reflection mirror line). Depth, foam and reflections now follow the rounded shoreline.
+- Perf: ~300 ms for a 100×76 dungeon in node, overworld ~100 ms. `shortcut:` runs on the main thread at load; move to a worker if maps grow.
+- Gotcha: collision is still per tile, so rounded water corners leave a few walk-blocked grass pixels (and vice versa). Fine at this scale.
+
 ## 2026-11-30 — Session 10: Phase 7 done (town, quests, dialogue, vendors)
 - Quest state lives in `Character.quests`; defs = `QUESTS` + today's `char.bounties.list` (`Game.questDefs`). Game feeds events: kill (with elite), chest (not mimic), depth on entering a floor, boss, talk (dialogue open).
 - Dialogue is data + quest state (no branching graph yet). NPC ids = map object names.

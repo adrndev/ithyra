@@ -48,6 +48,6 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 
 ## Current status
 
-- **Phase 7 done** (town hub, NPC dialogue, quests + bounties, vendor/forge/stash, journal). Phase 6 done. **Phase 5 (backend) blocked** on a reachable MongoDB. Next: Phase 8 (companions) or Phase 5 once a DB is available.
+- **Phase 7 done** (town hub, NPC dialogue, quests + bounties, vendor/forge/stash, journal). Terrain blending done (tile `terrain` props, see MAPS.md). Phase 6 done. **Phase 5 (backend) blocked** on a reachable MongoDB. Next: Phase 8 (companions) or Phase 5 once a DB is available.
 - Mongo is not reachable in the cloud container (no Docker daemon, mongodb downloads blocked); server runs with `db: down`.
 - Sprite specs: 16×16 tiles, 32×32 characters, 4 directions (details still open in `docs/ASSETS.md`).

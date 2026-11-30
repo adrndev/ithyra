@@ -19,8 +19,8 @@ export class Lighting {
   quality: Quality = 'high'
   visibleLights = 0
 
-  constructor(map: GameMap) {
-    this.lighting = createLightingFilter(map)
+  constructor(map: GameMap, water: Uint8Array) {
+    this.lighting = createLightingFilter(map, water)
   }
 
   get filters(): Filter[] {

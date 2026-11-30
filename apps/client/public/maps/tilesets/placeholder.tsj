@@ -16,22 +16,76 @@
   {
    "id": 0,
    "type": "grass",
-   "properties": []
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "grass"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.18
+    }
+   ]
   },
   {
    "id": 1,
    "type": "grass2",
-   "properties": []
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "grass"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.18
+    }
+   ]
   },
   {
    "id": 2,
    "type": "dirt",
-   "properties": []
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "dirt"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.22
+    },
+    {
+     "name": "terrain_edge",
+     "type": "float",
+     "value": 0.78
+    }
+   ]
   },
   {
    "id": 3,
    "type": "stone",
-   "properties": []
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "stone"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.1
+    },
+    {
+     "name": "terrain_edge",
+     "type": "float",
+     "value": 0.8
+    }
+   ]
   },
   {
    "id": 4,
@@ -57,6 +111,16 @@
      "name": "water",
      "type": "bool",
      "value": true
+    },
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "water"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.05
     }
    ]
   },
@@ -74,7 +138,18 @@
   {
    "id": 7,
    "type": "flowers",
-   "properties": []
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "grass"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.18
+    }
+   ]
   },
   {
    "id": 8,
@@ -100,12 +175,34 @@
   {
    "id": 9,
    "type": "cfloor",
-   "properties": []
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "crypt"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.1
+    }
+   ]
   },
   {
    "id": 10,
    "type": "cfloor2",
-   "properties": []
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "crypt"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.1
+    }
+   ]
   },
   {
    "id": 11,

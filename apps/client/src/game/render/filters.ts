@@ -29,7 +29,19 @@ function tileTexture(map: GameMap): Texture {
   return new Texture({ source })
 }
 
-export function createLightingFilter(map: GameMap) {
+/** Per world pixel water field from loadMap: R = shore distance, G = run to the north shore. */
+function waterTexture(map: GameMap, water: Uint8Array): Texture {
+  const T = map.tileSize
+  const source = new BufferImageSource({
+    resource: water,
+    width: map.width * T,
+    height: map.height * T,
+    scaleMode: 'nearest',
+  })
+  return new Texture({ source })
+}
+
+export function createLightingFilter(map: GameMap, water: Uint8Array) {
   const uniforms = new UniformGroup({
     uCam: { value: new Float32Array(2), type: 'vec2<f32>' },
     uMapTiles: { value: new Float32Array([map.width, map.height]), type: 'vec2<f32>' },
@@ -48,7 +60,11 @@ export function createLightingFilter(map: GameMap) {
       fragment: lightingFrag,
       name: 'lighting',
     }),
-    resources: { lightingUniforms: uniforms, uTiles: tileTexture(map).source },
+    resources: {
+      lightingUniforms: uniforms,
+      uTiles: tileTexture(map).source,
+      uWater: waterTexture(map, water).source,
+    },
   })
   return { filter, u: uniforms.uniforms }
 }
