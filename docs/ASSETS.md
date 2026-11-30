@@ -26,4 +26,4 @@ The user owns spritesheets and will provide them later. Until then the game runs
 - **UI:** 9-slice panels, buttons, slot frames, orbs, bars, cursor, pixel font.
 
 ## Placeholders
-`tools/placeholder-gen` generates PNG sheets: colored silhouettes with direction arrows and frame numbers, tiles as flat-color blocks with edge shading, so lighting/water/shadows are testable before real art.
+Generated at runtime: each manifest entry has `{ w, h, color }` and `apps/client/src/game/assets/textures.ts` draws a shaded block for it. When real sheets arrive, entries get a sheet/frame source and `getTexture()` loads that instead; callers don't change.

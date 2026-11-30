@@ -71,8 +71,7 @@ ithyra/
         world/               # time of day, weather state machine
         schemas/             # zod schemas & DTO types
   tools/
-    placeholder-gen/         # script to create placeholder spritesheets
-    content-validate/        # validate JSON data against schemas
+    content-validate/        # validate JSON data against schemas (later)
 ```
 
 ## 3. Game loop
@@ -107,7 +106,7 @@ Pass order per frame:
 ## 5. Assets & placeholder strategy
 
 - **Asset manifest** (`client/src/game/assets/manifest.ts`): logical keys → `{ sheet, frame grid, animations }`. Game code only references logical keys (e.g. `player.warden.walk.down`). Swapping in the user's spritesheets = editing the manifest + dropping files.
-- **Placeholder generator** (`tools/placeholder-gen`) produces colored-shape spritesheets with the same frame layout, so everything works before real art.
+- **Placeholders** are drawn at runtime from manifest entries (`{ w, h, color }`), so everything works before real art.
 - Assumptions to confirm with user: tile size 16×16, character frames 16×24 or 32×32, 4- or 8-direction, animation frame counts. See `docs/ASSETS.md`.
 
 ## 6. Content as data

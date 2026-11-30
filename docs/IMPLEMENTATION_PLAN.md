@@ -8,15 +8,16 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 
 ---
 
-## Phase 0 — Project foundation
-- [ ] pnpm monorepo: `apps/client`, `apps/server`, `packages/shared`; root tsconfig (strict, project refs), ESLint, Prettier, Vitest
-- [ ] Vite + Vue 3 + Pinia client skeleton; PixiJS v8 mounted in a `<GameCanvas>` component; Vue UI overlay layer
-- [ ] Express server skeleton (health route, error middleware, config via env, zod request validation)
-- [ ] docker-compose with MongoDB; Mongoose connection
-- [ ] `shared`: seeded RNG (sfc32 + stream splitting), math utils (vec2, rect), lint rule banning `Math.random` in shared
-- [ ] Placeholder generator script → `apps/client/public/assets/placeholder/*.png` + manifest
-- [ ] Root scripts: `pnpm dev` (client + server concurrently), `pnpm test`, `pnpm build`, `pnpm lint`
-- **DoD:** `pnpm dev` shows a Pixi canvas with a placeholder sprite and a Vue HUD label; server `/api/health` ok; tests pass.
+## Phase 0 — Project foundation ✅
+- [x] pnpm monorepo: `apps/client`, `apps/server`, `packages/shared`; shared strict `tsconfig.base.json`, ESLint (flat), Prettier, Vitest
+- [x] Vite + Vue 3 + Pinia client; PixiJS v8 mounted in `<GameCanvas>`; Vue HUD overlay; 480×270 world with CSS integer upscale
+- [x] Express 5 skeleton (`/api/health` with db status, JSON 404, safe error handler), env via `--env-file`
+- [x] docker-compose with MongoDB; Mongoose connect (server keeps running if db is down)
+- [x] `shared`: seeded RNG (sfc32 + cyrb128, order-independent `fork()`), ESLint rule banning `Math.random` in shared
+- [x] Placeholders: generated at runtime from `manifest.ts` (no PNG generator needed)
+- [x] Root scripts: `pnpm dev`, `pnpm test`, `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm format`
+- Deferred (not needed yet): vec2/rect utils → Phase 1; zod request validation → Phase 5 (first real input); TS project refs.
+- **DoD:** met — see `docs/screenshots/phase0.png`.
 
 ## Phase 1 — Core engine: loop, tilemap, movement, camera
 - [ ] Fixed-step loop with interpolation; pause; debug overlay (FPS, entity count, toggles)
