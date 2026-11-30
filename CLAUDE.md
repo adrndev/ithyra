@@ -1,0 +1,40 @@
+# CLAUDE.md — Ithyra
+
+2D top-down pixel-art action RPG for the browser (online). Grindy loot + leveling + companions + procedural dungeons, with eye-catching lighting, 2D shadows, reflective water, weather, day/night and post-processing.
+
+## Read first
+- `docs/GDD.md` — game design (what we build)
+- `docs/TECH_DESIGN.md` — architecture & rendering pipeline (how)
+- `docs/IMPLEMENTATION_PLAN.md` — phased checklist (what's next) ← **source of truth for progress**
+- `docs/DEV_NOTES.md` — running log of decisions & gotchas (append at the top each session)
+- `docs/ASSETS.md` — sprite/placeholder strategy and open questions about the user's spritesheets
+
+## Stack
+TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · PixiJS v8 + custom GLSL (game rendering) · Node.js + Express (REST) · ws (realtime, later) · MongoDB + Mongoose · zod · Vitest · Playwright.
+
+## Layout
+`apps/client` (Vue + Pixi), `apps/server` (Express + Mongo), `packages/shared` (deterministic game logic, data, schemas), `tools/` (placeholder generator, content validator).
+
+## Conventions
+- **Shared logic is pure:** no DOM/Pixi/Node APIs in `packages/shared`. No `Math.random()` there — use `shared/rng` seeded streams.
+- **Content is data:** items, affixes, monsters, loot tables, quests, dialogue, biomes live in JSON under `packages/shared/src/data`, validated by zod schemas. No balance numbers hardcoded in systems; formulas live in `shared/balance`.
+- **Server is authoritative** for loot, gold, XP and anything economic. Client only requests; never trust client-sent items/stats.
+- **Assets via logical keys** in `apps/client/src/game/assets/manifest.ts`. Placeholders now; user's spritesheets later.
+- **Pixel-perfect:** render the world at 480×270 into render textures, nearest-neighbor integer upscale. Snap sprite positions to whole pixels at render time.
+- Vue must not deep-reactive-wrap game objects (use `markRaw`/`shallowRef`, push snapshots to Pinia).
+- Tests for every shared-logic module (Vitest). Run `pnpm test` and `pnpm lint` before committing.
+- Small, focused commits per checklist group.
+
+## Workflow for each session
+1. Read `IMPLEMENTATION_PLAN.md` and the top of `DEV_NOTES.md`.
+2. Pick the next unchecked items of the current phase.
+3. Implement + test; verify visually (Playwright screenshot) for rendering work.
+4. Tick boxes in the plan, add a DEV_NOTES entry, update **Current status** below, commit & push.
+
+## Commands (after Phase 0)
+- `pnpm install` · `pnpm dev` (client :5173 + server :3000) · `pnpm test` · `pnpm lint` · `pnpm build`
+- `docker compose up -d mongo` for the database.
+
+## Current status
+- **Phase:** Planning complete. Next: **Phase 0 — Project foundation**.
+- **Open questions:** what the "ponytail plugin" is (not found in plugin catalog); spritesheet specs (see `docs/ASSETS.md`).
