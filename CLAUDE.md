@@ -25,6 +25,7 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 - **Shared logic is pure:** no DOM/Pixi/Node APIs in `packages/shared`. No `Math.random()` there — use `shared/rng` seeded streams.
 - **Content is data:** skills, units (and later items, affixes, loot tables, quests, dialogue, biomes) live in typed modules under `packages/shared/src/data` (JSON + zod only where non-code authoring is needed). No balance numbers hardcoded in systems; formulas live in `shared/balance`.
 - **Server is authoritative** for loot, gold, XP and anything economic. Client only requests; never trust client-sent items/stats.
+- **UI pixel art = pxl skill** (`.claude/skills/pxl-pixel-art`, user requirement): sources in `art/*.px.js`, `pnpm art` builds sheets into `apps/client/public/assets/ui/`; loaded by `apps/client/src/ui/icons.ts`. Always look at the pxl previews before using new art.
 - **Assets via logical keys** in `apps/client/src/game/assets/manifest.ts`. Placeholders now; user's spritesheets later.
 - **Shaders:** GLSL in `apps/client/src/game/render/*.frag`, start with `precision highp float;`, imported with `?raw`.
 - **Pixel-perfect:** render the world at 480×270 into render textures, nearest-neighbor integer upscale. Snap sprite positions to whole pixels at render time.

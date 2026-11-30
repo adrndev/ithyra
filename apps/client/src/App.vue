@@ -5,6 +5,7 @@ import InventoryPanel from './ui/InventoryPanel.vue'
 import CharacterPanel from './ui/CharacterPanel.vue'
 import { useHudStore } from './stores/hud'
 import { useGameStore } from './stores/game'
+import { iconUrl } from './ui/icons'
 
 const hud = useHudStore()
 const store = useGameStore()
@@ -56,14 +57,14 @@ const short: Record<string, string> = {
       >
         <div class="cd" :style="{ height: `${cd * 100}%` }" />
         <span class="key">{{ keys[id] }}</span>
-        <span class="name">{{ short[id] }}</span>
+        <img class="icon" :src="iconUrl(`skill_${id}`)" :alt="short[id]" />
       </div>
     </div>
     <div class="skill potion" :class="{ ready: hud.snap.potions > 0 && hud.snap.potionCd === 0 }">
       <div class="cd" :style="{ height: `${hud.snap.potionCd * 100}%` }" />
       <span class="key">1</span>
       <span class="count">{{ hud.snap.potions }}</span>
-      <span class="name">potion</span>
+      <img class="icon" :src="iconUrl('potion')" alt="potion" />
     </div>
     <div class="info">
       <div>Lv {{ hud.snap.level }}</div>
@@ -195,12 +196,29 @@ body,
   position: relative;
   width: 44px;
   height: 44px;
-  background: #1a1420;
-  border: 2px solid #3a2a40;
+  border: 2px solid #1b1420;
+  background: #1e1828;
   overflow: hidden;
 }
+.skill .icon {
+  position: absolute;
+  inset: 0;
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
 .skill.ready {
-  border-color: #c8a060;
+  border-color: #c89020;
+}
+.skill.potion .icon {
+  inset: 4px;
+  width: 32px;
+  height: 32px;
+}
+.skill .cd,
+.skill .key,
+.skill .count {
+  z-index: 1;
 }
 .skill .cd {
   position: absolute;

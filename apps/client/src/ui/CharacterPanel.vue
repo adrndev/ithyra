@@ -92,8 +92,9 @@ const rows = computed(() => [
   top: 60px;
   width: 300px;
   padding: 10px;
-  background: rgba(16, 12, 20, 0.94);
-  border: 2px solid #4a3a2a;
+  border: 16px solid transparent;
+  border-image: var(--frame-panel) 8 fill / 16px stretch;
+  image-rendering: pixelated;
   color: #e8e0c8;
   font: 12px monospace;
 }

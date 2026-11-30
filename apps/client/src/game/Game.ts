@@ -55,7 +55,7 @@ import { loadMap, type LoadedMap } from './map/loadMap'
 import { Fx } from './render/Fx'
 import { Lighting } from './render/Lighting'
 import { QUALITY, type Quality } from './render/quality'
-import { itemIconCanvas } from '../ui/itemIcon'
+import { iconCanvas } from '../ui/icons'
 
 TextureSource.defaultOptions.scaleMode = 'nearest'
 
@@ -96,29 +96,6 @@ function beamTexture(): Texture {
     g.fillRect(0, y, 3, 1)
     g.fillStyle = `rgba(255,255,255,${a * 0.8})`
     g.fillRect(1, y, 1, 1)
-  }
-  return Texture.from(c)
-}
-
-function pickupTexture(kind: 'gold' | 'potion'): Texture {
-  const c = document.createElement('canvas')
-  c.width = c.height = 8
-  const g = c.getContext('2d')!
-  if (kind === 'gold') {
-    g.fillStyle = '#8a6010'
-    g.fillRect(1, 4, 6, 3)
-    g.fillStyle = '#ffd34a'
-    g.fillRect(1, 3, 3, 3)
-    g.fillRect(4, 4, 3, 2)
-    g.fillStyle = '#fff4b0'
-    g.fillRect(2, 3, 1, 1)
-  } else {
-    g.fillStyle = '#d8d0c0'
-    g.fillRect(3, 0, 2, 2)
-    g.fillStyle = '#c02030'
-    g.fillRect(2, 2, 4, 5)
-    g.fillStyle = '#ff6070'
-    g.fillRect(3, 3, 1, 2)
   }
   return Texture.from(c)
 }
@@ -731,11 +708,11 @@ export class Game {
     const loot = d.loot
     const tex =
       loot.kind === 'item'
-        ? Texture.from(itemIconCanvas(loot.item.base, loot.item.rarity))
-        : pickupTexture(loot.kind)
+        ? Texture.from(iconCanvas(loot.item.base))
+        : Texture.from(iconCanvas(loot.kind))
     const sprite = new Sprite(tex)
     sprite.anchor.set(0.5, 1)
-    if (loot.kind === 'item') sprite.scale.set(0.75)
+    sprite.scale.set(loot.kind === 'item' ? 0.75 : 0.6)
     this.entityLayer.addChild(sprite)
     let beam: Sprite | null = null
     let label: HTMLDivElement | null = null

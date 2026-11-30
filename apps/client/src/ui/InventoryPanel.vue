@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { RARITIES, type EquipSlot, type Item, type ItemLoc, type Rarity } from '@ithyra/shared'
 import { gameApi, useGameStore } from '../stores/game'
-import { itemIconUrl } from './itemIcon'
+import { iconUrl } from './icons'
 import { rarityColor, statDiff, type Line } from './itemText'
 import ItemTooltip from './ItemTooltip.vue'
 
@@ -89,7 +89,9 @@ const setFilter = () => gameApi().setLootFilter(filter.value)
         :key="s"
         class="cell"
         :class="{ filled: char.equipment[s] }"
-        :style="char.equipment[s] ? { borderColor: rarityColor(char.equipment[s]!) } : {}"
+        :style="
+          char.equipment[s] ? { outline: `2px solid ${rarityColor(char.equipment[s]!)}` } : {}
+        "
         :draggable="!!char.equipment[s]"
         @dragstart="drag($event, { equip: s })"
         @dragover.prevent
@@ -99,11 +101,7 @@ const setFilter = () => gameApi().setLootFilter(filter.value)
         @dblclick="useSlot(s)"
         @contextmenu.prevent="useSlot(s)"
       >
-        <img
-          v-if="char.equipment[s]"
-          :src="itemIconUrl(char.equipment[s]!.base, char.equipment[s]!.rarity)"
-          alt=""
-        />
+        <img v-if="char.equipment[s]" :src="iconUrl(char.equipment[s]!.base)" alt="" />
         <span v-else class="slot-label">{{ SLOT_LABEL[s] }}</span>
       </div>
     </div>
@@ -112,7 +110,7 @@ const setFilter = () => gameApi().setLootFilter(filter.value)
         v-for="(it, i) in char.bag"
         :key="i"
         class="cell"
-        :style="it ? { borderColor: rarityColor(it) } : {}"
+        :style="it ? { outline: `2px solid ${rarityColor(it)}` } : {}"
         :draggable="!!it"
         @dragstart="drag($event, { bag: i })"
         @dragover.prevent
@@ -122,7 +120,7 @@ const setFilter = () => gameApi().setLootFilter(filter.value)
         @dblclick="useBag(i)"
         @contextmenu.prevent="useBag(i)"
       >
-        <img v-if="it" :src="itemIconUrl(it.base, it.rarity)" :alt="it.name" />
+        <img v-if="it" :src="iconUrl(it.base)" :alt="it.name" />
       </div>
     </div>
     <footer>
@@ -146,11 +144,13 @@ const setFilter = () => gameApi().setLootFilter(filter.value)
 .panel {
   position: fixed;
   right: 12px;
-  top: 60px;
-  width: 372px;
-  padding: 10px;
-  background: rgba(16, 12, 20, 0.94);
-  border: 2px solid #4a3a2a;
+  top: 44px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding: 4px;
+  border: 16px solid transparent;
+  border-image: var(--frame-panel) 8 fill / 16px stretch;
+  image-rendering: pixelated;
   color: #e8e0c8;
   font: 12px monospace;
 }
@@ -170,28 +170,27 @@ header button {
 }
 .doll {
   display: grid;
-  grid-template-columns: repeat(3, 44px);
-  gap: 4px;
+  grid-template-columns: repeat(3, 48px);
+  gap: 2px;
   justify-content: center;
   margin-bottom: 10px;
 }
 .bag {
   display: grid;
-  grid-template-columns: repeat(8, 40px);
-  gap: 4px;
+  grid-template-columns: repeat(8, 48px);
+  gap: 2px;
 }
 .cell {
   position: relative;
-  width: 40px;
-  height: 40px;
-  background: #1c1622;
-  border: 2px solid #3a2e44;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  outline-offset: -2px;
+  border: 8px solid transparent;
+  border-image: var(--frame-slot) 4 fill / 8px stretch;
+  image-rendering: pixelated;
   display: grid;
   place-items: center;
-}
-.doll .cell {
-  width: 44px;
-  height: 44px;
 }
 .cell img {
   width: 32px;

@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { Game } from '../game/Game'
 import { useHudStore } from '../stores/hud'
 import { setGame, useGameStore } from '../stores/game'
+import { loadIcons } from './icons'
 
 const host = useTemplateRef<HTMLDivElement>('host')
 const hud = useHudStore()
@@ -26,8 +27,8 @@ let ready: Promise<void> | undefined
 const fit = () => game.fit(window.innerWidth, window.innerHeight)
 
 onMounted(() => {
-  ready = game
-    .init(host.value!, '/maps/test-field.tmj', (s) => (hud.snap = s))
+  ready = loadIcons()
+    .then(() => game.init(host.value!, '/maps/test-field.tmj', (s) => (hud.snap = s)))
     .then(fit)
     .catch((err: Error) => console.error('[game] failed to start:', err))
   window.addEventListener('resize', fit)

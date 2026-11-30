@@ -4,6 +4,13 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Pixel UI art with pxl (user request)
+- User asked to use **github.com/crsolver/claude-pxl** for UI pixel graphics (item/skill icons etc.). Vendored as project skill `.claude/skills/pxl-pixel-art` (MIT). It's a pixel-art-as-code DSL → PNG sheets + TexturePacker JSON.
+- Source: `art/ui.px.js` (21 item icons via `icon()` helper that centers outlined art in 16×16, recolor `variant()`s, 4 skill tiles 20×20, potion, gold, 9-slice `panel`/`slot` frames). Build: `pnpm art` → `apps/client/public/assets/ui/{items,skills,frames}.{png,json}`.
+- Client: `ui/icons.ts` loads sheets before the game starts, cuts per-icon canvases/data URLs, sets CSS vars `--frame-panel`/`--frame-slot` for `border-image` (scale 2: slice 8 → 16px, slice 4 → 8px).
+- Iterated by reading pxl previews: axe looked like a flag/spoon, caps like headphones, vest like a cat face, slash icon like a moon → redrawn. In-game: border-image fill hides inset box-shadow → rarity uses `outline`; slot borders shrank icons → 48px cells for exact 2× icons.
+- New art workflow: edit `art/*.px.js` → `node .claude/skills/pxl-pixel-art/bin/pxl.js build art/ui.px.js --out <scratch> --only a,b` → read `_preview/*.png` → `pnpm art`.
+
 ## 2026-11-30 — Session 7: Phase 4 done (items & progression) + light falloff
 - Character state lives in `Game.char` (shared `Character`), cloned into Pinia (`stores/game.ts`) on change; UI calls `gameApi()` methods. Sim player gets `computeStats(char)` via `setPlayerStats`.
 - `Unit.stats: CombatStats` replaced `def.stats` everywhere (enemies scale by spawn `level`).

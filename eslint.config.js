@@ -4,7 +4,7 @@ import vue from 'eslint-plugin-vue'
 import globals from 'globals'
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', '.claude/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...vue.configs['flat/recommended'],
@@ -19,6 +19,11 @@ export default tseslint.config(
       'vue/singleline-html-element-content-newline': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
+  },
+  {
+    // pxl art sources run with the DSL (pal, sprite, rect, ...) as globals.
+    files: ['art/**/*.js'],
+    rules: { 'no-undef': 'off' },
   },
   {
     // Dev scripts use the globally preinstalled Playwright, which only resolves via require().
