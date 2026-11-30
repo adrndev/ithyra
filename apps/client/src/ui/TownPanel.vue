@@ -42,6 +42,7 @@ const TITLES = {
   smith: "Brunhild's Forge",
   stash: 'Stash',
   companions: 'Companions',
+  craft: 'Crafting', // shown by CraftPanel, never here
 }
 const stock = computed(() => {
   void store.char // re-read when the character (gold, bag) changes
