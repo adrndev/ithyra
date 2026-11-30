@@ -21,6 +21,11 @@ export default tseslint.config(
     },
   },
   {
+    // Dev scripts use the globally preinstalled Playwright, which only resolves via require().
+    files: ['tools/**/*.cjs'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     // Shared game logic must be deterministic: randomness only via shared/rng seeded streams.
     files: ['packages/shared/**/*.ts'],
     rules: {
