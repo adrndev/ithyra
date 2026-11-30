@@ -1,6 +1,7 @@
 import type { Rng } from '../rng/rng'
 import { RARITIES, type Rarity } from '../data/items'
 import { generateItem, type Item, type LootLuck } from './items'
+import type { CompanionId } from '../data/companions'
 
 export interface LootDef {
   /** Chance to drop an item (rolled `items` times). */
@@ -10,10 +11,18 @@ export interface LootDef {
   minRarity?: Rarity
   gold: readonly [number, number]
   potion: number
+  /** A rare companion drop (data/companions). */
+  companion?: { id: CompanionId; chance: number }
+  /** Rift Shards dropped, [min, max] (elites, events). */
+  shards?: readonly [number, number]
 }
 
 export type LootDrop =
-  { kind: 'item'; item: Item } | { kind: 'gold'; amount: number } | { kind: 'potion' }
+  | { kind: 'item'; item: Item }
+  | { kind: 'gold'; amount: number }
+  | { kind: 'potion' }
+  | { kind: 'companion'; id: CompanionId }
+  | { kind: 'shards'; amount: number }
 
 export function rollLoot(
   rng: Rng,
@@ -38,13 +47,31 @@ export function rollLoot(
     if (amount > 0) out.push({ kind: 'gold', amount })
   }
   if (rng.chance(def.potion)) out.push({ kind: 'potion' })
+  if (def.shards) out.push({ kind: 'shards', amount: rng.int(def.shards[0], def.shards[1]) })
+  if (def.companion && rng.chance(def.companion.chance))
+    out.push({ kind: 'companion', id: def.companion.id })
   return out
 }
 
 /** Chest tiers: more items and a better guaranteed first item. */
 export const CHESTS = {
   wooden: { item: 0.9, items: 2, gold: [5, 12], potion: 0.3 },
-  iron: { item: 1, items: 3, minRarity: 'rare', gold: [10, 25], potion: 0.5 },
-  gilded: { item: 1, items: 4, minRarity: 'epic', gold: [25, 50], potion: 0.8 },
+  iron: {
+    item: 1,
+    items: 3,
+    minRarity: 'rare',
+    gold: [10, 25],
+    potion: 0.5,
+    companion: { id: 'bat', chance: 0.04 },
+  },
+  gilded: {
+    item: 1,
+    items: 4,
+    minRarity: 'epic',
+    gold: [25, 50],
+    potion: 0.8,
+    shards: [3, 6],
+    companion: { id: 'bat', chance: 0.08 },
+  },
 } as const satisfies Record<string, LootDef>
 export type ChestTier = keyof typeof CHESTS

@@ -5,15 +5,20 @@ import {
   bondToNext,
   canRankTalent,
   COMP_SLOTS,
-  COMPANION_CLASSES,
+  COMPANIONS,
+  companionDef,
   followerMods,
+  NPCS,
+  QUESTS,
+  talentTree,
   companionXpToNext,
   GIFT_BOND,
   MAX_BOND,
-  PETS,
   STAT_LABELS,
   TALENT_MAX,
   TRAITS,
+  type CompanionDef,
+  type CompanionId,
   type CompSlot,
   type StatKey,
   type Item,
@@ -23,12 +28,29 @@ import { iconUrl } from './icons'
 import ItemGrid from './ItemGrid.vue'
 import ItemTooltip from './ItemTooltip.vue'
 
-/** Company: roster on the left; the picked follower's bonuses, gear and talents. */
+/** Company: the collection grid on the left; the picked companion's bonuses, gear and talents. */
 const store = useGameStore()
 const c = computed(() => store.char!)
-const pickedId = ref<string | null>(c.value.party[0] ?? c.value.companions[0]?.id ?? null)
+const ALL = Object.keys(COMPANIONS) as CompanionId[]
+const pickedId = ref<CompanionId>((c.value.party[0] as CompanionId) ?? ALL[0]!)
+const def = computed(() => companionDef(pickedId.value))
+/** The owned companion, or null while it's still locked. */
 const comp = computed(() => c.value.companions.find((x) => x.id === pickedId.value) ?? null)
-const cls = computed(() => (comp.value ? COMPANION_CLASSES[comp.value.cls] : null))
+const owned = (id: string) => c.value.companions.some((x) => x.id === id)
+const CURRENCY: Record<string, string> = { gold: 'gold', scrap: 'scrap', shards: 'Rift Shards' }
+/** Where a locked companion comes from. */
+function howToGet(d: CompanionDef): string {
+  const s = d.source
+  if (s.kind === 'quest') return `Quest: ${QUESTS.find((q) => q.id === s.quest)?.name ?? s.quest}`
+  if (s.kind === 'shop')
+    return `${NPCS[s.npc as keyof typeof NPCS].name} sells it for ${s.price} ${CURRENCY[s.currency]}`
+  if (s.kind === 'tame') return `Tame a weakened ${s.unit} (G with a Taming Charm)`
+  return s.from
+}
+const auraText = (d: CompanionDef) =>
+  Object.entries(d.aura)
+    .map(([k, v]) => STAT_LABELS[k as StatKey].replace('{v}', String(v)))
+    .join(', ')
 /** Everything the picked follower would give you, summed per stat. */
 const bonuses = computed(() => {
   if (!comp.value) return []
@@ -55,8 +77,9 @@ const GHOST: Record<CompSlot, string> = {
 }
 /** Bag clicks either equip on the companion or hand the item over as a gift. */
 const mode = ref<'equip' | 'gift'>('equip')
+const tree = computed(() => (comp.value ? talentTree(comp.value) : null))
 const talents = computed(() =>
-  cls.value ? [0, 1].map((b) => cls.value!.talents.filter((t) => t.branch === b)) : [],
+  tree.value ? [0, 1].map((b) => tree.value!.talents.filter((t) => t.branch === b)) : [],
 )
 const hover = ref<{ item: Item; x: number; y: number } | null>(null)
 function useBag(i: number) {
@@ -75,133 +98,130 @@ const pct = (a: number, b: number) => `${Math.min(100, (100 * a) / Math.max(1, b
       <button class="px-btn close" aria-label="Close" @click="store.party = false" />
     </header>
     <div class="cols">
-      <!-- roster -->
+      <!-- collection -->
       <div class="roster">
-        <button
-          v-for="m in c.companions"
-          :key="m.id"
-          class="member"
-          :class="{ picked: m.id === pickedId }"
-          @click="pickedId = m.id"
-        >
-          <img class="face" :src="iconUrl(COMPANION_CLASSES[m.cls].portrait)" alt="" />
-          <span class="who">
-            <b>{{ m.name }}</b>
-            <small>Lv {{ m.level }} {{ COMPANION_CLASSES[m.cls].name }}</small>
-          </span>
-          <img v-if="inParty(m.id)" class="tag" :src="iconUrl('bond_heart')" alt="Following" />
-        </button>
-        <p v-if="!c.companions.length" class="hint">
-          No companions yet. Hire one at the Sleepy Lantern, or help Brann and Lys in Mossvale.
-        </p>
-        <div class="px-divider" />
-        <h3><img :src="iconUrl('paw')" alt="" /> Pet</h3>
-        <template v-if="c.pet">
-          <div class="pet">
-            <b>{{ c.pet.name }}</b>
-            <small>{{ PETS[c.pet.kind].desc }}</small>
-          </div>
-          <button class="px-button" @click="gameApi().releasePet()">Release</button>
-        </template>
-        <p v-else class="hint">
-          Weaken a slime or boar, then press G with a Taming Charm ({{ c.charms }} owned).
+        <h3>Collected {{ c.companions.length }} / {{ ALL.length }}</h3>
+        <div class="collection">
+          <button
+            v-for="id in ALL"
+            :key="id"
+            class="px-slot cell"
+            :class="{ picked: id === pickedId, locked: !owned(id) }"
+            :title="companionDef(id).name"
+            @click="pickedId = id"
+          >
+            <img :src="iconUrl(companionDef(id).portrait)" alt="" />
+            <img v-if="inParty(id)" class="tag" :src="iconUrl('bond_heart')" alt="Following" />
+          </button>
+        </div>
+        <p class="hint">
+          Up to two follow you. Taming Charms: {{ c.charms }} · Rift Shards: {{ c.shards }}
         </p>
       </div>
 
       <!-- sheet -->
-      <div v-if="comp && cls" class="sheet">
+      <div class="sheet">
         <div class="head">
-          <img class="portrait" :src="iconUrl(cls.portrait)" alt="" />
+          <img class="portrait" :class="{ locked: !comp }" :src="iconUrl(def.portrait)" alt="" />
           <div class="id">
-            <div class="name">{{ comp.name }}</div>
-            <div class="hint">{{ cls.name }} · {{ cls.role }}</div>
+            <div class="name">{{ def.name }}</div>
+            <div class="hint">{{ def.title }} · {{ def.move === 'fly' ? 'flies' : 'walks' }}</div>
             <div class="traits">
-              <span
-                v-for="t in comp.traits"
-                :key="t"
-                class="trait"
-                :class="{ bad: t === 'frail' || t === 'clumsy' }"
-                :title="TRAITS[t].desc"
-                >{{ TRAITS[t].name }}</span
-              >
+              <span v-for="t in def.traits" :key="t" class="trait" :title="TRAITS[t].desc">{{
+                TRAITS[t].name
+              }}</span>
             </div>
           </div>
         </div>
-        <div class="level">
-          <div class="px-badge">{{ comp.level }}</div>
-          <div class="px-bar xp small" :title="`${comp.xp} / ${companionXpToNext(comp.level)} XP`">
-            <div class="fill" :style="{ width: pct(comp.xp, companionXpToNext(comp.level)) }" />
-            <span class="label">{{ comp.xp }} / {{ companionXpToNext(comp.level) }}</span>
-          </div>
-        </div>
-        <div class="level">
-          <div class="bond-badge" :title="`Bond ${comp.bond} / ${MAX_BOND}`">
-            <img :src="iconUrl('bond_heart')" alt="" /><b>{{ comp.bond }}</b>
-          </div>
-          <div class="px-bar bond small" :title="`Bond ${comp.bondXp} / ${bondToNext(comp.bond)}`">
+        <template v-if="!comp">
+          <h3>Not collected yet</h3>
+          <p class="how">{{ howToGet(def) }}</p>
+          <h3>Would give you</h3>
+          <ul class="bonuses">
+            <li>{{ auraText(def) }} per level</li>
+            <li v-for="t in def.traits" :key="t">{{ TRAITS[t].desc }}</li>
+          </ul>
+        </template>
+        <template v-else>
+          <div class="level">
+            <div class="px-badge">{{ comp.level }}</div>
             <div
-              class="fill"
-              :style="{
-                width: comp.bond >= MAX_BOND ? '100%' : pct(comp.bondXp, bondToNext(comp.bond)),
-              }"
-            />
-            <span class="label">Bond {{ comp.bond }} / {{ MAX_BOND }}</span>
-          </div>
-        </div>
-        <ul class="perks">
-          <li v-for="p in BOND_PERKS" :key="p.level" :class="{ got: comp.bond >= p.level }">
-            Bond {{ p.level }}: {{ p.desc }}
-          </li>
-        </ul>
-        <h3>Gives you</h3>
-        <ul class="bonuses">
-          <li v-for="b in bonuses" :key="b">{{ b }}</li>
-        </ul>
-        <p class="hint">Aura: {{ cls.auraDesc }}, grows each level.</p>
-
-        <h3>Gear</h3>
-        <div class="gear">
-          <div v-for="s in COMP_SLOTS" :key="s" class="gslot">
-            <div
-              class="px-slot equip"
-              @click="comp.equipment[s] && gameApi().unequipCompanion(comp.id, s)"
-              @mouseenter="
-                (e) =>
-                  comp!.equipment[s] &&
-                  (hover = { item: comp!.equipment[s]!, x: e.clientX, y: e.clientY })
-              "
-              @mouseleave="hover = null"
+              class="px-bar xp small"
+              :title="`${comp.xp} / ${companionXpToNext(comp.level)} XP`"
             >
-              <img v-if="comp.equipment[s]" :src="iconUrl(comp.equipment[s]!.base)" alt="" />
-              <img v-else class="ghost" :src="iconUrl(GHOST[s])" alt="" />
+              <div class="fill" :style="{ width: pct(comp.xp, companionXpToNext(comp.level)) }" />
+              <span class="label">{{ comp.xp }} / {{ companionXpToNext(comp.level) }}</span>
             </div>
-            <small>{{ SLOT_NAMES[s] }}</small>
           </div>
-        </div>
+          <div class="level">
+            <div class="bond-badge" :title="`Bond ${comp.bond} / ${MAX_BOND}`">
+              <img :src="iconUrl('bond_heart')" alt="" /><b>{{ comp.bond }}</b>
+            </div>
+            <div
+              class="px-bar bond small"
+              :title="`Bond ${comp.bondXp} / ${bondToNext(comp.bond)}`"
+            >
+              <div
+                class="fill"
+                :style="{
+                  width: comp.bond >= MAX_BOND ? '100%' : pct(comp.bondXp, bondToNext(comp.bond)),
+                }"
+              />
+              <span class="label">Bond {{ comp.bond }} / {{ MAX_BOND }}</span>
+            </div>
+          </div>
+          <ul class="perks">
+            <li v-for="p in BOND_PERKS" :key="p.level" :class="{ got: comp.bond >= p.level }">
+              Bond {{ p.level }}: {{ p.desc }}
+            </li>
+          </ul>
+          <h3>Gives you</h3>
+          <ul class="bonuses">
+            <li v-for="b in bonuses" :key="b">{{ b }}</li>
+          </ul>
+          <p class="hint">Aura: {{ def.auraDesc }}, grows each level.</p>
 
-        <p class="hint">Half of each item's stats pass to you.</p>
-        <div class="actions">
-          <button
-            class="px-button"
-            :class="{ on: inParty(comp.id) }"
-            @click="gameApi().toggleParty(comp.id)"
-          >
-            {{ inParty(comp.id) ? 'Following you' : 'Follow me' }}
-          </button>
-          <button v-if="!comp.story" class="px-button" @click="gameApi().dismiss(comp.id)">
-            Dismiss
-          </button>
-        </div>
+          <h3>Gear</h3>
+          <div class="gear">
+            <div v-for="s in COMP_SLOTS" :key="s" class="gslot">
+              <div
+                class="px-slot equip"
+                @click="comp.equipment[s] && gameApi().unequipCompanion(comp.id, s)"
+                @mouseenter="
+                  (e) =>
+                    comp!.equipment[s] &&
+                    (hover = { item: comp!.equipment[s]!, x: e.clientX, y: e.clientY })
+                "
+                @mouseleave="hover = null"
+              >
+                <img v-if="comp.equipment[s]" :src="iconUrl(comp.equipment[s]!.base)" alt="" />
+                <img v-else class="ghost" :src="iconUrl(GHOST[s])" alt="" />
+              </div>
+              <small>{{ SLOT_NAMES[s] }}</small>
+            </div>
+          </div>
+
+          <p class="hint">Half of each item's stats pass to you.</p>
+          <div class="actions">
+            <button
+              class="px-button"
+              :class="{ on: inParty(comp.id) }"
+              @click="gameApi().toggleParty(comp.id)"
+            >
+              {{ inParty(comp.id) ? 'Following you' : 'Follow me' }}
+            </button>
+          </div>
+        </template>
       </div>
 
       <!-- talents + bag -->
-      <div v-if="comp && cls" class="side">
+      <div v-if="comp && tree" class="side">
         <h3>
           Talents <span v-if="comp.points" class="pts">+{{ comp.points }}</span>
         </h3>
         <div class="tree">
           <div v-for="(branch, b) in talents" :key="b" class="branch">
-            <div class="bname">{{ cls.branches[b] }}</div>
+            <div class="bname">{{ tree.branches[b] }}</div>
             <button
               v-for="t in branch"
               :key="t.id"
@@ -241,7 +261,7 @@ const pct = (a: number, b: number) => `${Math.min(100, (100 * a) / Math.max(1, b
         <p class="hint">
           {{
             mode === 'equip'
-              ? 'Weapons, chest armor, amulets and rings fit followers.'
+              ? 'Weapons, chest armor, amulets and rings fit companions.'
               : 'Gifts are consumed. Rarer items build more bond.'
           }}
         </p>
@@ -252,6 +272,42 @@ const pct = (a: number, b: number) => `${Math.min(100, (100 * a) / Math.max(1, b
 </template>
 
 <style scoped>
+.collection {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  gap: 2px;
+}
+.cell {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  cursor: pointer;
+}
+.cell img {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.cell.locked img,
+.portrait.locked {
+  filter: grayscale(1) brightness(0.45);
+}
+.cell.picked {
+  outline: 2px solid var(--ink-gold);
+}
+.cell .tag {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 14px;
+  height: 14px;
+}
+.how {
+  color: var(--ink-gold);
+  font-size: 13px;
+  margin: 2px 0 6px;
+}
 .party {
   position: fixed;
   left: 50%;

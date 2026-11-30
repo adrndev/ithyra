@@ -97,7 +97,15 @@ export const UNITS = {
     radius: 12,
     hitbox: { w: 18, h: 10 },
     xp: 200,
-    loot: { item: 1, items: 3, minRarity: 'rare', gold: [40, 80], potion: 1 },
+    loot: {
+      item: 1,
+      items: 3,
+      minRarity: 'rare',
+      gold: [40, 80],
+      potion: 1,
+      shards: [5, 10],
+      companion: { id: 'boneling', chance: 0.3 },
+    },
     ai: { type: 'boss', skill: 'boss_fan', aggro: 220, leash: 9999 },
   },
 } satisfies Record<string, UnitDef>

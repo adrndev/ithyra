@@ -4,6 +4,15 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 15: companion collection, A* walkers, fliers (user request)
+- User: Phase 5 waits (no PC access). Companions become a **collection** obtainable from quests, dungeons and shops for various currencies; they follow the player, some fly, some walk, walkers path with A*.
+- `data/companions.ts`: `COMPANIONS` catalog (12, stable ids = save keys) with role (talent tree), move walk/fly, sprite/scale, portrait, per-level aura, fixed traits, source (quest / shop npc+currency+price / drop / tame), `pickup`, `light`. Random mercenaries, tactics and the separate pet slot are gone (taming unlocks a companion). `PARTY_SIZE` 2.
+- `companions/companions.ts`: `unlockCompanion` (duplicate → +15 Rift Shards), `buyCompanion` (gold/scrap/shards), `shopCompanions(npc)`, `tameable(kind)`. New currency `Character.shards`; `LootDef.companion`/`shards` + `LootDrop` kinds `companion`/`shards` (boss → Boneling 30%, iron/gilded chests → Crypt Bat 4/8%, elites 1–3 shards, every won world event 5–10 shards, sealed rift → Ember Sprite 15%).
+- Gotcha: a type cycle UNITS → loot companion id → COMPANIONS → tame `UnitKind` → UNITS; tame source `unit` is a plain string now.
+- `world/astar.ts`: 8-dir A* with no corner cutting, octile heuristic, binary heap, node cap. Client walkers: mover + `moveBox` collision, re-plan when the goal tile changes (throttled 0.25 s) or when stuck 0.4 s, speed 70–170 by distance, teleport > 320 px. Fliers: lerp, 12 px hover + bob, ground shadow ellipse, optional glow light.
+- UI: Company sheet left side is the collection grid (locked = grey, "how to get", "would give you"); NPCs selling companions get "Companions for sale" (`screen: 'companions'`, `store.vendor`); purse/HUD show Rift Shards; companion drops have a teal beam + "★ Name" label. Pixel art: 7 creature portraits + shard icon.
+- Visual test: `tools/visual/companions.cjs` (shop, A* around the ruin wall and the lake, drop pickup, collection).
+
 ## 2026-11-30 — Session 14: MMO direction + followers rework (user decision)
 - **Ithyra is an MMO.** User decisions: keep action combat; PvE first (opt-in PvP later); zone channels (~50–100 players) + private dungeon instances per party; companions become **followers** that only follow and boost the player. GDD §5/§11, TECH_DESIGN "MMO architecture", and the plan (Phase 5 → "MMO foundation", Phase 13 → MMO social & economy) updated.
 - Followers: `followerMods(c)` = class aura × level + 50% of follower gear + talents + traits + bond perks, all applied to the player via `partyMods` → `computeStats`. Talents/traits/bond rebalanced to player-sized numbers. 1 active follower (`PARTY_SIZE`) + pet; toggling another follower replaces the current one.

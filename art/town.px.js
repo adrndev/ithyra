@@ -77,6 +77,70 @@ sprite("portrait_merc_cleric", { w: 32, h: 32 }, ...bust("E", "e"),
   poly([7, 24, 8, 8, 16, 2, 24, 8, 25, 24, 22, 11, 10, 11], "E"), hline(10, 9, 13, "y"), px(16, 9, "U"),
   vline(16, 25, 5, "y"), hline(14, 27, 5, "y"))
 
+// Creature companions: same backdrop as the busts, creature centered.
+const backdrop = [rect(0, 0, 32, 32, "v"), circ(16, 15, 13, "V")]
+
+sprite("portrait_wisp", { w: 32, h: 32 }, ...backdrop,
+  // a soft ball of light with a trailing tail and two calm eyes
+  circ(16, 14, 9, "u"), circ(16, 14, 7, "U"), circ(15, 13, 5, "w"), circ(14, 12, 2, "h"),
+  poly([10, 20, 16, 23, 22, 20, 19, 28, 16, 25, 13, 29], "U"), px(16, 27, "w"),
+  px(13, 14, "u"), px(19, 14, "u"), px(4, 6, "w"), px(27, 9, "U"), px(6, 24, "U"))
+glow("whU", { where: [0, 0, 32, 32], r: 3, strength: 0.35 })
+
+sprite("portrait_owl", { w: 32, h: 32 }, ...backdrop,
+  // brass owl: round body, big lens eyes, gear-tooth ear tufts, riveted belly
+  ellipse(16, 18, 9, 10, "Y"), ellipse(16, 18, 8, 9, "y"), ellipse(16, 21, 5, 6, "z"),
+  poly([8, 10, 10, 4, 13, 9], "Y"), poly([24, 10, 22, 4, 19, 9], "Y"),
+  circ(12, 14, 4, "k"), circ(20, 14, 4, "k"), circ(12, 14, 3, "s"), circ(20, 14, 3, "s"),
+  circ(12, 14, 1, "U"), circ(20, 14, 1, "U"), px(11, 13, "w"), px(19, 13, "w"),
+  poly([15, 17, 17, 17, 16, 20], "o"), px(14, 22, "Y"), px(18, 22, "Y"), px(16, 25, "Y"),
+  hline(12, 29, 8, "Y"))
+
+sprite("portrait_bat", { w: 32, h: 32 }, ...backdrop,
+  // wide scalloped wings, small furry body, red eyes, fangs
+  poly([1, 12, 6, 9, 11, 13, 14, 12, 14, 20, 10, 18, 7, 21, 4, 18, 1, 20], "p"),
+  poly([31, 12, 26, 9, 21, 13, 18, 12, 18, 20, 22, 18, 25, 21, 28, 18, 31, 20], "p"),
+  vline(6, 10, 9, "u"), vline(26, 10, 9, "u"), line(1, 12, 6, 9, "P"), line(31, 12, 26, 9, "P"),
+  ellipse(16, 17, 5, 6, "M"), ellipse(16, 16, 4, 4, "s"), poly([12, 12, 13, 7, 15, 11], "M"), poly([20, 12, 19, 7, 17, 11], "M"),
+  px(14, 15, "Q"), px(18, 15, "Q"), px(15, 19, "w"), px(17, 19, "w"))
+
+sprite("portrait_boneling", { w: 32, h: 32 }, ...backdrop,
+  // a small skeleton: big skull, glowing violet eye sockets, ribcage
+  ellipse(16, 12, 8, 7, "e"), ellipse(16, 11, 7, 6, "E"), rect(12, 16, 8, 3, "E"),
+  rect(12, 10, 3, 3, "k"), rect(17, 10, 3, 3, "k"), px(13, 11, "P"), px(18, 11, "P"),
+  px(16, 14, "k"), hline(13, 18, 6, "k"), px(14, 17, "k"), px(17, 17, "k"),
+  vline(16, 20, 8, "e"), hline(12, 22, 9, "e"), hline(13, 24, 7, "e"), hline(14, 26, 5, "e"))
+glow("P", { where: [0, 0, 32, 32], r: 2, strength: 0.5 })
+
+sprite("portrait_ember", { w: 32, h: 32 }, ...backdrop,
+  // a flame sprite: teardrop of fire with a hot core and cheeky eyes
+  poly([16, 3, 22, 12, 24, 19, 21, 26, 16, 28, 11, 26, 8, 19, 10, 12], "f"),
+  poly([16, 7, 20, 14, 21, 20, 16, 25, 11, 20, 12, 14], "F"), ellipse(16, 20, 3, 4, "h"),
+  px(14, 17, "k"), px(18, 17, "k"), px(5, 8, "F"), px(26, 6, "f"), px(27, 22, "F"))
+glow("Fh", { where: [0, 0, 32, 32], r: 3, strength: 0.4 })
+
+sprite("portrait_slimeling", { w: 32, h: 32 }, ...backdrop,
+  // little green slime with a shine and a smile
+  ellipse(16, 20, 10, 8, "g"), ellipse(16, 19, 9, 7, "G"), rect(6, 22, 21, 6, "g"), rect(7, 22, 19, 4, "G"),
+  ellipse(12, 16, 2, 1, "w"), px(13, 20, "k"), px(19, 20, "k"), hline(15, 23, 3, "g"))
+
+sprite("portrait_piglet", { w: 32, h: 32 }, ...backdrop,
+  // pink-brown piglet: round head, floppy ears, snout, tiny tusks
+  ellipse(16, 18, 10, 8, "r"), ellipse(16, 17, 9, 7, "o"), poly([7, 13, 8, 7, 12, 11], "r"), poly([25, 13, 24, 7, 20, 11], "r"),
+  ellipse(16, 21, 4, 3, "a"), px(14, 21, "q"), px(18, 21, "q"), px(12, 16, "k"), px(20, 16, "k"),
+  px(11, 23, "E"), px(21, 23, "E"))
+
+// Rift Shard currency: a violet crystal sliver.
+sprite("shard", { outline: "k" }, `
+  ..P..
+  .PpP.
+  .Pph.
+  PpPpP
+  PpppP
+  .Ppp.
+  .pp..
+  ..p..`)
+
 // --- companion & pet UI icons (16×16) ------------------------------------------
 sprite("bond_heart", { outline: "k" }, `
   .QQ.QQ.
@@ -180,4 +244,4 @@ sprite("event_arrow", { outline: "k" }, `
   yYY..
   YY...`)
 
-sheet("town", ["portrait_*", "marker_*", "prompt_f", "bounty_board", "stash", "anvil", "scrap", "bond_heart", "charm", "paw", "event_*"], { pad: 1 })
+sheet("town", ["portrait_*", "marker_*", "prompt_f", "bounty_board", "stash", "anvil", "scrap", "bond_heart", "charm", "paw", "event_*", "shard"], { pad: 1 })

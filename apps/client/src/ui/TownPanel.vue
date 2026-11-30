@@ -2,8 +2,10 @@
 import { computed, ref } from 'vue'
 import {
   CHARM_PRICE,
-  COMPANION_CLASSES,
+  owns,
+  shopCompanions,
   TRAITS,
+  type CompanionDef,
   EQUIP_SLOTS,
   itemTitle,
   itemValue,
@@ -27,12 +29,20 @@ const TITLES = {
   shop: "Tobin's Wares",
   smith: "Brunhild's Forge",
   stash: 'Stash',
-  tavern: 'The Sleepy Lantern',
+  companions: 'Companions',
 }
 const stock = computed(() => {
   void store.char // re-read when the character (gold, bag) changes
   return [...gameApi().stock]
 })
+// Companion shop: whatever the NPC we talked to sells, priced in its own currency.
+const forSale = computed(() => shopCompanions(store.vendor ?? ''))
+const CURRENCY_ICON = { gold: 'gold', scrap: 'scrap', shards: 'shard' } as const
+const src = (d: CompanionDef) => d.source as Extract<CompanionDef['source'], { kind: 'shop' }>
+const currency = (d: CompanionDef) => src(d).currency
+const price = (d: CompanionDef) => src(d).price
+const wallet = (d: CompanionDef) =>
+  currency(d) === 'gold' ? c.value.gold : currency(d) === 'scrap' ? c.value.scrap : c.value.shards
 const equipped = computed(() => EQUIP_SLOTS.map((s) => c.value.equipment[s] ?? null))
 
 // Forge: pick an item (bag or equipped) to upgrade or salvage.
@@ -78,8 +88,11 @@ const close = () => (store.screen = null)
       </div>
       <div class="purse">
         <span><img :src="iconUrl('gold')" alt="" />{{ c.gold }}</span>
-        <span v-if="screen === 'smith'"
+        <span v-if="screen === 'smith' || screen === 'companions'"
           ><img :src="iconUrl('scrap')" alt="" />{{ c.scrap }} scrap</span
+        >
+        <span v-if="screen === 'companions'"
+          ><img :src="iconUrl('shard')" alt="" />{{ c.shards }} shards</span
         >
       </div>
       <button class="px-btn close" aria-label="Close" @click="close" />
@@ -157,31 +170,32 @@ const close = () => (store.screen = null)
           </p>
         </template>
 
-        <template v-else-if="screen === 'tavern'">
-          <h3>Looking for work</h3>
-          <div v-for="(m, i) in c.tavern.list" :key="m.id" class="merc">
-            <img class="face" :src="iconUrl(COMPANION_CLASSES[m.cls].portrait)" alt="" />
+        <template v-else-if="screen === 'companions'">
+          <h3>Companions for sale</h3>
+          <div v-for="[id, d] in forSale" :key="id" class="merc">
+            <img class="face" :src="iconUrl(d.portrait)" alt="" />
             <div class="who">
-              <b>{{ m.name }}</b>
-              <small>Lv {{ m.level }} {{ COMPANION_CLASSES[m.cls].name }}</small>
+              <b>{{ d.name }}</b>
+              <small>{{ d.title }} · {{ d.move === 'fly' ? 'flies' : 'walks' }}</small>
               <div class="traits">
-                <span
-                  v-for="t in m.traits"
-                  :key="t"
-                  class="trait"
-                  :class="{ bad: t === 'frail' || t === 'clumsy' }"
-                  :title="TRAITS[t].desc"
-                  >{{ TRAITS[t].name }}</span
-                >
+                <span v-for="t in d.traits" :key="t" class="trait" :title="TRAITS[t].desc">{{
+                  TRAITS[t].name
+                }}</span>
               </div>
+              <small class="aura">Grows your {{ d.auraDesc }}</small>
             </div>
-            <button class="px-button" :disabled="c.gold < (m.cost ?? 0)" @click="gameApi().hire(i)">
-              <img :src="iconUrl('gold')" alt="" />{{ m.cost }}
+            <button
+              class="px-button"
+              :disabled="owns(c, id) || wallet(d) < price(d)"
+              @click="gameApi().buyCompanion(id)"
+            >
+              <template v-if="owns(c, id)">Owned</template>
+              <template v-else
+                ><img :src="iconUrl(CURRENCY_ICON[currency(d)])" alt="" />{{ price(d) }}</template
+              >
             </button>
           </div>
-          <p v-if="!c.tavern.list.length" class="hint">
-            Everyone signed on. New faces come at dawn.
-          </p>
+          <p class="hint">U opens your collection: bonuses, gear, talents, gifts.</p>
         </template>
 
         <template v-else>
@@ -189,29 +203,7 @@ const close = () => (store.screen = null)
           <ItemGrid :items="c.stash" :cols="5" @use="useStash" />
         </template>
       </div>
-      <div v-if="screen === 'tavern'" class="bag">
-        <h3>Your company</h3>
-        <div v-for="m in c.companions" :key="m.id" class="merc">
-          <img class="face" :src="iconUrl(COMPANION_CLASSES[m.cls].portrait)" alt="" />
-          <div class="who">
-            <b>{{ m.name }}</b>
-            <small>Lv {{ m.level }} {{ COMPANION_CLASSES[m.cls].name }}</small>
-          </div>
-          <button
-            class="px-button"
-            :class="{ on: c.party.includes(m.id) }"
-            @click="gameApi().toggleParty(m.id)"
-          >
-            {{ c.party.includes(m.id) ? 'Following' : 'Resting' }}
-          </button>
-          <button v-if="!m.story" class="px-button" @click="gameApi().dismiss(m.id)">
-            Dismiss
-          </button>
-        </div>
-        <p v-if="!c.companions.length" class="hint">Hire someone to start your company.</p>
-        <p class="hint">U opens the company sheet: bonuses, gear, talents, gifts.</p>
-      </div>
-      <div v-else class="bag">
+      <div v-if="screen !== 'companions'" class="bag">
         <h3>Your bag</h3>
         <ItemGrid
           :items="c.bag"
@@ -273,9 +265,8 @@ const close = () => (store.screen = null)
   color: #9fe8b0;
   font-size: 12px;
 }
-.trait.bad {
-  background: #3a1e24;
-  color: #ff9a9a;
+.aura {
+  color: #9fe8b0;
 }
 .town {
   position: fixed;

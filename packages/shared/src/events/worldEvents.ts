@@ -1,7 +1,7 @@
 // Overworld world events (GDD 9.3): Rift Breach, Gilded Thief, Caravan escort.
 // The client picks when and where; this runs them inside the sim and reports the outcome.
 import type { UnitKind } from '../data/units'
-import { spawnChest, spawnUnit, vanish, type SimWorld, type Unit } from '../sim/world'
+import { dropLoot, spawnChest, spawnUnit, vanish, type SimWorld, type Unit } from '../sim/world'
 
 export type WorldEventKind = 'rift' | 'thief' | 'caravan'
 
@@ -92,6 +92,12 @@ export function stepWorldEvent(w: SimWorld, ev: WorldEvent, dt: number): boolean
   const end = (status: 'won' | 'failed') => {
     ev.status = status
     for (const u of ev.units) if (!u.dead && status === 'failed') vanish(w, u)
+    if (status === 'won') {
+      // Every event pays Rift Shards; sealed rifts sometimes leave an Ember Sprite behind.
+      dropLoot(w, ax, ay, { kind: 'shards', amount: w.rng.int(5, 10) }, 6, 16)
+      if (ev.kind === 'rift' && w.rng.chance(0.15))
+        dropLoot(w, ax, ay, { kind: 'companion', id: 'ember' }, 6, 16)
+    }
     return true
   }
   const timeUp = ev.t >= WORLD_EVENTS[ev.kind].time

@@ -1,26 +1,23 @@
-// Followers (companions): roster, active follower, gear, leveling, bond, talents, tavern. GDD §5.
-// They never fight; everything here becomes bonuses for the player (followerMods → computeStats).
+// Companion collection (GDD §5): unlocked from quests, drops, taming and shops; up to PARTY_SIZE
+// follow the player. They never fight: level, gear, talents, traits and bond become player bonuses
+// (followerMods → partyMods → computeStats).
 import {
-  BAD_TRAITS,
   BOND_PERKS,
-  COMPANION_CLASSES,
+  COMPANIONS,
+  DUPLICATE_SHARDS,
   FOLLOWER_GEAR_SHARE,
-  GOOD_TRAITS,
   MAX_BOND,
-  MERC_CLASSES,
-  MERC_NAMES,
   PARTY_SIZE,
-  PETS,
-  STORY_COMPANIONS,
   TALENT_MAX,
+  TALENT_TREES,
   TRAITS,
-  type CompanionClassId,
-  type PetKind,
-  type TraitId,
+  companionDef,
+  type CompanionDef,
+  type CompanionId,
+  type Currency,
 } from '../data/companions'
 import { BASES, type Mods, type Rarity, type Slot } from '../data/items'
 import { itemMods, type Item } from '../items/items'
-import { createRng } from '../rng/rng'
 import type { Character } from '../character/character'
 
 export const COMP_SLOTS = ['weapon', 'armor', 'trinket1', 'trinket2'] as const
@@ -33,26 +30,16 @@ export const COMP_SLOT_TAKES: Record<CompSlot, readonly Slot[]> = {
   trinket2: ['amulet', 'ring'],
 }
 
+/** An owned companion; name, traits, aura and looks come from its catalog entry. */
 export interface Companion {
-  id: string
-  cls: CompanionClassId
-  name: string
-  story: boolean
+  id: CompanionId
   level: number
   xp: number
   bond: number
   bondXp: number
-  traits: TraitId[]
   equipment: Partial<Record<CompSlot, Item>>
   talents: Record<string, number>
   points: number
-  /** Mercenaries in the tavern: price to hire. */
-  cost?: number
-}
-
-export interface Pet {
-  kind: PetKind
-  name: string
 }
 
 export const companionXpToNext = (level: number) => Math.floor(80 * level ** 1.8 + 40 * level)
@@ -65,32 +52,10 @@ export const GIFT_BOND: Record<Rarity, number> = {
   legendary: 140,
   set: 110,
 }
-/** Bond gained per enemy killed while in the party. */
+/** Bond gained per enemy killed while following. */
 export const BOND_PER_KILL = 1
 
-export function createCompanion(
-  id: string,
-  cls: CompanionClassId,
-  name: string,
-  level: number,
-  traits: TraitId[],
-  story = false,
-): Companion {
-  return {
-    id,
-    cls,
-    name,
-    story,
-    level,
-    xp: 0,
-    bond: 0,
-    bondXp: 0,
-    traits,
-    equipment: {},
-    talents: {},
-    points: level - 1,
-  }
-}
+export const talentTree = (c: Companion) => TALENT_TREES[companionDef(c.id).role]
 
 const scale = (m: Mods, k: number): Mods =>
   Object.fromEntries(
@@ -99,35 +64,81 @@ const scale = (m: Mods, k: number): Mods =>
       .map(([key, v]) => [key, Math.round((v as number) * k * 100) / 100]),
   )
 
-/**
- * What a follower gives the player: role aura × level, a share of its gear, talents, traits and
- * bond perks. Summed by computeStats like gear mods.
- */
+/** What a companion gives the player: aura × level, half its gear, talents, traits, bond perks. */
 export function followerMods(c: Companion): Mods[] {
-  const cls = COMPANION_CLASSES[c.cls]
-  const list: Mods[] = [scale(cls.aura, c.level)]
+  const def = companionDef(c.id)
+  const list: Mods[] = [scale(def.aura, c.level)]
   for (const s of COMP_SLOTS) {
     const it = c.equipment[s]
     if (it) list.push(...itemMods(it).map((m) => scale(m, FOLLOWER_GEAR_SHARE)))
   }
-  for (const tl of cls.talents) {
+  for (const tl of talentTree(c).talents) {
     const rank = c.talents[tl.id] ?? 0
     if (rank) list.push(scale(tl.mods, rank))
   }
-  for (const tr of c.traits) list.push(TRAITS[tr].mods)
+  for (const tr of def.traits) list.push(TRAITS[tr].mods)
   for (const p of BOND_PERKS) if (c.bond >= p.level) list.push(p.mods)
-  return list
-}
-
-/** Bonuses from the active follower(s) and the pet, for the player's computeStats. */
-export function partyMods(ch: Character): Mods[] {
-  const list = activeParty(ch).flatMap(followerMods)
-  if (ch.pet) list.push(PETS[ch.pet.kind].mods)
   return list
 }
 
 export const activeParty = (ch: Character) =>
   ch.party.map((id) => ch.companions.find((c) => c.id === id)).filter((c) => !!c)
+
+/** Bonuses from the companions following the player, for computeStats. */
+export const partyMods = (ch: Character): Mods[] => activeParty(ch).flatMap(followerMods)
+
+export const owns = (ch: Character, id: string) => ch.companions.some((c) => c.id === id)
+
+/**
+ * Adds a companion to the collection at the player's level (joins the party if there's room).
+ * Owning it already pays out Rift Shards instead; returns null then.
+ */
+export function unlockCompanion(ch: Character, id: CompanionId): Companion | null {
+  if (owns(ch, id)) {
+    ch.shards += DUPLICATE_SHARDS
+    return null
+  }
+  const c: Companion = {
+    id,
+    level: ch.level,
+    xp: 0,
+    bond: 0,
+    bondXp: 0,
+    equipment: {},
+    talents: {},
+    points: ch.level - 1,
+  }
+  ch.companions.push(c)
+  if (ch.party.length < PARTY_SIZE) ch.party.push(id)
+  return c
+}
+
+const wallet = (ch: Character, cur: Currency) =>
+  cur === 'gold' ? ch.gold : cur === 'scrap' ? ch.scrap : ch.shards
+function pay(ch: Character, cur: Currency, n: number) {
+  if (cur === 'gold') ch.gold -= n
+  else if (cur === 'scrap') ch.scrap -= n
+  else ch.shards -= n
+}
+
+/** Companions an NPC sells. */
+export const shopCompanions = (npc: string) =>
+  (Object.entries(COMPANIONS) as [CompanionId, CompanionDef][]).filter(
+    ([, d]) => d.source.kind === 'shop' && d.source.npc === npc,
+  )
+
+export function buyCompanion(ch: Character, id: CompanionId): Companion | null {
+  const src = companionDef(id).source
+  if (src.kind !== 'shop' || owns(ch, id) || wallet(ch, src.currency) < src.price) return null
+  pay(ch, src.currency, src.price)
+  return unlockCompanion(ch, id)
+}
+
+/** The companion a monster kind can be tamed into, if any. */
+export const tameable = (kind: string): CompanionId | undefined =>
+  (Object.entries(COMPANIONS) as [CompanionId, CompanionDef][]).find(
+    ([, d]) => d.source.kind === 'tame' && d.source.unit === kind,
+  )?.[0]
 
 /** Adds xp (capped at the player's level); returns levels gained. */
 export function gainCompanionXp(c: Companion, xp: number, cap: number): number {
@@ -198,12 +209,12 @@ export function unequipCompanion(ch: Character, id: string, slot: CompSlot): boo
 }
 
 const spentIn = (c: Companion, branch: number) =>
-  COMPANION_CLASSES[c.cls].talents
-    .filter((t) => t.branch === branch)
+  talentTree(c)
+    .talents.filter((t) => t.branch === branch)
     .reduce((n, t) => n + (c.talents[t.id] ?? 0), 0)
 
 export function canRankTalent(c: Companion, talentId: string): boolean {
-  const t = COMPANION_CLASSES[c.cls].talents.find((x) => x.id === talentId)
+  const t = talentTree(c).talents.find((x) => x.id === talentId)
   return (
     !!t && c.points > 0 && (c.talents[t.id] ?? 0) < TALENT_MAX && spentIn(c, t.branch) >= 2 * t.tier
   )
@@ -216,74 +227,13 @@ export function rankTalent(c: Companion, talentId: string): boolean {
   return true
 }
 
-export const hireCost = (level: number, traits: TraitId[]) =>
-  Math.round((60 + 40 * level) * (1 + 0.25 * traits.filter((t) => GOOD_TRAITS.includes(t)).length))
-
-/** Today's three tavern mercenaries (deterministic per day). */
-export function rollMercenaries(day: string, playerLevel: number): Companion[] {
-  const rng = createRng(`tavern:${day}`)
-  return [0, 1, 2].map((i) => {
-    const cls = MERC_CLASSES[i]!
-    const level = Math.max(1, playerLevel - 1 + rng.int(0, 1))
-    const traits: TraitId[] = [rng.pick(GOOD_TRAITS)]
-    if (rng.chance(0.35)) {
-      const extra = rng.pick(rng.chance(0.5) ? GOOD_TRAITS : BAD_TRAITS)
-      if (!traits.includes(extra)) traits.push(extra)
-    }
-    const m = createCompanion(`m${day}:${i}`, cls, rng.pick(MERC_NAMES), level, traits)
-    m.cost = hireCost(level, traits)
-    return m
-  })
-}
-
-/** Refreshes the tavern when the day changes. */
-export function refreshTavern(ch: Character, day: string) {
-  if (ch.tavern.day === day) return
-  const owned = new Set(ch.companions.map((c) => c.id))
-  ch.tavern = { day, list: rollMercenaries(day, ch.level).filter((m) => !owned.has(m.id)) }
-}
-
-export function hireMercenary(ch: Character, i: number): Companion | null {
-  const m = ch.tavern.list[i]
-  if (!m || ch.gold < (m.cost ?? 0)) return null
-  ch.gold -= m.cost ?? 0
-  ch.tavern.list.splice(i, 1)
-  delete m.cost
-  ch.companions.push(m)
-  if (ch.party.length < PARTY_SIZE) ch.party.push(m.id)
-  return m
-}
-
-/** Mercenaries only; their gear goes back to the bag (refused when it doesn't fit). */
-export function dismissCompanion(ch: Character, id: string): boolean {
-  const c = find(ch, id)
-  if (!c || c.story) return false
-  const gear = COMP_SLOTS.map((s) => c.equipment[s]).filter((x) => !!x)
-  if (ch.bag.filter((x) => !x).length < gear.length) return false
-  for (const it of gear) ch.bag[ch.bag.indexOf(null)] = it
-  ch.companions = ch.companions.filter((x) => x !== c)
-  ch.party = ch.party.filter((x) => x !== id)
-  return true
-}
-
-/** Starts / stops a follower following (max PARTY_SIZE; a new one replaces the oldest). */
+/** Starts / stops a companion following (max PARTY_SIZE; a new one replaces the oldest). */
 export function toggleParty(ch: Character, id: string): boolean {
   if (ch.party.includes(id)) {
     ch.party = ch.party.filter((x) => x !== id)
     return true
   }
   if (!find(ch, id)) return false
-  // Full: the new follower takes the oldest one's place.
   ch.party = [...ch.party, id].slice(-PARTY_SIZE)
   return true
-}
-
-export function recruitStory(ch: Character, cls: keyof typeof STORY_COMPANIONS): Companion {
-  const existing = find(ch, cls)
-  if (existing) return existing
-  const def = STORY_COMPANIONS[cls]
-  const c = createCompanion(cls, cls, def.name, ch.level, [...def.traits], true)
-  ch.companions.push(c)
-  if (ch.party.length < PARTY_SIZE) ch.party.push(c.id)
-  return c
 }

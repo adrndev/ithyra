@@ -13,6 +13,12 @@ export const characters = {
   fighter: { color: '#9aa4b8', body: [12, 20] },
   archer: { color: '#7fae5a', body: [11, 20] },
   cleric: { color: '#e8e0b8', body: [11, 20] },
+  // flying / creature companions
+  wisp: { color: '#bfe8ff', body: [10, 10] },
+  owl: { color: '#d0a040', body: [11, 12] },
+  bat: { color: '#8a5ad0', body: [12, 6] },
+  boneling: { color: '#e6dcc4', body: [9, 13] },
+  ember: { color: '#ff8a3a', body: [9, 11] },
   slime: { color: '#5fd35a', body: [14, 10] },
   pyromancer: { color: '#d8d0c0', body: [10, 20] },
   boar: { color: '#8a5a3c', body: [20, 12] },

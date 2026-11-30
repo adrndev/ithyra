@@ -27,25 +27,28 @@ import {
   type WorldEventKind,
   type SpawnWhen,
   activeParty,
+  buyCompanion,
+  companionDef,
+  COMPANION_PICKUP,
+  createMover,
+  findPath,
+  moveBox,
+  tameable,
+  unlockCompanion,
+  type CompanionId,
+  type Mover,
   vanish,
   BOND_PER_KILL,
   CHARM_PRICE,
-  COMPANION_CLASSES,
-  dismissCompanion,
   equipCompanion,
   gainBond,
   gainCompanionXp,
   giveGift,
-  hireMercenary,
-  PETS,
-  PET_PICKUP,
   rankTalent as rankCompanionTalent,
-  refreshTavern,
   TAME_HP,
   toggleParty,
   unequipCompanion,
   type CompSlot,
-  type PetKind,
   addToBag,
   buyBack,
   buyItem,
@@ -177,6 +180,9 @@ interface DropView {
   born: number
 }
 
+/** Companion drops and Rift Shards: teal sparkle. */
+const COMPANION_COLOR: [number, number, number] = [0.37, 0.94, 0.82]
+
 const hexRgb = (hex: string) =>
   [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255) as [number, number, number]
 
@@ -195,6 +201,26 @@ function beamTexture(): Texture {
   }
   return Texture.from(c)
 }
+
+/** A companion trailing the player (visual only). Walkers path with A*; fliers glide and bob. */
+interface Follower {
+  id: CompanionId
+  view: View
+  x: number
+  y: number
+  fly: boolean
+  /** Formation: which side of the player, how far behind. */
+  side: number
+  back: number
+  /** Walkers: collision mover and the current A* path (tile coords). */
+  m: Mover | null
+  path: [number, number][]
+  goal: number
+  repath: number
+  stuck: number
+}
+/** Followers this far away (px) jump to the player instead of walking. */
+const FOLLOW_TELEPORT = 320
 
 interface View {
   root: Container
@@ -229,9 +255,9 @@ export interface HudSnapshot {
   /** Location label: 'Mossvale' or 'Crypt · Floor 2'. */
   place: string
   boss: { name: string; hp: number; maxHp: number } | null
-  /** Active follower (bonuses only, no health). */
-  follower: { name: string; portrait: string; level: number; bond: number } | null
-  pet: string | null
+  /** Companions following (bonuses only, no health). */
+  followers: { name: string; portrait: string; level: number; bond: number }[]
+  shards: number
   weather: string
   /** Active world event for the tracker (dir = screen angle toward it, null when on screen). */
   event: { name: string; goal: string; left: number; wave: number; dir: number | null } | null
@@ -289,8 +315,8 @@ export class Game {
   private views = new Map<number, View>()
   private projectiles = new Map<number, Sprite>()
   private npcs: View[] = []
-  /** Follower and pet: visual only, trailing the player (they never fight). */
-  private followers: { view: View; x: number; y: number; side: number; back: number }[] = []
+  /** Following companions: visual only, trailing the player (they never fight). */
+  private followers: Follower[] = []
   char: Character = createCharacter()
   stats: CombatStats = computeStats(this.char)
   /** Called whenever the character sheet changes (inventory, level, points). */
@@ -615,7 +641,6 @@ export class Game {
     }
     if (this.stockDay !== day)
       [this.stock, this.stockDay] = [vendorStock(day, this.char.level), day]
-    refreshTavern(this.char, day)
   }
 
   private updateNear() {
@@ -701,7 +726,7 @@ export class Game {
         this.npcViews.delete(res.companion.id)
       }
       this.spawnFollowers()
-      this.onToast(`${res.companion.name} joins your company!`, 'reward')
+      this.onToast(`${companionDef(res.companion.id).name} joins your company!`, 'reward')
     }
     if (res.levels) {
       this.applyStats()
@@ -856,7 +881,9 @@ export class Game {
     if (p.dead) return
     let changed = false
     let full = false
-    const radius = PICKUP_RADIUS + (this.char.pet ? PET_PICKUP : 0)
+    const radius =
+      PICKUP_RADIUS +
+      (activeParty(this.char).some((c) => companionDef(c.id).pickup) ? COMPANION_PICKUP : 0)
     const taken = pickUpDrops(this.sim, p.m.x, p.m.y, radius, (d) => {
       if (DROP_TTL - d.ttl < PICKUP_DELAY) return false // let fresh loot be seen before it's grabbed
       if (d.loot.kind !== 'item') return true
@@ -867,12 +894,23 @@ export class Game {
     for (const d of taken) {
       if (d.loot.kind === 'gold') this.char.gold += d.loot.amount
       if (d.loot.kind === 'potion') this.char.potions++
+      if (d.loot.kind === 'shards') this.char.shards += d.loot.amount
+      if (d.loot.kind === 'companion') {
+        const name = companionDef(d.loot.id).name
+        if (unlockCompanion(this.char, d.loot.id)) {
+          this.onToast(`New companion: ${name}!`, 'reward')
+          this.spawnFollowers()
+          this.applyStats()
+        } else this.onToast(`${name} again: +15 Rift Shards`, 'reward')
+      }
       const color =
         d.loot.kind === 'item'
           ? hexRgb(RARITY[d.loot.item.rarity].color)
-          : d.loot.kind === 'gold'
-            ? ([1, 0.85, 0.3] as [number, number, number])
-            : ([1, 0.4, 0.4] as [number, number, number])
+          : d.loot.kind === 'companion' || d.loot.kind === 'shards'
+            ? COMPANION_COLOR
+            : d.loot.kind === 'gold'
+              ? ([1, 0.85, 0.3] as [number, number, number])
+              : ([1, 0.4, 0.4] as [number, number, number])
       this.fx.sparks(d.x, d.y - 3, color, 6, 40, -40, 0.4)
       changed = true
     }
@@ -1010,13 +1048,17 @@ export class Game {
   /** Directional sun shadows under units and NPCs: long at dawn and dusk, gone at night. */
   private drawSunShadows() {
     const g = this.sunShadows.clear()
+    // Fliers always drop a soft round shadow on the ground under them.
+    for (const f of this.followers)
+      if (f.fly)
+        g.ellipse(Math.round(f.x), Math.round(f.y), 4, 2).fill({ color: 0x0a0814, alpha: 0.3 })
     const look = this.worldLook()
     const { dx, dy, length, strength } = look.sun
     if (strength < 0.05 || !QUALITY[this.lighting.quality].shadows) return
     const views = [
       ...this.sim.units.filter((u) => !u.dead).map((u) => this.views.get(u.id)),
       ...this.npcs.filter((v) => v.root.visible),
-      ...this.followers.map((f) => f.view),
+      ...this.followers.filter((f) => !f.fly).map((f) => f.view),
     ]
     for (const v of views) {
       if (!v) continue
@@ -1086,75 +1128,157 @@ export class Game {
     } else this.onToast(`${name} failed`)
   }
 
-  // --- followers & pet ---
-  /** Recreates the follower and pet views next to the player. */
+  // --- followers ---
+  /** Recreates the following companions next to the player. */
   private spawnFollowers() {
     for (const f of this.followers) f.view.root.destroy({ children: true })
     this.followers = []
     const p = this.sim.player.m
-    for (const c of activeParty(this.char)) {
-      const view = this.makeView(COMPANION_CLASSES[c.cls].sprite as CharKey, p.x - 14, p.y + 6)
-      this.followers.push({ view, x: p.x - 14, y: p.y + 6, side: 1, back: 20 })
-    }
-    if (this.char.pet) {
-      const view = this.makeView(this.char.pet.kind as CharKey, p.x + 12, p.y + 4)
-      view.root.scale.set(0.55)
-      this.followers.push({ view, x: p.x + 12, y: p.y + 4, side: -1, back: 9 })
-    }
+    activeParty(this.char).forEach((c, i) => {
+      const def = companionDef(c.id)
+      const fly = def.move === 'fly'
+      const view = this.makeView(def.sprite as CharKey, p.x, p.y)
+      view.root.scale.set(def.scale ?? 1)
+      this.followers.push({
+        id: c.id,
+        view,
+        x: p.x,
+        y: p.y,
+        fly,
+        side: i === 0 ? 1 : -1,
+        back: fly ? 14 : def.scale ? 10 : 20,
+        m: fly ? null : createMover(p.x, p.y, 100, { w: 6, h: 4 }),
+        path: [],
+        goal: -1,
+        repath: 0,
+        stuck: 0,
+      })
+    })
   }
 
-  /** Followers trail behind the player, one on each side; they snap over long jumps. */
+  /**
+   * Followers trail behind the player, one on each side. Fliers glide straight to their spot over
+   * walls and water; walkers follow an A* path on the tile grid (re-planned when the spot moves to
+   * another tile) with real collision, speeding up when they fall behind.
+   */
   private renderFollowers(dt: number) {
+    if (dt <= 0) return
+    const map = this.level.map
+    const T = map.tileSize
     const p = this.views.get(this.sim.player.id)!.root.position
     const [fx, fy] = DIR_VEC[this.sim.player.m.facing]
-    for (const f of this.followers) {
-      // The follower walks further back on one side, the (small) pet close on the other.
-      const tx = p.x - fx * f.back - fy * 13 * f.side
-      const ty = p.y - fy * f.back * 0.7 + fx * 10 * f.side + 2
-      const dx = tx - f.x
-      const dy = ty - f.y
-      const d = Math.hypot(dx, dy)
-      const k = d > 200 ? 1 : Math.min(1, dt * 4)
-      f.x += dx * k
-      f.y += dy * k
+    this.followers.forEach((f, i) => {
+      let gx = p.x - fx * f.back - fy * 13 * f.side
+      let gy = p.y - fy * f.back * 0.7 + fx * 10 * f.side + 2
+      if (!f.fly && isSolid(map, Math.floor(gx / T), Math.floor(gy / T))) [gx, gy] = [p.x, p.y]
+      const d = Math.hypot(gx - f.x, gy - f.y)
+      let vx = 0
+      let vy = 0
+      if (d > FOLLOW_TELEPORT) {
+        // Lost (long jump, door, respawn): reappear beside the player.
+        ;[f.x, f.y, f.path] = [p.x, p.y, []]
+        if (f.m) Object.assign(f.m, { x: p.x, y: p.y })
+      } else if (f.fly) {
+        const k = Math.min(1, dt * 3.5)
+        vx = (gx - f.x) * k
+        vy = (gy - f.y) * k
+        f.x += vx
+        f.y += vy
+      } else if (d > 5) {
+        const m = f.m!
+        const ft = [Math.floor(m.x / T), Math.floor(m.y / T)] as const
+        const gt = [Math.floor(gx / T), Math.floor(gy / T)] as const
+        const goalKey = gt[1] * map.width + gt[0]
+        f.repath -= dt
+        if (goalKey !== f.goal && f.repath <= 0) {
+          f.goal = goalKey
+          f.repath = 0.25
+          f.path = findPath(map, ft[0], ft[1], gt[0], gt[1]) ?? []
+        }
+        // Next waypoint: the next path tile's center, or the exact spot once on its tile.
+        while (f.path.length && f.path[0]![0] === ft[0] && f.path[0]![1] === ft[1]) f.path.shift()
+        const [wx, wy] = f.path.length
+          ? [(f.path[0]![0] + 0.5) * T, (f.path[0]![1] + 0.5) * T]
+          : [gx, gy]
+        const wd = Math.hypot(wx - m.x, wy - m.y) || 1
+        const speed = Math.min(170, 70 + d * 0.9)
+        const step = Math.min(wd, speed * dt)
+        const [ox, oy] = [m.x, m.y]
+        moveBox(map, m, ((wx - m.x) / wd) * step, ((wy - m.y) / wd) * step)
+        vx = m.x - ox
+        vy = m.y - oy
+        // Wedged on a corner: plan again from where we are.
+        f.stuck = Math.hypot(vx, vy) < 0.05 ? f.stuck + dt : 0
+        if (f.stuck > 0.4) [f.goal, f.repath, f.stuck] = [-1, 0, 0]
+        f.x = m.x
+        f.y = m.y
+      }
+      const moving = Math.hypot(vx, vy) > 0.15 * dt * 60
+      const facing =
+        Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : vy > 0 ? 'down' : 'up'
+      // Fliers hover above their ground spot with a gentle bob.
+      const alt = f.fly ? 12 + Math.sin(this.time * 3 + i * 2) * 2 : 0
+      f.view.body.y = f.view.flash.y = -alt
       f.view.root.position.set(Math.round(f.x), Math.round(f.y))
       f.view.root.zIndex = f.y
-      const facing =
-        Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'
       this.animate(
         f.view,
-        d > 3 ? 'walk' : 'idle',
-        d > 3 ? facing : this.sim.player.m.facing,
+        moving ? 'walk' : 'idle',
+        moving ? facing : this.sim.player.m.facing,
         -1,
         dt,
       )
-    }
+    })
   }
 
-  /** G: tame the nearest weakened slime or boar with a Taming Charm. */
+  /** Glowing fliers (wisp, ember sprite) light their surroundings. */
+  private followerLights(): (MapLight & { haze: number })[] {
+    return this.followers.flatMap((f) => {
+      const l = companionDef(f.id).light
+      return l
+        ? [
+            {
+              x: f.x,
+              y: f.y - 14,
+              radius: 46,
+              color: [...l] as [number, number, number],
+              intensity: 0.8,
+              flicker: true,
+              haze: 0.8,
+            },
+          ]
+        : []
+    })
+  }
+
+  /** G: tame the nearest weakened slime or boar into a companion, using a Taming Charm. */
   private tame() {
     const p = this.sim.player
     if (p.dead) return
-    if (this.char.charms <= 0) return this.onToast('You need a Taming Charm. Tobin sells them.')
     const u = this.sim.units.find(
       (x) =>
         x.team === 'enemy' &&
         !x.dead &&
         !x.elite &&
-        x.kind in PETS &&
+        tameable(x.kind) &&
         x.hp / x.stats.maxHp < TAME_HP &&
         Math.hypot(x.m.x - p.m.x, x.m.y - p.m.y) < 40,
     )
     if (!u) return this.onToast('Weaken a slime or boar below a third of its health, then tame it.')
+    const id = tameable(u.kind)!
+    const name = companionDef(id).name
+    if (this.char.companions.some((c) => c.id === id))
+      return this.onToast(`You already have a ${name}`)
+    if (this.char.charms <= 0) return this.onToast('You need a Taming Charm. Tobin sells them.')
     this.char.charms--
-    this.char.pet = { kind: u.kind as PetKind, name: PETS[u.kind as PetKind].name }
+    unlockCompanion(this.char, id)
     u.dead = true // leaves quietly: no death event, no loot
     this.views.get(u.id)?.root.destroy({ children: true })
     this.views.delete(u.id)
     this.fx.sparks(u.m.x, u.m.y - 6, [0.6, 1, 0.7], 30, 60, -40, 0.8)
     this.fx.ring(u.m.x, u.m.y - 4, 4, 24, [0.6, 1, 0.7], 0.5)
     this.spawnFollowers()
-    this.onToast(`Tamed a ${this.char.pet.name}!`, 'reward')
+    this.onToast(`Tamed a ${name}!`, 'reward')
     this.applyStats()
   }
 
@@ -1166,11 +1290,11 @@ export class Game {
         changed = true
         const f = this.followers[i]
         if (f) this.fx.sparks(f.x, f.y - 10, [1, 0.85, 0.4], 24, 60, -40, 0.8)
-        this.onToast(`${c.name} reached level ${c.level}`, 'reward')
+        this.onToast(`${companionDef(c.id).name} reached level ${c.level}`, 'reward')
       }
       if (gainBond(c, BOND_PER_KILL)) {
         changed = true
-        this.onToast(`Bond with ${c.name}: ${c.bond}`, 'reward')
+        this.onToast(`Bond with ${companionDef(c.id).name}: ${c.bond}`, 'reward')
       }
     }
     // Companions resting at the tavern still earn half ("camp xp", GDD 5.2).
@@ -1184,15 +1308,10 @@ export class Game {
     if (respawn) this.spawnFollowers()
     this.applyStats()
   }
-  hire(i: number) {
-    const m = hireMercenary(this.char, i)
-    if (m) {
-      this.onToast(`${m.name} joins your company`, 'reward')
-      this.partyChanged(true)
-    }
-  }
-  dismiss(id: string) {
-    if (dismissCompanion(this.char, id)) this.partyChanged(true)
+  buyCompanion(id: CompanionId) {
+    if (!buyCompanion(this.char, id)) return
+    this.onToast(`${companionDef(id).name} joins your collection!`, 'reward')
+    this.partyChanged(true)
   }
   toggleParty(id: string) {
     if (toggleParty(this.char, id)) this.partyChanged(true)
@@ -1208,7 +1327,9 @@ export class Game {
     const levels = giveGift(this.char, id, bag)
     if (levels === null || !c) return
     this.onToast(
-      levels ? `Bond with ${c.name}: ${c.bond}` : `${c.name} appreciates the gift`,
+      levels
+        ? `Bond with ${companionDef(c.id).name}: ${c.bond}`
+        : `${companionDef(c.id).name} appreciates the gift`,
       'reward',
     )
     this.partyChanged()
@@ -1223,12 +1344,6 @@ export class Game {
     this.char.charms++
     this.emitCharacter()
   }
-  releasePet() {
-    this.char.pet = null
-    this.spawnFollowers()
-    this.applyStats()
-  }
-
   private emitCharacter() {
     this.onCharacter(this.char, this.stats)
   }
@@ -1454,6 +1569,7 @@ export class Game {
         ...this.eliteLights(),
         ...this.glowLights(),
         ...this.weatherFx.lights,
+        ...this.followerLights(),
         ...this.eventLights(),
         this.lanternLight,
         ...this.fx.lights,
@@ -1576,7 +1692,9 @@ export class Game {
         v.beam.alpha = 0.55 + 0.25 * Math.sin(this.time * 3 + d.id)
       }
       if (v.label) {
-        const show = d.loot.kind === 'item' && RARITIES.indexOf(d.loot.item.rarity) >= minRank
+        const show =
+          d.loot.kind === 'companion' ||
+          (d.loot.kind === 'item' && RARITIES.indexOf(d.loot.item.rarity) >= minRank)
         v.label.style.display = show ? '' : 'none'
         if (show)
           labels.push({
@@ -1618,22 +1736,27 @@ export class Game {
     const tex =
       loot.kind === 'item'
         ? Texture.from(iconCanvas(loot.item.base))
-        : Texture.from(iconCanvas(loot.kind))
+        : loot.kind === 'companion'
+          ? Texture.from(iconCanvas(companionDef(loot.id).portrait))
+          : loot.kind === 'shards'
+            ? Texture.from(iconCanvas('shard'))
+            : Texture.from(iconCanvas(loot.kind))
     const sprite = new Sprite(tex)
     sprite.anchor.set(0.5, 1)
-    sprite.scale.set(loot.kind === 'item' ? 0.75 : 0.6)
+    sprite.scale.set(loot.kind === 'item' ? 0.75 : loot.kind === 'companion' ? 0.45 : 0.6)
     this.entityLayer.addChild(sprite)
     let beam: Sprite | null = null
     let label: HTMLDivElement | null = null
     let light: DropView['light'] = null
-    if (loot.kind === 'item') {
-      const color = RARITY[loot.item.rarity].color
+    if (loot.kind === 'item' || loot.kind === 'companion') {
+      const companion = loot.kind === 'companion'
+      const color = companion ? '#5ff0d0' : RARITY[loot.item.rarity].color
       label = document.createElement('div')
       label.className = 'loot-label'
-      label.textContent = loot.item.name
+      label.textContent = companion ? `★ ${companionDef(loot.id).name}` : loot.item.name
       label.style.color = color
       this.labelLayer.appendChild(label)
-      if (BEAM_RARITIES.includes(loot.item.rarity)) {
+      if (companion || BEAM_RARITIES.includes(loot.item.rarity)) {
         beam = new Sprite(this.beamTex)
         beam.anchor.set(0.5, 1)
         beam.tint = parseInt(color.slice(1), 16)
@@ -1867,18 +1990,11 @@ export class Game {
         const b = this.sim.units.find((u) => u.def.ai?.type === 'boss' && !u.dead)
         return b ? { name: 'The Bone Warden', hp: Math.ceil(b.hp), maxHp: b.stats.maxHp } : null
       })(),
-      follower: (() => {
-        const c = activeParty(this.char)[0]
-        return c
-          ? {
-              name: c.name,
-              portrait: COMPANION_CLASSES[c.cls].portrait,
-              level: c.level,
-              bond: c.bond,
-            }
-          : null
-      })(),
-      pet: this.char.pet?.name ?? null,
+      followers: activeParty(this.char).map((c) => {
+        const d = companionDef(c.id)
+        return { name: d.name, portrait: d.portrait, level: c.level, bond: c.bond }
+      }),
+      shards: this.char.shards,
       weather: this.outdoors ? WEATHER[this.weather.kind].name : '',
       event: (() => {
         const ev = this.event

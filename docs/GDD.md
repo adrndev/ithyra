@@ -12,7 +12,7 @@
 | **Eye-catching pixel art** | Low-res pixel-perfect world (480×270 internal) with modern lighting: dynamic point lights, 2D shadow casting, animated reflective water, bloom, color grading, weather particles. Think "Core Keeper meets Diablo". |
 | **Satisfying grind** | Every run drops something. Randomized affixes, rarity tiers, sets, uniques. Visible numbers going up. Short sessions (10–15 min dungeon run) that chain into long ones. |
 | **A shared world (MMO)** | Persistent online world: zones with channels, parties of players, private dungeon instances, shared events, personal loot. You play *with* people. |
-| **Followers** | A loyal follower walks with you and turns its level, gear, talents and bond into bonuses for you: a second progression axis. |
+| **Companion collection** | Collect unique companions from quests, dungeons, taming and shops; two follow you (walking or flying) and turn their level, gear, talents and bond into bonuses for you. |
 | **Infinite but authored-feeling dungeons** | Procedural layouts built from hand-designed room templates + biome rules + modifiers, so every run is new but readable. |
 | **Living world** | Day/night cycle and weather that change visuals *and* gameplay (spawns, fishing, damage types, NPC schedules). |
 
@@ -83,25 +83,28 @@ Light/dark mechanic: Shade gets bonuses in darkness, Arcanist's spells emit ligh
 
 ---
 
-## 5. Followers (companions)
+## 5. Companions (collection of followers)
 
-Ithyra is an MMO: **other players are your party**. Companions are therefore **followers**: they walk behind you, never fight, can't be hit, and make *you* stronger. They are a second progression axis, not extra combatants (decided 2026-11-30).
+Ithyra is an MMO: **other players are your party**. Companions are a **collection**: they follow you, never fight, can't be hit, and make *you* stronger. A second progression axis (decided 2026-11-30).
 
-### 5.1 Getting followers
-- **Story followers** (recruited via questlines, fixed traits): *Brann* (dwarf shieldbearer), *Lys* (elf ranger); later *Mirelle*, *Kett*, *Oru*, *Veyla*.
-- **Mercenaries** (tavern, random names/traits, three new ones a day; cheap and replaceable).
-- **Pets** (tamed from weakened monsters with a Taming Charm): pickup radius, magic/gold find.
+### 5.1 Getting companions
+Each companion is unique (fixed name, look, traits, aura) and comes from one source:
+- **Quests** — Brann (Shield and Stone), Lys (A Ranger's Errand).
+- **Shops, various currencies** — Mags: Edda, Corwin (gold), Jory, Lantern Wisp (Rift Shards); Brunhild: Clockwork Owl (scrap).
+- **Drops** — Crypt Bat (rare in iron/gilded chests), Boneling (Bone Warden), Ember Sprite (sealed Rift Breaches).
+- **Taming** — weaken a slime/boar and use a Taming Charm (G): Slimeling, Piglet.
+- Duplicates turn into **Rift Shards** (also from world events and elites).
 
-### 5.2 Rules
-- **1 active follower + 1 pet** (keeps crowded MMO towns readable; a 2nd follower slot can unlock later).
-- Followers level with you from kills (capped at your level); resting followers get 50% "camp XP".
+### 5.2 Following
+- Up to **2 companions** follow at once.
+- **Walkers** path around walls and water with A* on the tile grid (re-planned as you move, faster when behind, teleport if lost). **Fliers** glide straight over everything, hovering with a ground shadow; some glow.
+- Companions level from your kills (capped at your level); resting ones get 50% "camp XP".
 
-### 5.3 What a follower gives you
-- **Role aura** by class, growing with follower level: Shieldbearer → armor/health, Sellsword → damage, Ranger/Bowhand → crit, Hedge Cleric → health regen.
-- **Gear** (weapon, armor, 2 trinkets — same item system): half of each item's stats pass to you.
-- **Talents** (2 branches × 3, points from follower levels): direct bonuses to you.
-- **Traits** (Brave, Lucky, Greedy, ...) and **bond perks** (bond 1–10 from kills and gifts) also apply to you.
-- Later: bond-10 combo, follower personal quests, cosmetic follower skins.
+### 5.3 What a companion gives you
+- **Aura** growing with its level (each companion has its own: armor, damage, crit, regen, magic/gold find, light, life steal...).
+- **Gear** (weapon, armor, 2 trinkets): half of each item's stats pass to you.
+- **Talents** (role tree, 2 branches × 3), **traits** and **bond perks** (bond 1–10 from kills and gifts).
+- Later: bond-10 combo, personal quests, cosmetic skins, more companions per region.
 
 ---
 

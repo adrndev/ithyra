@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { canAccept, NPCS, progressText, type NpcDef, type QuestDef } from '@ithyra/shared'
+import {
+  canAccept,
+  NPCS,
+  progressText,
+  shopCompanions,
+  type NpcDef,
+  type QuestDef,
+} from '@ithyra/shared'
 import { gameApi, useGameStore } from '../stores/game'
 import { iconUrl } from './icons'
 
@@ -98,11 +105,14 @@ const options = computed(() => {
   }
   if (npc.value?.role === 'vendor')
     out.push({ label: 'Show me your wares', icon: 'gold', act: () => openScreen('shop') })
-  if (npc.value?.role === 'tavern')
+  if (talk.value.kind === 'npc' && shopCompanions(talk.value.id).length)
     out.push({
-      label: 'Who is looking for work?',
+      label: 'Companions for sale',
       icon: 'bond_heart',
-      act: () => openScreen('tavern'),
+      act: () => {
+        store.vendor = talk.value.kind === 'npc' ? talk.value.id : null
+        openScreen('companions')
+      },
     })
   if (npc.value?.role === 'smith')
     out.push({ label: 'I need the forge', icon: 'scrap', act: () => openScreen('smith') })
@@ -110,7 +120,7 @@ const options = computed(() => {
   return out
 })
 
-function openScreen(s: 'shop' | 'smith' | 'tavern') {
+function openScreen(s: 'shop' | 'smith' | 'companions') {
   store.screen = s
   store.talk = null
 }

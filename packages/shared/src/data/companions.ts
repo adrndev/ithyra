@@ -1,10 +1,9 @@
 import type { Mods } from './items'
-import type { UnitKind } from './units'
 
 // Followers (GDD §5): companions never fight. They follow the player and turn their level, gear,
 // talents, traits and bond into bonuses for the player.
 
-/** Flavor + which aura a follower gives. */
+/** Which talent tree a companion uses. */
 export type Role = 'tank' | 'fighter' | 'archer' | 'healer'
 
 export interface TalentDef {
@@ -19,20 +18,6 @@ export interface TalentDef {
   mods: Mods
 }
 export const TALENT_MAX = 3
-
-export interface CompanionClass {
-  name: string
-  role: Role
-  /** Character sprite key (client asset manifest). */
-  sprite: string
-  /** pxl portrait key (art/town.px.js). */
-  portrait: string
-  /** Bonus to the player per follower level. */
-  aura: Mods
-  auraDesc: string
-  branches: readonly [string, string]
-  talents: readonly TalentDef[]
-}
 
 const t = (
   id: string,
@@ -76,62 +61,17 @@ const HEALER = [
   t('lantern', 'Lanternkeeper', 1, 2, '+8 light radius per rank', { lightRadius: 8 }),
 ]
 
-export const COMPANION_CLASSES = {
-  brann: {
-    name: 'Shieldbearer',
-    role: 'tank',
-    sprite: 'brann',
-    portrait: 'portrait_brann',
-    aura: { armorPct: 1, hpPct: 0.5 },
-    auraDesc: 'armor and health',
-    branches: ['Wall', 'Hammer'],
-    talents: TANK,
-  },
-  lys: {
-    name: 'Ranger',
-    role: 'archer',
-    sprite: 'lys',
-    portrait: 'portrait_lys',
-    aura: { critChance: 0.25, critMult: 1 },
-    auraDesc: 'critical hits',
-    branches: ['Marksman', 'Wayfarer'],
-    talents: ARCHER,
-  },
-  fighter: {
-    name: 'Sellsword',
-    role: 'fighter',
-    sprite: 'fighter',
-    portrait: 'portrait_merc_fighter',
-    aura: { damagePct: 1 },
-    auraDesc: 'damage',
-    branches: ['Blade', 'Guard'],
-    talents: FIGHTER,
-  },
-  archer: {
-    name: 'Bowhand',
-    role: 'archer',
-    sprite: 'archer',
-    portrait: 'portrait_merc_archer',
-    aura: { critChance: 0.25, critMult: 1 },
-    auraDesc: 'critical hits',
-    branches: ['Marksman', 'Wayfarer'],
-    talents: ARCHER,
-  },
-  cleric: {
-    name: 'Hedge Cleric',
-    role: 'healer',
-    sprite: 'cleric',
-    portrait: 'portrait_merc_cleric',
-    aura: { hpRegen: 0.15, hpPct: 0.3 },
-    auraDesc: 'health and regeneration',
-    branches: ['Mercy', 'Wrath'],
-    talents: HEALER,
-  },
-} as const satisfies Record<string, CompanionClass>
-export type CompanionClassId = keyof typeof COMPANION_CLASSES
-export const MERC_CLASSES = ['fighter', 'archer', 'cleric'] as const satisfies CompanionClassId[]
+export const TALENT_TREES: Record<
+  Role,
+  { branches: readonly [string, string]; talents: readonly TalentDef[] }
+> = {
+  tank: { branches: ['Wall', 'Hammer'], talents: TANK },
+  fighter: { branches: ['Blade', 'Guard'], talents: FIGHTER },
+  archer: { branches: ['Marksman', 'Wayfarer'], talents: ARCHER },
+  healer: { branches: ['Mercy', 'Wrath'], talents: HEALER },
+}
 
-/** Fixed for story followers, random (1–2) for mercenaries. All apply to the player. */
+/** Fixed per companion. All apply to the player. */
 export const TRAITS = {
   brave: { name: 'Brave', desc: '+4% health', mods: { hpPct: 4 } },
   fierce: { name: 'Fierce', desc: '+4% damage', mods: { damagePct: 4 } },
@@ -140,31 +80,197 @@ export const TRAITS = {
   swift: { name: 'Swift', desc: '+4% move speed', mods: { moveSpeedPct: 4 } },
   greedy: { name: 'Greedy', desc: '+15% gold find', mods: { goldFind: 15 } },
   lucky: { name: 'Lucky', desc: '+10 magic find', mods: { magicFind: 10 } },
-  frail: { name: 'Frail', desc: '−3% health', mods: { hpPct: -3 } },
-  clumsy: { name: 'Clumsy', desc: '−1% crit chance', mods: { critChance: -1 } },
 } as const satisfies Record<string, { name: string; desc: string; mods: Mods }>
 export type TraitId = keyof typeof TRAITS
-export const GOOD_TRAITS: TraitId[] = [
-  'brave',
-  'fierce',
-  'keen',
-  'tough',
-  'swift',
-  'greedy',
-  'lucky',
-]
-export const BAD_TRAITS: TraitId[] = ['frail', 'clumsy']
 
-/** Story followers: recruited by quest (data/quests.ts), never dismissed. */
-export const STORY_COMPANIONS = {
-  brann: { name: 'Brann', traits: ['brave', 'tough'] },
-  lys: { name: 'Lys', traits: ['keen', 'swift'] },
-} as const satisfies Record<string, { name: string; traits: TraitId[] }>
+/** Shop currencies. Rift Shards come from world events, elites and duplicate companions. */
+export type Currency = 'gold' | 'scrap' | 'shards'
 
-export const MERC_NAMES = [
-  'Aldo', 'Berit', 'Corwin', 'Dagny', 'Edda', 'Falk', 'Greta', 'Hosk', 'Ilsa', 'Jory',
-  'Kaia', 'Lenn', 'Mira', 'Nils', 'Orla', 'Pim', 'Runa', 'Sten', 'Tove', 'Ulf',
-] // prettier-ignore
+export type CompanionSource =
+  | { kind: 'quest'; quest: string }
+  | { kind: 'shop'; npc: string; currency: Currency; price: number }
+  | { kind: 'drop'; from: string }
+  | { kind: 'tame'; unit: string }
+
+export interface CompanionDef {
+  name: string
+  title: string
+  role: Role
+  /** Walkers path around obstacles (A*); fliers glide over everything. */
+  move: 'walk' | 'fly'
+  /** Character sprite key (client asset manifest) and draw scale. */
+  sprite: string
+  scale?: number
+  /** pxl portrait key (art/town.px.js). */
+  portrait: string
+  /** Bonus to the player per companion level. */
+  aura: Mods
+  auraDesc: string
+  traits: readonly TraitId[]
+  source: CompanionSource
+  /** Widens the player's loot pickup while following. */
+  pickup?: boolean
+  /** Glows (fliers), linear RGB. */
+  light?: readonly [number, number, number]
+}
+
+const C = (d: CompanionDef) => d
+
+/** The collection (GDD §5). Ids are stable save keys. */
+export const COMPANIONS = {
+  brann: C({
+    name: 'Brann',
+    title: 'Dwarven Shieldbearer',
+    role: 'tank',
+    move: 'walk',
+    sprite: 'brann',
+    portrait: 'portrait_brann',
+    aura: { armorPct: 1, hpPct: 0.5 },
+    auraDesc: 'armor and health',
+    traits: ['brave', 'tough'],
+    source: { kind: 'quest', quest: 'c1' },
+  }),
+  lys: C({
+    name: 'Lys',
+    title: 'Elven Ranger',
+    role: 'archer',
+    move: 'walk',
+    sprite: 'lys',
+    portrait: 'portrait_lys',
+    aura: { critChance: 0.25, critMult: 1 },
+    auraDesc: 'critical hits',
+    traits: ['keen', 'swift'],
+    source: { kind: 'quest', quest: 'c2' },
+  }),
+  edda: C({
+    name: 'Edda',
+    title: 'Sellsword',
+    role: 'fighter',
+    move: 'walk',
+    sprite: 'fighter',
+    portrait: 'portrait_merc_fighter',
+    aura: { damagePct: 1 },
+    auraDesc: 'damage',
+    traits: ['fierce'],
+    source: { kind: 'shop', npc: 'innkeeper', currency: 'gold', price: 400 },
+  }),
+  corwin: C({
+    name: 'Corwin',
+    title: 'Hedge Cleric',
+    role: 'healer',
+    move: 'walk',
+    sprite: 'cleric',
+    portrait: 'portrait_merc_cleric',
+    aura: { hpRegen: 0.15, hpPct: 0.3 },
+    auraDesc: 'health and regeneration',
+    traits: ['brave'],
+    source: { kind: 'shop', npc: 'innkeeper', currency: 'gold', price: 650 },
+  }),
+  jory: C({
+    name: 'Jory',
+    title: 'Bowhand',
+    role: 'archer',
+    move: 'walk',
+    sprite: 'archer',
+    portrait: 'portrait_merc_archer',
+    aura: { critChance: 0.25, critMult: 1 },
+    auraDesc: 'critical hits',
+    traits: ['lucky'],
+    source: { kind: 'shop', npc: 'innkeeper', currency: 'shards', price: 40 },
+  }),
+  wisp: C({
+    name: 'Lantern Wisp',
+    title: 'Drifting Light',
+    role: 'healer',
+    move: 'fly',
+    sprite: 'wisp',
+    portrait: 'portrait_wisp',
+    aura: { lightRadius: 2, magicFind: 0.5 },
+    auraDesc: 'light radius and magic find',
+    traits: ['lucky'],
+    source: { kind: 'shop', npc: 'innkeeper', currency: 'shards', price: 25 },
+    light: [0.7, 0.85, 1],
+  }),
+  owl: C({
+    name: 'Clockwork Owl',
+    title: 'Brass Familiar',
+    role: 'archer',
+    move: 'fly',
+    sprite: 'owl',
+    portrait: 'portrait_owl',
+    aura: { critChance: 0.2, cdr: 0.1 },
+    auraDesc: 'crit chance and cooldowns',
+    traits: ['keen'],
+    source: { kind: 'shop', npc: 'smith', currency: 'scrap', price: 80 },
+  }),
+  bat: C({
+    name: 'Crypt Bat',
+    title: 'Echo in the Dark',
+    role: 'fighter',
+    move: 'fly',
+    sprite: 'bat',
+    portrait: 'portrait_bat',
+    aura: { lifeSteal: 0.1 },
+    auraDesc: 'life steal',
+    traits: ['swift'],
+    source: { kind: 'drop', from: 'Rare find in iron and gilded chests' },
+  }),
+  boneling: C({
+    name: 'Boneling',
+    title: "The Warden's Last Shard",
+    role: 'tank',
+    move: 'walk',
+    sprite: 'boneling',
+    portrait: 'portrait_boneling',
+    aura: { armorPct: 1.2 },
+    auraDesc: 'armor',
+    traits: ['tough'],
+    source: { kind: 'drop', from: 'Dropped by the Bone Warden' },
+  }),
+  ember: C({
+    name: 'Ember Sprite',
+    title: 'Spark of the Rift',
+    role: 'fighter',
+    move: 'fly',
+    sprite: 'ember',
+    portrait: 'portrait_ember',
+    aura: { damagePct: 0.6, burnOnHit: 0.2 },
+    auraDesc: 'damage and burning hits',
+    traits: ['fierce'],
+    source: { kind: 'drop', from: 'Sometimes found when a Rift Breach is sealed' },
+    light: [1, 0.55, 0.2],
+  }),
+  slimeling: C({
+    name: 'Slimeling',
+    title: 'Squishy Friend',
+    role: 'healer',
+    move: 'walk',
+    sprite: 'slime',
+    scale: 0.55,
+    portrait: 'portrait_slimeling',
+    aura: { magicFind: 1 },
+    auraDesc: 'magic find',
+    traits: ['lucky'],
+    source: { kind: 'tame', unit: 'slime' },
+    pickup: true,
+  }),
+  piglet: C({
+    name: 'Piglet',
+    title: 'Truffle Hunter',
+    role: 'tank',
+    move: 'walk',
+    sprite: 'boar',
+    scale: 0.55,
+    portrait: 'portrait_piglet',
+    aura: { goldFind: 1.5 },
+    auraDesc: 'gold find',
+    traits: ['greedy'],
+    source: { kind: 'tame', unit: 'boar' },
+    pickup: true,
+  }),
+} as const satisfies Record<string, CompanionDef>
+export type CompanionId = keyof typeof COMPANIONS
+export const companionDef = (id: string): CompanionDef => COMPANIONS[id as CompanionId]
 
 /** Bond passives (GDD 5.3), cumulative. Bond 10's combo ability comes later. */
 export const BOND_PERKS: { level: number; desc: string; mods: Mods }[] = [
@@ -174,19 +280,15 @@ export const BOND_PERKS: { level: number; desc: string; mods: Mods }[] = [
   { level: 10, desc: '+4% damage, +4% health', mods: { damagePct: 4, hpPct: 4 } },
 ]
 export const MAX_BOND = 10
-/** Active followers (MMO towns stay readable); pets are separate. */
-export const PARTY_SIZE = 1
-/** Share of a follower's gear stats that pass to the player. */
+/** Companions following at once. */
+export const PARTY_SIZE = 2
+/** Share of a companion's gear stats that pass to the player. */
 export const FOLLOWER_GEAR_SHARE = 0.5
+/** A companion you already own drops/unlocks as Rift Shards instead. */
+export const DUPLICATE_SHARDS = 15
 
-/** Pets: tamed from weakened monsters with a Taming Charm. Bonuses go to the player. */
-export const PETS = {
-  slime: { name: 'Slimeling', desc: '+10 magic find, wider pickup', mods: { magicFind: 10 } },
-  boar: { name: 'Piglet', desc: '+15% gold find, wider pickup', mods: { goldFind: 15 } },
-} as const satisfies Partial<Record<UnitKind, { name: string; desc: string; mods: Mods }>>
-export type PetKind = keyof typeof PETS
 export const CHARM_PRICE = 120
 /** A monster can be tamed below this health fraction. */
 export const TAME_HP = 0.35
-/** Extra loot pickup radius with a pet out, px. */
-export const PET_PICKUP = 24
+/** Extra loot pickup radius from `pickup` companions, px. */
+export const COMPANION_PICKUP = 24

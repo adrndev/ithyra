@@ -40,20 +40,17 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
       </div>
     </div>
 
-    <div v-if="hud.snap.follower || hud.snap.pet" class="partyframes">
-      <div v-if="hud.snap.follower" class="pframe px-tooltip">
-        <img class="face" :src="iconUrl(hud.snap.follower.portrait)" alt="" />
+    <div v-if="hud.snap.followers.length" class="partyframes">
+      <div v-for="f in hud.snap.followers" :key="f.name" class="pframe px-tooltip">
+        <img class="face" :src="iconUrl(f.portrait)" alt="" />
         <div class="pinfo">
           <div class="pname">
-            {{ hud.snap.follower.name }} <small>Lv {{ hud.snap.follower.level }}</small>
+            {{ f.name }} <small>Lv {{ f.level }}</small>
           </div>
-          <div class="bond" :title="`Bond ${hud.snap.follower.bond} / 10`">
-            <img :src="iconUrl('bond_heart')" alt="" />{{ hud.snap.follower.bond }}
+          <div class="bond" :title="`Bond ${f.bond} / 10`">
+            <img :src="iconUrl('bond_heart')" alt="" />{{ f.bond }}
           </div>
         </div>
-      </div>
-      <div v-if="hud.snap.pet" class="petline">
-        <img :src="iconUrl('paw')" alt="" />{{ hud.snap.pet }}
       </div>
     </div>
 
@@ -129,6 +126,9 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
         </div>
       </div>
       <div class="gold"><img :src="iconUrl('gold')" alt="" class="coin" />{{ hud.snap.gold }}</div>
+      <div v-if="hud.snap.shards" class="gold shards" title="Rift Shards">
+        <img :src="iconUrl('shard')" alt="" class="coin" />{{ hud.snap.shards }}
+      </div>
     </div>
 
     <div v-if="hud.snap.dead" class="center">
@@ -144,6 +144,9 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
 </template>
 
 <style scoped>
+.shards {
+  color: #8ff0ff;
+}
 .event {
   position: fixed;
   top: 44px;
@@ -227,18 +230,6 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
 }
 .bond img {
   width: 14px;
-  image-rendering: pixelated;
-}
-.petline {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--ink-dim);
-  text-shadow: 1px 1px 0 #000;
-}
-.petline img {
-  width: 16px;
   image-rendering: pixelated;
 }
 .topleft {

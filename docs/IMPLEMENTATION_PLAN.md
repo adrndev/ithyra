@@ -103,7 +103,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - Deferred: NPC schedules (Phase 9), fast travel/waypoints (needs a 2nd region, Phase 10), branching story dialogue graphs (with Act 2 content), persistence (Phase 5).
 - **DoD:** met — `docs/screenshots/phase7-*.png`.
 
-## Phase 8 — Companions ✅ (reworked into non-combat followers for the MMO, see GDD §5)
+## Phase 8 — Companions ✅ (reworked: non-combat collection of followers, walkers A*, fliers; see GDD §5)
 - [x] Companion entity + AI (follow, combat roles, tactics presets + rules)
 - [x] Companion equipment, leveling, skill tree (small), downed/revive
 - [x] Bond system + gifts + bond passives

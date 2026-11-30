@@ -724,7 +724,10 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
     })
     if (u.def.loot) {
       const ps = p.stats
-      const def = u.elite ? { ...u.def.loot, item: Math.min(1, u.def.loot.item * 3) } : u.def.loot
+      // Elites: triple item chance and a few Rift Shards.
+      const def = u.elite
+        ? { ...u.def.loot, item: Math.min(1, u.def.loot.item * 3), shards: [1, 3] as const }
+        : u.def.loot
       const mf = ps.magicFind + (u.elite ? 100 : 0)
       // Scatter around the corpse so several drops don't stack into one pickup.
       for (const loot of rollLoot(w.rng, def, u.stats.level, mf, ps.goldFind, w.luck))
