@@ -114,12 +114,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - Deferred: bond-10 combo ability, companion personal quests, 3rd party slot (lvl 40), companions' own sprites (placeholders)
 - **DoD:** adventure with 2 companions who fight sensibly, level up, wear gear, and gain bond.
 
-## Phase 9 — World systems: day/night, weather, events
-- [ ] World clock (shared), day phases, LUT blend, sun-direction shadows, NPC schedule hookup
-- [ ] Weather state machine per region; particle layers (rain, snow, ash), splashes, puddles, fog shader, lightning, wind sway, cloud shadows
-- [ ] Gameplay hooks: elemental weather modifiers, night spawns, MF bonuses
-- [ ] Overworld world events: Rift Breach, Gilded Thief, Caravan escort
-- [ ] Ambient audio layers (Howler) + music crossfades
+## Phase 9 — World systems: day/night, weather, events ✅
+- [x] World clock (shared), day phases, LUT blend (per-phase grade tint), sun-direction shadows, NPC schedule hookup (opening hours)
+- [x] Weather state machine per region; particle layers (rain, snow, ash, veil), splashes, puddles, fog shader, lightning, cloud shadows
+- [x] Gameplay hooks: elemental weather modifiers, night spawns, MF bonuses
+- [x] Overworld world events: Rift Breach, Gilded Thief, Caravan escort
+- [x] Ambient audio layers (procedural Web Audio for now) + crossfades
+- Deferred: wind sway (needs foliage sprites), music + Howler (needs audio assets), NPCs walking between schedule spots, snow/ash regions
 - **DoD:** watch a full day cycle with a thunderstorm at dusk — the showcase moment.
 
 ## Phase 10 — Content expansion I (regions 2–3, classes)

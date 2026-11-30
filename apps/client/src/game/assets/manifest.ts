@@ -17,6 +17,9 @@ export const characters = {
   pyromancer: { color: '#d8d0c0', body: [10, 20] },
   boar: { color: '#8a5a3c', body: [20, 12] },
   mimic: { color: '#b07a3a', body: [16, 12] },
+  shade: { color: '#8a7ad8', body: [10, 18] },
+  thief: { color: '#ffd34a', body: [10, 16] },
+  cart: { color: '#8a6a3a', body: [20, 12] },
   boss: { color: '#e6dcc4', body: [24, 30] },
 } as const satisfies Record<string, { color: string; body: readonly [number, number] }>
 

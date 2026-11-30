@@ -8,7 +8,26 @@ import {
   TextureSource,
 } from 'pixi.js'
 import {
+  ambientAt,
+  dayPhase,
+  elementMods,
+  EVENT_INTERVAL,
+  isNight,
+  NPCS,
+  startWorldEvent,
+  stepWorldEvent,
+  sunAt,
+  weatherAt,
+  worldClock,
+  WEATHER,
+  WORLD_EVENTS,
+  type WeatherKind,
+  type WeatherParams,
+  type WorldEvent,
+  type WorldEventKind,
+  type SpawnWhen,
   activeParty,
+  vanish,
   addCompanion,
   BOND_PER_KILL,
   CHARM_PRICE,
@@ -100,7 +119,9 @@ import { BORDER, VIEW_H, VIEW_W } from './constants'
 import { Input } from './input'
 import { loadMap, type LoadedMap } from './map/loadMap'
 import { Fx } from './render/Fx'
-import { Lighting } from './render/Lighting'
+import { Lighting, type WorldLook } from './render/Lighting'
+import { WeatherFx } from './render/Weather'
+import { Ambience } from './audio/Ambience'
 import { QUALITY, type Quality } from './render/quality'
 import { iconCanvas } from '../ui/icons'
 
@@ -124,6 +145,17 @@ const ELITE_COLOR: Record<EliteAffix, [number, number, number]> = {
   swift: [0.3, 0.9, 1],
   vampiric: [0.9, 0.15, 0.3],
 }
+/** Grade tint per day phase (multiplied over the final image). */
+const PHASE_TINT: Record<string, [number, number, number]> = {
+  dawn: [1.04, 0.96, 1.0],
+  day: [1, 1, 1],
+  dusk: [1.08, 0.95, 0.86],
+  night: [0.9, 0.96, 1.1],
+}
+/** Extra magic find at night in the overworld (GDD 9.1). */
+const NIGHT_MF = 10
+const REGION = 'mossvale'
+
 /** Something the player can talk to or use with F. */
 export type Interactable = { kind: 'npc'; id: string } | { kind: 'board' } | { kind: 'stash' }
 const INTERACT_TALK = 22
@@ -220,6 +252,9 @@ export interface HudSnapshot {
     revive: number
   }[]
   pet: string | null
+  weather: string
+  /** Active world event for the tracker (dir = screen angle toward it, null when on screen). */
+  event: { name: string; goal: string; left: number; wave: number; dir: number | null } | null
   /** Remaining cooldown fraction per player skill, 0 = ready. */
   cooldowns: Record<string, number>
   player: { x: number; y: number; tx: number; ty: number; state: string; facing: string }
@@ -247,8 +282,26 @@ export class Game {
     flicker: true,
   }
   private time = 0
-  /** 0..1, 0 = midnight. Starts at dusk so lights are visible right away. */
-  private timeOfDay = 0.78
+  /** 0..1, 0 = midnight, from the shared world clock (T fast-forwards locally). */
+  private timeOfDay = worldClock(Date.now() / 1000).time
+  private worldDay = worldClock(Date.now() / 1000).day
+  /** Dev/tests: pin the weather. */
+  forceWeather: WeatherKind | null = null
+  private weather: { kind: WeatherKind; params: WeatherParams } = {
+    kind: 'clear',
+    params: { ...WEATHER.clear },
+  }
+  private weatherFx = new WeatherFx()
+  readonly audio = new Ambience()
+  private flash = 0
+  private flashAgain = 0
+  private windOff = 0
+  private sunShadows = new Graphics()
+  private lootKey = ''
+  /** Active overworld world event and the time until the next one. */
+  event: WorldEvent | null = null
+  private eventTimer = EVENT_INTERVAL * 0.4
+  private eventProp: Prop | null = null
   private level!: LoadedMap
   private sim!: SimWorld
   private spawn = { x: 0, y: 0 }
@@ -326,6 +379,10 @@ export class Game {
     host.appendChild(this.viewport)
     this.beamTex = beamTexture()
     this.input = new Input(this.viewport)
+    // Browsers only start audio after a user gesture.
+    const wake = () => this.audio.start()
+    window.addEventListener('keydown', wake, { once: true })
+    window.addEventListener('pointerdown', wake, { once: true })
 
     this.entityLayer.zIndex = 1
     this.scene.addChild(this.world)
@@ -382,7 +439,17 @@ export class Game {
     for (const m of this.markers.values()) m.destroy()
     this.markers.clear()
     this.entityLayer.removeChildren().forEach((c) => c.destroy({ children: true }))
-    if (this.level) this.world.removeChild(this.level.below, this.entityLayer, this.level.above)
+    if (this.level)
+      this.world.removeChild(
+        this.level.below,
+        this.sunShadows,
+        this.entityLayer,
+        this.level.above,
+        this.weatherFx.layer,
+      )
+    this.weatherFx.clear()
+    this.event = null
+    this.eventProp = null
     this.level?.below.destroy({ children: true })
     this.level?.above.destroy({ children: true })
 
@@ -404,7 +471,13 @@ export class Game {
     )
     const { map } = this.level
     this.level.above.zIndex = 2
-    this.world.addChild(this.level.below, this.entityLayer, this.level.above)
+    this.world.addChild(
+      this.level.below,
+      this.sunShadows,
+      this.entityLayer,
+      this.level.above,
+      this.weatherFx.layer,
+    )
     const quality = this.lighting?.quality
     this.lighting = new Lighting(map, this.level.water)
     if (quality) this.lighting.quality = quality
@@ -425,6 +498,7 @@ export class Game {
           y: o.y,
           level: num(o.props.level, 1),
           elite: o.props.elite as EliteAffix | undefined,
+          when: o.props.when as SpawnWhen | undefined,
         }
       })
     const chests = map.objects
@@ -445,6 +519,10 @@ export class Game {
       {
         respawn: id.kind === 'overworld',
         chests,
+        conditions: {
+          night: id.kind === 'overworld' && isNight(this.timeOfDay),
+          storm: false,
+        },
       },
     )
     this.applyStats()
@@ -568,6 +646,7 @@ export class Game {
     let best: Interactable | null = null
     let bestD = INTERACT_TALK
     for (const [id, v] of this.npcViews) {
+      if (!v.root.visible) continue
       const d = Math.hypot(v.root.x - p.x, v.root.y - p.y)
       if (d < bestD) [best, bestD] = [{ kind: 'npc', id }, d]
     }
@@ -611,7 +690,8 @@ export class Game {
       m.visible = true
       m.position.set(Math.round(x), Math.round(y + Math.sin(this.time * 3) * 1.5)) // gentle bob
     }
-    for (const [id, v] of this.npcViews) place(id, giverState(id), v.root.x, v.root.y - 26)
+    for (const [id, v] of this.npcViews)
+      place(id, v.root.visible ? giverState(id) : null, v.root.x, v.root.y - 26)
     for (const pr of this.props)
       if (pr.kind === 'board') place('board', giverState('board'), pr.x, pr.y - 28)
     const near = this.near
@@ -712,6 +792,7 @@ export class Game {
     const i = this.input
     if (this.loading) return
     if (i.consume('debug')) this.debug = !this.debug
+    if (i.consume('mute')) this.audio.toggleMute()
     if (i.consume('pause')) this.paused = !this.paused
     if (i.consume('quality')) {
       const names = Object.keys(QUALITY) as Quality[]
@@ -721,7 +802,10 @@ export class Game {
     if (this.paused) i.clearPressed()
     else {
       this.time += dt
-      this.timeOfDay = (this.timeOfDay + (dt * (i.isDown('timeFast') ? 120 : 1)) / DAY_SECONDS) % 1
+      this.timeOfDay += (dt * (i.isDown('timeFast') ? 120 : 1)) / DAY_SECONDS
+      if (this.timeOfDay >= 1)
+        [this.timeOfDay, this.worldDay] = [this.timeOfDay - 1, this.worldDay + 1]
+      this.updateWorld(dt)
       // Hit-stop freezes the simulation for a few frames; rendering and fx keep going.
       if (this.fx.hitstop > 0) this.acc = 0
       else this.acc += dt
@@ -783,6 +867,7 @@ export class Game {
       },
       SIM_DT,
     )
+    if (this.event && stepWorldEvent(this.sim, this.event, SIM_DT)) this.eventEnded(this.event)
     for (const e of this.sim.events) {
       if (e.type === 'windup' && e.unit === this.sim.player.id && e.skill === this.buffered?.skill)
         this.buffered = null
@@ -840,6 +925,10 @@ export class Game {
 
   private applyStats() {
     this.stats = computeStats(this.char)
+    if (this.levelId.kind === 'overworld') {
+      this.stats.magicFind += this.weather.params.mf + (isNight(this.timeOfDay) ? NIGHT_MF : 0)
+      this.stats.goldFind += this.weather.params.gf
+    }
     setPlayerStats(this.sim, this.stats)
     activeParty(this.char).forEach((c, slot) => {
       const u = this.companionUnits.get(c.id)
@@ -848,6 +937,188 @@ export class Game {
       u.brain = brainOf(c, slot)
     })
     this.emitCharacter()
+  }
+
+  // --- world: clock, weather, events ---
+  private get outdoors() {
+    return this.levelId.kind === 'overworld'
+  }
+
+  /** Clock-driven state: weather, sim conditions, loot bonuses, lightning, NPC hours, events. */
+  private updateWorld(dt: number) {
+    const night = isNight(this.timeOfDay)
+    const seconds = (this.worldDay + this.timeOfDay) * DAY_SECONDS
+    const wx = this.outdoors
+      ? weatherAt(REGION, seconds, this.forceWeather ?? undefined)
+      : { kind: 'clear' as const, params: { ...WEATHER.clear, clouds: 0 } }
+    const key = `${wx.kind}:${night}:${this.levelId.kind}`
+    const prevKind = this.weather.kind
+    this.weather = { kind: wx.kind, params: wx.params }
+    if (key !== this.lootKey) {
+      this.lootKey = key
+      this.applyStats() // weather and night change magic/gold find
+      if (this.outdoors && wx.kind !== prevKind && wx.kind !== 'clear')
+        this.onToast(WEATHER[wx.kind].name)
+    }
+    const c = this.sim.conditions
+    c.night = this.outdoors && night
+    c.storm = this.outdoors && wx.params.lightning > 0.05
+    this.sim.elementMult = this.outdoors ? elementMods(wx.params, night) : {}
+
+    // Lightning: a bright double flash; thunder follows (audio).
+    if (Math.random() < wx.params.lightning * dt) {
+      this.flash = 1
+      this.flashAgain = 0.12 + Math.random() * 0.1
+      this.audio.thunder(0.4 + Math.random() * 1.6)
+    }
+    if (this.flashAgain > 0 && (this.flashAgain -= dt) <= 0) this.flash = 0.8
+    this.flash = Math.max(0, this.flash - dt * 6)
+    this.windOff +=
+      dt * (12 + 50 * wx.params.rain + 20 * wx.params.clouds + 40 * wx.params.lightning)
+
+    // NPC hours: shops close at night, the fisherman only fishes at dusk and dawn.
+    for (const [id, v] of this.npcViews) v.root.visible = this.npcOpen(id)
+
+    // Events: on a timer, or a Veil Storm tears a rift open.
+    if (!this.outdoors || this.event?.status === 'active') return
+    this.eventTimer -= dt
+    if (this.eventTimer <= 0 || (wx.kind === 'veil' && prevKind !== 'veil')) {
+      const kinds: WorldEventKind[] = ['rift', 'thief', 'caravan']
+      this.startEvent(
+        wx.kind === 'veil' ? 'rift' : kinds[Math.floor(Math.random() * kinds.length)]!,
+      )
+    }
+  }
+
+  private npcOpen(id: string): boolean {
+    const h = (NPCS[id as keyof typeof NPCS] as { hours?: readonly [number, number] }).hours
+    if (!h) return true
+    const t = this.timeOfDay
+    return h[0] < h[1] ? t >= h[0] && t < h[1] : t >= h[0] || t < h[1]
+  }
+
+  /** Grade, sun, clouds, fog and wetness for the lighting pass. */
+  private worldLook(): WorldLook {
+    const w = this.weather.params
+    if (!this.outdoors)
+      return {
+        sun: { dx: 0, dy: 1, length: 0, strength: 0 },
+        clouds: 0,
+        wind: [0, 0],
+        fog: 0,
+        fogColor: [0.75, 0.78, 0.85],
+        wet: 0,
+        rain: 0,
+        tint: [1, 1, 1],
+        flash: 0,
+      }
+    const sun = sunAt(this.timeOfDay)
+    const phase = PHASE_TINT[dayPhase(this.timeOfDay)]!
+    const veil = w.veil
+    return {
+      sun: { ...sun, strength: sun.strength * (1 - 0.85 * w.clouds) },
+      clouds: w.clouds,
+      wind: [this.windOff, this.windOff * 0.35],
+      fog: w.fog,
+      fogColor: veil > 0.1 ? [0.75, 0.55, 1] : [0.75, 0.78, 0.85],
+      wet: w.wet,
+      rain: w.rain,
+      tint: phase.map((v, i) => v * (1 + veil * [0.02, -0.12, 0.14][i]!)) as [
+        number,
+        number,
+        number,
+      ],
+      flash: this.flash,
+    }
+  }
+
+  /** Ambient light for the lighting pass: time-of-day curve × weather dimming, lightning on top. */
+  private worldAmbient() {
+    const a = ambientAt(this.timeOfDay)
+    const dim = this.weather.params.dim
+    return {
+      color: a.color.map((v) => v * dim + this.flash * 0.9) as [number, number, number],
+      saturation: a.saturation * (1 - 0.3 * (1 - dim)),
+    }
+  }
+
+  /** Directional sun shadows under units and NPCs: long at dawn and dusk, gone at night. */
+  private drawSunShadows() {
+    const g = this.sunShadows.clear()
+    const look = this.worldLook()
+    const { dx, dy, length, strength } = look.sun
+    if (strength < 0.05 || !QUALITY[this.lighting.quality].shadows) return
+    const views = [
+      ...this.sim.units.filter((u) => !u.dead && !u.downed).map((u) => this.views.get(u.id)),
+      ...this.npcs.filter((v) => v.root.visible),
+      ...(this.pet ? [this.pet.view] : []),
+    ]
+    for (const v of views) {
+      if (!v) continue
+      const [bw, bh] = characters[v.char].body
+      const len = (length * bh) / 20
+      // A tapering blob along the shadow direction: a few overlapping ellipses.
+      for (let k = 0; k <= 3; k++) {
+        const f = k / 3
+        const r = (bw / 2) * (1 - 0.45 * f) * v.root.scale.x
+        g.ellipse(v.root.x + dx * len * f, v.root.y - 1 + dy * len * f, r, r * 0.55)
+      }
+    }
+    g.fill({ color: 0x0a0814, alpha: 0.22 * strength })
+  }
+
+  /** Starts an overworld event at a map spot (`event` objects named rift / thief / caravan_*). */
+  startEvent(kind: WorldEventKind) {
+    if (!this.outdoors || this.event?.status === 'active') return
+    const spots = this.level.map.objects.filter((o) => o.type === 'event')
+    const p = this.sim.player.m
+    const level = Math.max(1, this.char.level)
+    this.eventTimer = EVENT_INTERVAL
+    let ev: WorldEvent | null = null
+    if (kind === 'caravan') {
+      const a = spots.find((o) => o.name === 'caravan_start')
+      const b = spots.find((o) => o.name === 'caravan_end')
+      if (a && b)
+        ev = startWorldEvent(this.sim, kind, a.x, a.y, level, [
+          [a.x, a.y],
+          [b.x, b.y],
+        ])
+    } else {
+      // Rifts open at the nearest spot; the thief shows up at the nearest one (it runs anyway).
+      const near = spots
+        .filter((o) => o.name === kind)
+        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
+      if (near) ev = startWorldEvent(this.sim, kind, near.x, near.y, level)
+    }
+    if (!ev) return
+    this.event = ev
+    if (kind === 'rift') this.eventProp = this.addProp('decor', 'portal', ev.x, ev.y)
+    this.fx.flash(ev.x, ev.y - 10, [0.8, 0.4, 1], 120, 1.2, 0.8)
+    this.onToast(`${WORLD_EVENTS[kind].name}!`)
+  }
+
+  /** Ends the active event as failed (dev/tests, leaving for a dungeon). */
+  cancelEvent() {
+    const ev = this.event
+    if (!ev || ev.status !== 'active') return
+    ev.status = 'failed'
+    for (const u of [...ev.units, ...(ev.main ? [ev.main] : [])]) if (!u.dead) vanish(this.sim, u)
+    this.eventEnded(ev)
+  }
+
+  private eventEnded(ev: WorldEvent) {
+    if (this.eventProp) {
+      this.eventProp.sprite.destroy()
+      this.props = this.props.filter((x) => x !== this.eventProp)
+      this.eventProp = null
+    }
+    const name = WORLD_EVENTS[ev.kind].name
+    if (ev.status === 'won') {
+      const xp = 80 * ev.level
+      this.grantXp(xp)
+      this.partyKill(xp)
+      this.onToast(`${name} complete! +${xp} xp`, 'reward')
+    } else this.onToast(`${name} failed`)
   }
 
   // --- companions & pet ---
@@ -1087,9 +1358,13 @@ export class Game {
         ]
         fx.sparks(e.x, e.y - BODY, rgb, 24, 90, 120, 0.6)
         fx.flash(e.x, e.y - BODY, [1, 0.8, 0.6], 60, 1.2, 0.25)
-        if (e.team === 'player') {
+        if (e.unit === p.id) {
           this.deathTimer = RESPAWN_DELAY
           fx.shake(0.8)
+        } else if (e.team === 'player') {
+          // The caravan cart (companions go down instead of dying).
+          this.views.get(e.unit)?.root.destroy({ children: true })
+          this.views.delete(e.unit)
         } else {
           this.grantXp(e.xp)
           this.partyKill(e.xp)
@@ -1135,6 +1410,19 @@ export class Game {
         )
         break
       }
+      case 'vanish': {
+        fx.sparks(e.x, e.y - 8, [0.7, 0.6, 1], 16, 40, -50, 0.6)
+        this.views.get(e.unit)?.root.destroy({ children: true })
+        this.views.delete(e.unit)
+        break
+      }
+      case 'chest_spawn': {
+        const c = e.chest
+        this.addProp('chest', `chest_${c.tier}`, c.x, c.y).chestId = c.id
+        fx.sparks(c.x, c.y - 6, [1, 0.85, 0.4], 30, 60, -40, 0.8)
+        fx.flash(c.x, c.y - 6, [1, 0.85, 0.5], 70, 1, 0.5)
+        break
+      }
       case 'heal': {
         fx.number(e.x, e.y, e.amount, 'heal')
         fx.sparks(e.x, e.y, [0.45, 1, 0.55], 14, 30, -50, 0.6)
@@ -1168,9 +1456,39 @@ export class Game {
     for (const u of this.sim.units) this.renderUnit(u, this.viewOf(u), alpha, dt)
     for (const v of this.npcs) this.animate(v, 'idle', 'down', -1, dt)
     this.renderPet(dt)
+    this.drawSunShadows()
     this.renderProjectiles(dt)
     this.renderDrops()
     this.updateCamera(dt)
+    const T = this.level.map.tileSize
+    const W = this.level.map.width * T
+    const waterAt = (x: number, y: number) =>
+      x >= 0 &&
+      y >= 0 &&
+      x < W &&
+      y < this.level.map.height * T &&
+      this.level.water[(Math.floor(y) * W + Math.floor(x)) * 4]! > 0
+    const w = this.weather.params
+    const night = this.outdoors
+      ? Math.max(0, Math.min(1, (0.5 - ambientAt(this.timeOfDay).color[0]) * 3))
+      : 0
+    this.audio.update({
+      rain: w.rain,
+      wind: Math.min(1, w.clouds * 0.3 + w.rain * 0.4 + w.lightning * 3),
+      night,
+      birds: this.outdoors ? (1 - night) * (1 - w.rain) * (1 - w.fog) : 0,
+      indoors: !this.outdoors,
+    })
+    this.weatherFx.update(
+      dt,
+      this.camX,
+      this.camY,
+      this.weather.params,
+      18 + 60 * this.weather.params.rain,
+      night,
+      waterAt,
+      (x, y) => !waterAt(x, y) && !isSolid(this.level.map, Math.floor(x / T), Math.floor(y / T)),
+    )
     this.renderProps()
     this.renderMarkers()
     if ((this.minimapTimer -= dt) <= 0) {
@@ -1198,6 +1516,7 @@ export class Game {
     const ix = Math.floor(this.camX)
     const iy = Math.floor(this.camY)
     this.lighting.aberration = this.fx.aberration
+    this.lighting.setWorld(this.worldLook())
     this.lighting.update(
       ix - BORDER,
       iy - BORDER,
@@ -1207,12 +1526,15 @@ export class Game {
         ...this.level.map.lights,
         ...this.propLights(),
         ...this.eliteLights(),
+        ...this.glowLights(),
+        ...this.weatherFx.lights,
+        ...this.eventLights(),
         this.lanternLight,
         ...this.fx.lights,
         ...[...this.dropViews.values()].flatMap((v) => (v.light ? [v.light] : [])),
         ...projLights,
       ],
-      this.levelId.kind === 'dungeon' ? DUNGEON_AMBIENT : undefined,
+      this.levelId.kind === 'dungeon' ? DUNGEON_AMBIENT : this.worldAmbient(),
     )
     this.debugGfx.visible = this.debug
     if (this.debug) this.drawDebug()
@@ -1436,6 +1758,37 @@ export class Game {
       }))
   }
 
+  /** Night creatures and the Gilded Thief glow. */
+  private glowLights(): (MapLight & { haze: number })[] {
+    return this.sim.units
+      .filter((u) => u.def.glow && !u.dead)
+      .map((u) => ({
+        x: u.m.x,
+        y: u.m.y - 8,
+        radius: 40,
+        color: [...u.def.glow!] as [number, number, number],
+        intensity: 0.8,
+        flicker: true,
+        haze: 0.8,
+      }))
+  }
+
+  private eventLights(): (MapLight & { haze: number })[] {
+    const ev = this.event
+    if (!ev || ev.status !== 'active' || ev.kind !== 'rift') return []
+    return [
+      {
+        x: ev.x,
+        y: ev.y - 12,
+        radius: 110,
+        color: [0.8, 0.3, 1],
+        intensity: 1,
+        flicker: true,
+        haze: 1.2,
+      },
+    ]
+  }
+
   /** Elites carry a colored aura so they read as dangerous from across the room. */
   private eliteLights(): (MapLight & { haze: number })[] {
     return this.sim.units
@@ -1626,6 +1979,23 @@ export class Game {
         }
       }),
       pet: this.char.pet?.name ?? null,
+      weather: this.outdoors ? WEATHER[this.weather.kind].name : '',
+      event: (() => {
+        const ev = this.event
+        if (!ev || ev.status !== 'active') return null
+        const tx = ev.main && !ev.main.dead ? ev.main.m.x : ev.x
+        const ty = ev.main && !ev.main.dead ? ev.main.m.y : ev.y
+        const sx = tx - this.camX
+        const sy = ty - this.camY
+        const on = sx > 0 && sx < VIEW_W && sy > 0 && sy < VIEW_H
+        return {
+          name: WORLD_EVENTS[ev.kind].name,
+          goal: WORLD_EVENTS[ev.kind].goal,
+          left: Math.max(0, Math.ceil(WORLD_EVENTS[ev.kind].time - ev.t)),
+          wave: ev.kind === 'rift' ? ev.wave : 0,
+          dir: on ? null : Math.atan2(sy - VIEW_H / 2, sx - VIEW_W / 2),
+        }
+      })(),
       cooldowns: Object.fromEntries(
         PLAYER_SKILLS.map((id) => {
           const full = SKILLS[id].cooldown * (1 - pu.stats.cdr) * (pu.stats.skill[id]?.cd ?? 1)

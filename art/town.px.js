@@ -158,4 +158,26 @@ sprite("scrap", { w: 16, h: 16, outline: "k" },
   line(2, 6, 9, 2, "r", 2), px(8, 2, "o"),
   ring(11, 8, 3, "m"), circ(11, 8, 1, "M"), px(10, 5, "w"), px(5, 10, "w"))
 
-sheet("town", ["portrait_*", "marker_*", "prompt_f", "bounty_board", "stash", "anvil", "scrap", "bond_heart", "charm", "paw"], { pad: 1 })
+// --- world events (Phase 9): tracker icons and the off-screen pointer --------------
+sprite("event_rift", { w: 16, h: 16 },
+  // violet tear in the air with sparks
+  ellipse(8, 8, 6, 7, "k"), ellipse(8, 8, 5, 6, "u"), ellipse(8, 8, 3, 5, "p"), ellipse(8, 8, 1, 3, "P"),
+  vline(8, 4, 8, "h"), px(2, 2, "P"), px(13, 3, "p"), px(14, 12, "P"), px(1, 13, "p"))
+sprite("event_thief", { w: 16, h: 16, outline: "k" },
+  // bulging gold sack tied with a cord, a coin escaping
+  ellipse(7, 10, 5, 4, "l"), ellipse(7, 9, 4, 3, "n"), rect(5, 4, 5, 3, "l"), hline(4, 6, 7, "y"),
+  px(6, 9, "z"), px(9, 11, "y"), circ(13, 4, 1, "y"), px(13, 3, "z"))
+sprite("event_caravan", { w: 16, h: 16, outline: "k" },
+  // covered wagon
+  rect(1, 7, 13, 4, "d"), hline(1, 7, 13, "b"), poly([2, 7, 3, 2, 12, 2, 13, 7], "E"), hline(3, 3, 9, "w"),
+  vline(5, 3, 4, "e"), vline(9, 3, 4, "e"), circ(4, 12, 2, "D"), circ(11, 12, 2, "D"), px(4, 12, "y"), px(11, 12, "y"))
+sprite("event_arrow", { outline: "k" }, `
+  zz...
+  yzz..
+  yyzz.
+  yyyzz
+  yyYY.
+  yYY..
+  YY...`)
+
+sheet("town", ["portrait_*", "marker_*", "prompt_f", "bounty_board", "stash", "anvil", "scrap", "bond_heart", "charm", "paw", "event_*"], { pad: 1 })

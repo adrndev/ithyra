@@ -48,6 +48,6 @@ TypeScript (strict) · pnpm workspaces · Vue 3 + Pinia + Vite (UI overlays) · 
 
 ## Current status
 
-- **Phase 8 done** (companions: AI + tactics, gear/levels/talents/bond, tavern mercs, Brann & Lys, pets; U company sheet). Phases 6–7 and terrain blending done. **Phase 5 (backend) blocked** on a reachable MongoDB. Next: Phase 9 (weather, day/night events) or Phase 5 once a DB is available.
+- **Phase 9 done** (shared world clock, weather state machine + visuals, sun/cloud shadows, fog, puddles, lightning, night spawns, elemental weather mods, world events rift/thief/caravan, procedural ambience; M mute). Phases 6–8 and terrain blending done. **Phase 5 (backend) blocked** on a reachable MongoDB. Next: Phase 10 (content expansion) or Phase 5 once a DB is available.
 - Mongo is not reachable in the cloud container (no Docker daemon, mongodb downloads blocked); server runs with `db: down`.
 - Sprite specs: 16×16 tiles, 32×32 characters, 4 directions (details still open in `docs/ASSETS.md`).

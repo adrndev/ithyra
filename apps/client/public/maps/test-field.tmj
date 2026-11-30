@@ -11,7 +11,7 @@
  "tileheight": 16,
  "compressionlevel": -1,
  "nextlayerid": 4,
- "nextobjectid": 48,
+ "nextobjectid": 60,
  "tilesets": [
   {
    "firstgid": 1,
@@ -5502,6 +5502,186 @@
      "rotation": 0,
      "visible": true,
      "point": true
+    },
+    {
+     "id": 48,
+     "name": "shade",
+     "type": "enemy",
+     "x": 136,
+     "y": 592,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "when",
+       "type": "string",
+       "value": "night"
+      }
+     ]
+    },
+    {
+     "id": 49,
+     "name": "shade",
+     "type": "enemy",
+     "x": 584,
+     "y": 208,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "when",
+       "type": "string",
+       "value": "night"
+      }
+     ]
+    },
+    {
+     "id": 50,
+     "name": "shade",
+     "type": "enemy",
+     "x": 936,
+     "y": 432,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "when",
+       "type": "string",
+       "value": "night"
+      }
+     ]
+    },
+    {
+     "id": 51,
+     "name": "shade",
+     "type": "enemy",
+     "x": 328,
+     "y": 80,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": [
+      {
+       "name": "when",
+       "type": "string",
+       "value": "night"
+      }
+     ]
+    },
+    {
+     "id": 52,
+     "name": "rift",
+     "type": "event",
+     "x": 184,
+     "y": 272,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": []
+    },
+    {
+     "id": 53,
+     "name": "rift",
+     "type": "event",
+     "x": 808,
+     "y": 560,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": []
+    },
+    {
+     "id": 54,
+     "name": "rift",
+     "type": "event",
+     "x": 936,
+     "y": 144,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": []
+    },
+    {
+     "id": 55,
+     "name": "thief",
+     "type": "event",
+     "x": 648,
+     "y": 496,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": []
+    },
+    {
+     "id": 56,
+     "name": "thief",
+     "type": "event",
+     "x": 360,
+     "y": 144,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": []
+    },
+    {
+     "id": 57,
+     "name": "thief",
+     "type": "event",
+     "x": 104,
+     "y": 400,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": []
+    },
+    {
+     "id": 58,
+     "name": "caravan_start",
+     "type": "event",
+     "x": 24,
+     "y": 336,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": []
+    },
+    {
+     "id": 59,
+     "name": "caravan_end",
+     "type": "event",
+     "x": 1000,
+     "y": 336,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true,
+     "properties": []
     }
    ]
   }

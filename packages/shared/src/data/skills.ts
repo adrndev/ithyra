@@ -1,4 +1,5 @@
 import type { Status } from '../sim/status'
+import type { Element } from '../world/weather'
 
 /**
  * Every attack is a skill: windup (telegraph) → effect → recovery.
@@ -34,6 +35,8 @@ export interface SkillDef {
   status?: Status
   /** Enemies hit switch their attention to the caster. */
   taunt?: boolean
+  /** Weather/night scale damage by element (world/weather.ts). Default physical. */
+  element?: Element
 }
 
 const skill = <T extends Record<string, Omit<SkillDef, 'id'>>>(defs: T) =>
@@ -177,6 +180,7 @@ export const SKILLS = skill({
     moveMult: 0,
     projectileSpeed: 150,
     light: [1, 0.9, 0.5],
+    element: 'holy',
   },
   heal: {
     kind: 'heal',
@@ -188,8 +192,21 @@ export const SKILLS = skill({
     knockback: 0,
     moveMult: 0,
     light: [0.45, 1, 0.55],
+    element: 'holy',
   },
   // Enemies
+  claw: {
+    kind: 'melee',
+    cooldown: 1,
+    windup: 0.3,
+    recovery: 0.25,
+    coef: 1,
+    range: 16,
+    arc: 110,
+    knockback: 50,
+    moveMult: 0,
+    element: 'shadow',
+  },
   bite: {
     kind: 'melee',
     cooldown: 1.3,
@@ -213,6 +230,7 @@ export const SKILLS = skill({
     projectileSpeed: 130,
     light: [1, 0.5, 0.15],
     status: { kind: 'burn', time: 2, power: 3 },
+    element: 'fire',
   },
   charge: {
     kind: 'dash',

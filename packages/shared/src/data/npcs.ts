@@ -8,6 +8,8 @@ export interface NpcDef {
   greeting: string
   /** Flavor lines picked at random after the greeting. */
   lines: string[]
+  /** Time-of-day window when they're out (wraps past midnight); always out if absent. */
+  hours?: readonly [number, number]
 }
 
 export const NPCS = {
@@ -38,6 +40,7 @@ export const NPCS = {
     title: 'Traveling Merchant',
     portrait: 'portrait_trader',
     role: 'vendor',
+    hours: [0.25, 0.85],
     greeting: 'Coin for goods, goods for coin. Fair as the scales.',
     lines: ['Fresh stock every dawn.', 'I buy anything that does not bite.'],
   },
@@ -46,6 +49,7 @@ export const NPCS = {
     title: 'Blacksmith',
     portrait: 'portrait_smith',
     role: 'smith',
+    hours: [0.27, 0.8],
     greeting: 'Bring me scrap and I will make that gear sing.',
     lines: [
       'Salvage the junk, upgrade the keepers.',
@@ -57,6 +61,7 @@ export const NPCS = {
     title: 'Fisherman',
     portrait: 'portrait_fisher',
     role: 'chatter',
+    hours: [0.62, 0.4],
     greeting: 'Fish bite better when it rains. So do the slimes.',
     lines: [
       'Saw something glowing under the lake last night.',

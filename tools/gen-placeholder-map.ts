@@ -159,6 +159,7 @@ writeFileSync(
       properties: [
         ...(collides.has(n) ? [{ name: 'collides', type: 'bool', value: true }] : []),
         ...(n === 'water' ? [{ name: 'water', type: 'bool', value: true }] : []),
+        ...(n === 'rock' ? [{ name: 'shape', type: 'string', value: 'round' }] : []),
         ...(terrain[n]
           ? [
               { name: 'terrain', type: 'string', value: terrain[n][0] },
@@ -271,7 +272,7 @@ writeFileSync(
     tileheight: T,
     compressionlevel: -1,
     nextlayerid: 4,
-    nextobjectid: 48,
+    nextobjectid: 60,
     tilesets: [{ firstgid: 1, source: 'tilesets/placeholder.tsj' }],
     layers: [
       layer(1, 'ground', ground),
@@ -299,6 +300,19 @@ writeFileSync(
           obj(45, 'innkeeper', 'npc', 39, 25),
           obj(46, 'brann', 'npc', 27, 23),
           obj(47, 'lys', 'npc', 42, 7),
+          // Phase 9: night-only shades and world event spots
+          obj(48, 'shade', 'enemy', 8, 36, [{ name: 'when', type: 'string', value: 'night' }]),
+          obj(49, 'shade', 'enemy', 36, 12, [{ name: 'when', type: 'string', value: 'night' }]),
+          obj(50, 'shade', 'enemy', 58, 26, [{ name: 'when', type: 'string', value: 'night' }]),
+          obj(51, 'shade', 'enemy', 20, 4, [{ name: 'when', type: 'string', value: 'night' }]),
+          obj(52, 'rift', 'event', 11, 16),
+          obj(53, 'rift', 'event', 50, 34),
+          obj(54, 'rift', 'event', 58, 8),
+          obj(55, 'thief', 'event', 40, 30),
+          obj(56, 'thief', 'event', 22, 8),
+          obj(57, 'thief', 'event', 6, 24),
+          obj(58, 'caravan_start', 'event', 1, 20),
+          obj(59, 'caravan_end', 'event', 62, 20),
           obj(6, 'crystal', 'light', 54, 17, [
             { name: 'color', type: 'color', value: '#ff70b0ff' },
             { name: 'radius', type: 'int', value: 90 },

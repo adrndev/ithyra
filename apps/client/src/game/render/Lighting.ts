@@ -5,6 +5,18 @@ import { VIEW_H, VIEW_W } from '../constants'
 import { createGradeFilter, createLightingFilter, MAX_LIGHTS } from './filters'
 import { QUALITY, type Quality } from './quality'
 
+export interface WorldLook {
+  sun: { dx: number; dy: number; length: number; strength: number }
+  clouds: number
+  wind: [number, number]
+  fog: number
+  fogColor: [number, number, number]
+  wet: number
+  rain: number
+  tint: [number, number, number]
+  flash: number
+}
+
 /** Owns the post-render filter chain: lighting/shadows/water → bloom → color grade. */
 export class Lighting {
   private lighting
@@ -32,6 +44,21 @@ export class Lighting {
 
   set aberration(px: number) {
     this.grade.u.uAberration = px
+  }
+
+  /** Weather, sun and grade for this frame (all zeros = indoors). */
+  setWorld(w: WorldLook) {
+    const u = this.lighting.u
+    const q = QUALITY[this.quality]
+    u.uSun.set([w.sun.dx, w.sun.dy, w.sun.length, q.shadows ? w.sun.strength : 0])
+    u.uClouds = w.clouds
+    u.uWind.set(w.wind)
+    u.uFog = w.fog
+    u.uFogColor.set(w.fogColor)
+    u.uWet = w.wet
+    u.uRain = w.rain
+    this.grade.u.uTint.set(w.tint)
+    this.grade.u.uFlash = w.flash
   }
 
   /** camX/camY: world position of the top-left screen pixel. */

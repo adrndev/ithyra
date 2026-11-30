@@ -12,6 +12,11 @@ const NAMES: Record<string, string> = {
   whirlwind: 'Whirlwind',
   slam: 'Ground Slam',
 }
+const EVENT_ICON: Record<string, string> = {
+  'Rift Breach': 'event_rift',
+  'Gilded Thief': 'event_thief',
+  'Caravan Escort': 'event_caravan',
+}
 // Bar order left → right as players expect (basic attack first).
 const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
 </script>
@@ -20,7 +25,8 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
   <template v-if="hud.snap">
     <div class="topleft">
       <div>
-        {{ hud.snap.place }} · {{ hud.snap.clock }} · {{ hud.snap.fps }} fps ·
+        {{ hud.snap.place }} · {{ hud.snap.clock
+        }}{{ hud.snap.weather ? ` · ${hud.snap.weather}` : '' }} · {{ hud.snap.fps }} fps ·
         {{ hud.snap.quality }}
       </div>
       <div class="hint">
@@ -59,6 +65,29 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
         <img :src="iconUrl('paw')" alt="" />{{ hud.snap.pet }}
       </div>
     </div>
+
+    <div v-if="hud.snap.event" class="event px-tooltip" role="status">
+      <img :src="iconUrl(EVENT_ICON[hud.snap.event.name] ?? 'event_rift')" alt="" />
+      <div>
+        <div class="ename">{{ hud.snap.event.name }}</div>
+        <div class="egoal">{{ hud.snap.event.goal }}</div>
+      </div>
+      <div class="etime">
+        <span v-if="hud.snap.event.wave">Wave {{ hud.snap.event.wave }}/3</span>
+        {{ Math.floor(hud.snap.event.left / 60) }}:{{
+          String(hud.snap.event.left % 60).padStart(2, '0')
+        }}
+      </div>
+    </div>
+    <img
+      v-if="hud.snap.event && hud.snap.event.dir !== null"
+      class="pointer"
+      :src="iconUrl('event_arrow')"
+      alt="Event direction"
+      :style="{
+        transform: `translate(${Math.cos(hud.snap.event.dir) * 38}vmin, ${Math.sin(hud.snap.event.dir) * 30}vmin) rotate(${hud.snap.event.dir}rad)`,
+      }"
+    />
 
     <div v-if="hud.snap.boss" class="boss" role="status">
       <img class="skull" :src="iconUrl('skull')" alt="" />
@@ -124,6 +153,49 @@ const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
 </template>
 
 <style scoped>
+.event {
+  position: fixed;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.event img {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.ename {
+  font: 13px var(--font-title);
+  color: var(--ink-gold);
+}
+.egoal {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.etime {
+  display: grid;
+  justify-items: end;
+  margin-left: 10px;
+  font: 600 14px var(--font-body);
+}
+.etime span {
+  font-size: 12px;
+  color: var(--ink-gold);
+}
+.pointer {
+  position: fixed;
+  left: calc(50% - 7px);
+  top: calc(50% - 9px);
+  width: 14px;
+  height: 18px;
+  image-rendering: pixelated;
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px #ffcc44);
+}
 .partyframes {
   position: fixed;
   left: 10px;

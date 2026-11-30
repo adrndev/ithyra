@@ -21,6 +21,14 @@ uniform float uReflections;
 uniform float uLightCount;
 uniform float uSaturation; // applied to the ambient-lit part only, so lights keep their color at night
 uniform vec4 uLights[64]; // per light: (x, y, radius, intensity), (r, g, b, haze strength)
+// World systems (Phase 9)
+uniform vec4 uSun;       // direction shadows fall (xy), length px, strength 0..1
+uniform float uClouds;   // cloud cover → scrolling cloud shadows
+uniform vec2 uWind;      // accumulated wind offset, px
+uniform float uFog;
+uniform vec3 uFogColor;
+uniform float uWet;      // ground wetness → darker ground and puddles
+uniform float uRain;     // ripples in puddles and water
 
 const int MAX_LIGHTS = 32;
 const float BANDS = 8.0;
@@ -37,6 +45,26 @@ float noise(vec2 p) {
   vec2 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+float fbm(vec2 p) {
+  return noise(p) * 0.55 + noise(p * 2.03 + 17.0) * 0.3 + noise(p * 4.1 + 41.0) * 0.15;
+}
+
+// Sun shadow: walk from the pixel toward the sun in ≤2 px steps (so edges stay straight lines);
+// any wall within the shadow length shades it. Round occluders (rocks) only block their disc.
+float sunShadow(vec2 w) {
+  if (uSun.w <= 0.0) return 0.0;
+  int n = int(ceil(uSun.z / 2.0));
+  for (int i = 1; i <= 20; i++) {
+    if (i > n) break;
+    vec2 q = w - uSun.xy * uSun.z * float(i) / float(n);
+    vec2 t = floor(q / uTileSize);
+    vec4 d = tileAt(t);
+    if (d.r < 0.5) continue;
+    if (d.b < 0.5 || distance(q, (t + vec2(0.5, 0.6)) * uTileSize) < 6.0) return uSun.w;
+  }
+  return 0.0;
 }
 
 // Grid walk (Amanatides-Woo) between the light's tile and the pixel's tile; both end tiles are
@@ -109,6 +137,7 @@ void main() {
 
   vec2 tile = floor(w / uTileSize);
   vec4 here = tileAt(tile);
+  bool ground = here.r < 0.5;
   vec3 haze;
   vec3 light = lightAt(w, tile, here.r > 0.5, haze);
   vec2 mapPx = uMapTiles * uTileSize;
@@ -141,9 +170,35 @@ void main() {
     sparkle = step(0.993, hash(floor(w / 2.0) + floor(uTime * 3.0))) * (1.0 - depth * 0.5);
   }
 
-  vec3 amb = col * uAmbient;
+  // Wet ground darkens; low spots collect puddles that mirror light (and ripple in the rain).
+  if (uWet > 0.0 && ground && wf.r == 0.0) {
+    col *= 1.0 - 0.14 * uWet;
+    float pm = noise(w / 26.0 + 3.7) * 0.7 + noise(w / 7.0) * 0.3;
+    float edge = 1.0 - 0.22 * uWet;
+    if (pm > edge) {
+      // Shallow puddle: mirrors the sky a little (brighter toward its middle), glints under lights.
+      float deep = smoothstep(edge, edge + 0.08, pm);
+      col = mix(col * 0.8, vec3(0.42, 0.5, 0.62), 0.25 + 0.25 * deep);
+      glint = 0.25;
+      sparkle = uRain * 0.5 * step(0.993, hash(floor(w / 2.0) + floor(uTime * 7.0)));
+    }
+  }
+  if (wf.r > 0.0) sparkle += uRain * 0.3 * step(0.994, hash(floor(w / 2.0) + floor(uTime * 7.0) + 5.0));
+
+  // Sun (walls throw directional shadows) and drifting cloud shadows dim only the ambient light.
+  float shade = ground ? sunShadow(w) * 0.42 : 0.0;
+  float cloud = smoothstep(0.42, 0.72, fbm((w + uWind) / 120.0)) * uClouds * 0.32;
+  vec3 ambient = uAmbient * (1.0 - shade) * (1.0 - cloud);
+
+  vec3 amb = col * ambient;
   amb = mix(vec3(dot(amb, vec3(0.299, 0.587, 0.114))), amb, uSaturation);
-  vec3 total = uAmbient + light;
+  vec3 total = ambient + light;
   col = amb + col * light + light * light * glint * 1.4 + haze + sparkle * max(max(total.r, total.g), total.b) * 0.7;
+  if (uFog > 0.0) {
+    // Rolling fog banks, lit by the ambient and (a little more) by nearby lights.
+    float f = fbm((w + uWind * 0.6) / 70.0 + vec2(uTime * 0.03, 0.0));
+    float amt = uFog * (0.35 + 0.65 * smoothstep(0.25, 0.8, f));
+    col = mix(col, uFogColor * (ambient * 0.9 + 0.08 + light * 0.6), amt * 0.75);
+  }
   finalColor = vec4(col * albedo.a, albedo.a);
 }

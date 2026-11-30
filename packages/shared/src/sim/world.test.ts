@@ -195,4 +195,31 @@ describe('dungeon features', () => {
     expect(events.filter((e) => e.type === 'summon')).toHaveLength(2)
     expect(run(w, 0.5).filter((e) => e.type === 'summon')).toHaveLength(0)
   })
+
+  it('night spawns appear only at night and fade at dawn; rain weakens fire', () => {
+    const w = createWorld(map(40, 10), 9, { kind: 'warden', ...at(2, 5) }, [
+      { kind: 'shade', ...at(30, 5), when: 'night' },
+    ])
+    expect(w.units).toHaveLength(1)
+    w.conditions.night = true
+    run(w, 26)
+    expect(w.units.map((u) => u.kind)).toEqual(['warden', 'shade'])
+    w.conditions.night = false
+    const ev = run(w, 0.1)
+    expect(ev).toContainEqual(expect.objectContaining({ type: 'vanish' }))
+    expect(w.units).toHaveLength(1)
+
+    const dmg = (fire: number) => {
+      const v = createWorld(map(20, 10), 4, { kind: 'warden', ...at(5, 5) }, [
+        { kind: 'pyromancer', ...at(10, 5), level: 5 },
+      ])
+      v.elementMult = { fire }
+      v.units[1]!.aggro = true
+      let sum = 0
+      for (const e of run(v, 20))
+        if (e.type === 'hit' && e.target === v.player.id && !e.dot) sum += e.amount
+      return sum
+    }
+    expect(dmg(0.8)).toBeLessThan(dmg(1))
+  })
 })

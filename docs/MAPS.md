@@ -32,6 +32,12 @@ Tileset tile property **`terrain`** (string) opts a tile into per-pixel edge ble
 - Water tiles should also have `terrain` (e.g. `water`) so shores round off; the water shader follows the blended shape. Collision stays per tile.
 - The layer is baked once on map load (≈0.1–0.4 s for big maps).
 
+## Time & weather hooks
+- Enemy objects: property **`when`** = `night` / `day` / `storm` limits a spawn to that time (night ones fade at dawn unless fighting).
+- Objects of class **`event`**: world event spots. Names: `rift` (Rift Breach opens at the nearest one), `thief` (Gilded Thief appears at the nearest one), `caravan_start` + `caravan_end` (the cart drives straight between them; put them on a road).
+- Tile property **`shape`** = `round` on occluding tiles (rocks, stumps): sun shadows are round instead of a full tile.
+- NPC opening hours live in `shared/data/npcs.ts` (`hours`), not in the map.
+
 ## Lights
 - **On tiles** (torches, braziers, crystals): tileset tile property **`light`** (type *color*) makes every placed copy emit light from the tile center. Optional: `light_radius` (px, default 96), `light_intensity` (default 1), `light_flicker` (bool, default true).
 - **Free-placed:** point object of class **`light`** with optional properties `color` (color), `radius`, `intensity`, `flicker`.

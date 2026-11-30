@@ -132,6 +132,11 @@
      "name": "collides",
      "type": "bool",
      "value": true
+    },
+    {
+     "name": "shape",
+     "type": "string",
+     "value": "round"
     }
    ]
   },

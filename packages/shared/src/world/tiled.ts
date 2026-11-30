@@ -94,6 +94,8 @@ export interface GameMap {
   water: Uint8Array
   /** Blocks light: solid and not water. */
   occluder: Uint8Array
+  /** Occluders with tile property `shape: round` (rocks, stumps): round sun shadows. */
+  round: Uint8Array
   lights: MapLight[]
 }
 
@@ -159,6 +161,7 @@ export function parseTiledMap(
   const size = map.width * map.height
   const solid = new Uint8Array(size)
   const water = new Uint8Array(size)
+  const round = new Uint8Array(size)
   const lights: MapLight[] = []
   const T = map.tilewidth
   const tileLayers: GameMap['tileLayers'] = []
@@ -179,6 +182,7 @@ export function parseTiledMap(
         const tp = tileProps.get(gid)
         if (lp.collision === true || tp?.collides === true) solid[i] = 1
         if (tp?.water === true) water[i] = 1
+        if (tp?.shape === 'round') round[i] = 1
         if (drawn && tp?.light !== undefined) {
           const cx = ((i % map.width) + 0.5) * T
           const cy = (Math.floor(i / map.width) + 0.5) * T
@@ -230,6 +234,7 @@ export function parseTiledMap(
     solid,
     water,
     occluder,
+    round,
     lights,
   }
 }

@@ -7,6 +7,7 @@ import { createMover, DIR_VEC, dirOf, stepMover, type Intent, type Mover } from 
 import { CHESTS, rollLoot, type ChestTier, type LootDrop } from '../items/loot'
 import type { EliteAffix } from '../dungeon/generate'
 import type { Role, Tactic } from '../data/companions'
+import type { Element } from '../world/weather'
 import type { LootLuck } from '../items/items'
 import { combatStats, rollDamage, type CombatStats } from './stats'
 import { applyStatus, isStunned, speedMult, tickStatuses, type Status } from './status'
@@ -68,6 +69,10 @@ export interface Unit {
   /** Downed: seconds out of combat (auto-revive) and player revive progress. */
   downT?: number
   reviveT?: number
+  /** Caravan cart: walks this route (px) and reports when it arrives. */
+  escort?: { path: [number, number][]; i: number }
+  /** Fleeing units: current run direction (radians), turned when blocked. */
+  fleeA?: number
 }
 
 export interface Projectile {
@@ -111,6 +116,10 @@ export type SimEvent =
   | { type: 'heal'; target: number; amount: number; x: number; y: number }
   | { type: 'downed'; unit: number }
   | { type: 'revive'; unit: number }
+  /** A timed spawn left (daybreak) or an event unit escaped. */
+  | { type: 'vanish'; unit: number; x: number; y: number }
+  | { type: 'chest_spawn'; chest: Chest }
+  | { type: 'escort_done'; unit: number }
 
 export interface WorldMap extends Grid {
   /** Blocks sight and projectiles (walls, not water). */
@@ -135,15 +144,25 @@ export interface Chest {
   mimic: boolean
 }
 
+/** Map spawns can be limited to night, day or storms (map object property `when`). */
+export type SpawnWhen = 'night' | 'day' | 'storm'
+
 export interface UnitSpawn {
   kind: UnitKind
   x: number
   y: number
   level?: number
   elite?: EliteAffix
+  when?: SpawnWhen
+}
+
+export interface WorldConditions {
+  night: boolean
+  storm: boolean
 }
 
 interface Spawner {
+  when?: SpawnWhen
   kind: UnitKind
   level: number
   elite?: EliteAffix
@@ -170,6 +189,10 @@ export interface SimWorld {
   respawn: boolean
   /** The player's bad-luck protection (persisted on the character). */
   luck: LootLuck
+  /** Set by the client from the world clock and weather. */
+  conditions: WorldConditions
+  /** Weather/night damage multipliers per element (world/weather.ts elementMods). */
+  elementMult: Partial<Record<Element, number>>
 }
 
 export interface PlayerInput extends Intent {
@@ -197,7 +220,7 @@ export function createWorld(
   player: { kind: UnitKind; x: number; y: number },
   spawns: UnitSpawn[],
   luck: LootLuck = { legendaryPity: 0 },
-  opts: { respawn?: boolean; chests?: Omit<Chest, 'id'>[] } = {},
+  opts: { respawn?: boolean; chests?: Omit<Chest, 'id'>[]; conditions?: WorldConditions } = {},
 ): SimWorld {
   const w = {
     map,
@@ -211,17 +234,27 @@ export function createWorld(
     chests: [],
     respawn: opts.respawn ?? true,
     luck,
+    conditions: opts.conditions ?? { night: false, storm: false },
+    elementMult: {},
   } as unknown as SimWorld
   w.player = spawnUnit(w, player.kind, 'player', player.x, player.y)
   w.spawners = spawns.map((s) => ({
     ...s,
     level: s.level ?? 1,
-    unit: spawnUnit(w, s.kind, 'enemy', s.x, s.y, s.level ?? 1, s.elite),
+    unit: active(w, s.when) ? spawnUnit(w, s.kind, 'enemy', s.x, s.y, s.level ?? 1, s.elite) : null,
     timer: 0,
   }))
   w.chests = (opts.chests ?? []).map((c) => ({ ...c, id: w.nextId++ }))
   return w
 }
+
+const active = (w: SimWorld, when?: SpawnWhen) =>
+  !when ||
+  (when === 'night'
+    ? w.conditions.night
+    : when === 'day'
+      ? !w.conditions.night
+      : w.conditions.storm)
 
 export function spawnUnit(
   w: SimWorld,
@@ -367,19 +400,37 @@ function damage(
   fromY: number,
 ) {
   if (target.dead || target.downed || target.m.state === 'roll') return // rolling = i-frames
-  const coef = skill.coef * (src.stats.skill[skill.id as SkillId]?.dmg ?? 1)
+  const el = w.elementMult[skill.element ?? 'physical'] ?? 1
+  const coef = skill.coef * (src.stats.skill[skill.id as SkillId]?.dmg ?? 1) * el
   const { amount, crit } = rollDamage(src.stats, target.stats, coef, w.rng)
   target.hp -= amount
   if (src.stats.lifeSteal && !src.dead)
     src.hp = Math.min(src.stats.maxHp, src.hp + amount * src.stats.lifeSteal)
+  const fire = w.elementMult.fire ?? 1
   if (src.stats.burnOnHit)
-    applyStatus(target.statuses, { kind: 'burn', time: 2, power: src.stats.burnOnHit })
+    applyStatus(target.statuses, { kind: 'burn', time: 2, power: src.stats.burnOnHit * fire })
   const dx = target.m.x - fromX
   const dy = target.m.y - fromY
   const len = Math.hypot(dx, dy) || 1
   target.kbX += (dx / len) * skill.knockback
   target.kbY += (dy / len) * skill.knockback
-  if (skill.status) applyStatus(target.statuses, skill.status)
+  if (skill.status)
+    applyStatus(
+      target.statuses,
+      skill.status.kind === 'burn'
+        ? { ...skill.status, power: skill.status.power * fire }
+        : skill.status,
+    )
+  const gold = target.def.goldOnHit
+  if (gold)
+    dropLoot(
+      w,
+      target.m.x,
+      target.m.y,
+      { kind: 'gold', amount: w.rng.int(gold[0], gold[1]) },
+      8,
+      16,
+    )
   if (isStunned(target.statuses)) target.action = null // stuns interrupt casts
   if (target.team === 'enemy') {
     ;[target.aggro, target.returning] = [true, false]
@@ -537,6 +588,7 @@ function enemyIntent(w: SimWorld, u: Unit): Intent {
     return u.returning ? toward(u, u.homeX, u.homeY) : NONE
   }
   if (w.player.dead) return NONE
+  if (ai.type === 'flee') return fleeIntent(w, u)
 
   const p = enemyTarget(w, u)
   if (!p) return NONE
@@ -579,6 +631,48 @@ function enemyIntent(w: SimWorld, u: Unit): Intent {
   if (!see || d > far) return chase()
   if (d < near) return toward(u, 2 * u.m.x - p.m.x, 2 * u.m.y - p.m.y)
   return NONE
+}
+
+/** Run from the player; when a wall stops us, turn and keep going. */
+function fleeIntent(w: SimWorld, u: Unit): Intent {
+  const p = w.player
+  const d = dist(u, p)
+  if (d > 160) return NONE // far enough: catch a breath (and let the player catch up)
+  const away = Math.atan2(u.m.y - p.m.y, u.m.x - p.m.x)
+  if (
+    u.fleeA === undefined ||
+    Math.abs(Math.atan2(Math.sin(u.fleeA - away), Math.cos(u.fleeA - away))) > 1.6
+  )
+    u.fleeA = away
+  const T = w.map.tileSize
+  const ahead = (a: number) =>
+    !w.map.solid[
+      Math.floor((u.m.y + Math.sin(a) * 12) / T) * w.map.width +
+        Math.floor((u.m.x + Math.cos(a) * 12) / T)
+    ]
+  if (!ahead(u.fleeA)) {
+    for (const turn of [0.6, -0.6, 1.2, -1.2, 1.8, -1.8])
+      if (ahead(u.fleeA + turn)) {
+        u.fleeA += turn
+        break
+      }
+  }
+  return { x: Math.cos(u.fleeA), y: Math.sin(u.fleeA), dodge: false }
+}
+
+/** Caravan cart: follows its route. */
+function escortIntent(w: SimWorld, u: Unit): Intent {
+  const e = u.escort!
+  const [tx, ty] = e.path[e.i] ?? e.path[e.path.length - 1]!
+  if (Math.hypot(tx - u.m.x, ty - u.m.y) < 6) {
+    if (e.i === e.path.length - 1) {
+      if (!u.returning) w.events.push({ type: 'escort_done', unit: u.id })
+      u.returning = true // reused as "arrived"
+      return NONE
+    }
+    e.i++
+  }
+  return toward(u, tx, ty)
 }
 
 /** Companion engagement distances (from the companion / from the player), px. */
@@ -683,6 +777,8 @@ function separate(w: SimWorld) {
     for (let j = i + 1; j < units.length; j++) {
       const a = units[i]!
       const b = units[j]!
+      // The caravan cart rolls through its own escort.
+      if ((a.escort || b.escort) && a.team === b.team) continue
       const dx = b.m.x - a.m.x
       const dy = b.m.y - a.m.y
       const d = Math.hypot(dx, dy)
@@ -765,7 +861,14 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
     if (u === p) {
       if (input.skill) tryCast(w, u, input.skill, input.aimX, input.aimY)
       intent = input
-    } else intent = u.brain ? companionIntent(w, u) : enemyIntent(w, u)
+    } else
+      intent = u.brain
+        ? companionIntent(w, u)
+        : u.escort
+          ? escortIntent(w, u)
+          : u.def.ai
+            ? enemyIntent(w, u)
+            : NONE
     moveUnit(w, u, intent, dt)
     updateAction(w, u, dt)
 
@@ -814,20 +917,9 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
       const ps = p.stats
       const def = u.elite ? { ...u.def.loot, item: Math.min(1, u.def.loot.item * 3) } : u.def.loot
       const mf = ps.magicFind + (u.elite ? 100 : 0)
-      for (const loot of rollLoot(w.rng, def, u.stats.level, mf, ps.goldFind, w.luck)) {
-        // Scatter around the corpse so several drops don't stack into one pickup.
-        const a = w.rng.range(0, Math.PI * 2)
-        const r = w.rng.range(4, 14)
-        const drop: Drop = {
-          id: w.nextId++,
-          x: u.m.x + Math.cos(a) * r,
-          y: u.m.y + Math.sin(a) * r * 0.6,
-          loot,
-          ttl: DROP_TTL,
-        }
-        w.drops.push(drop)
-        w.events.push({ type: 'drop', drop })
-      }
+      // Scatter around the corpse so several drops don't stack into one pickup.
+      for (const loot of rollLoot(w.rng, def, u.stats.level, mf, ps.goldFind, w.luck))
+        dropLoot(w, u.m.x, u.m.y, loot, 4, 14)
     }
   }
   w.units = w.units.filter((u) => !u.dead || u === p)
@@ -835,6 +927,13 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
   w.drops = w.drops.filter((d) => (d.ttl -= dt) > 0)
 
   for (const s of w.respawn ? w.spawners : []) {
+    if (!active(w, s.when)) {
+      // Night creatures fade at dawn unless they're mid-fight.
+      if (s.unit && !s.unit.dead && !s.unit.aggro) vanish(w, s.unit)
+      // Ready to reappear the moment their time comes again.
+      if (s.unit?.dead) [s.unit, s.timer] = [null, 0]
+      continue
+    }
     if (s.unit && !s.unit.dead) continue
     if (s.unit) [s.unit, s.timer] = [null, RESPAWN_TIME]
     s.timer -= dt
@@ -879,6 +978,42 @@ export function pickUpDrops(
   return taken
 }
 
+/** Puts loot on the ground at a random spot `r0..r1` px around (x, y). */
+export function dropLoot(
+  w: SimWorld,
+  x: number,
+  y: number,
+  loot: LootDrop,
+  r0: number,
+  r1: number,
+) {
+  const a = w.rng.range(0, Math.PI * 2)
+  const r = w.rng.range(r0, r1)
+  const drop: Drop = {
+    id: w.nextId++,
+    x: x + Math.cos(a) * r,
+    y: y + Math.sin(a) * r * 0.6,
+    loot,
+    ttl: DROP_TTL,
+  }
+  w.drops.push(drop)
+  w.events.push({ type: 'drop', drop })
+}
+
+/** Places a new chest (event rewards). */
+export function spawnChest(w: SimWorld, x: number, y: number, tier: ChestTier): Chest {
+  const chest: Chest = { id: w.nextId++, x, y, tier, mimic: false }
+  w.chests.push(chest)
+  w.events.push({ type: 'chest_spawn', chest })
+  return chest
+}
+
+/** Removes a unit without a death (escaped, tamed, timed out). */
+export function vanish(w: SimWorld, u: Unit) {
+  u.dead = true
+  w.events.push({ type: 'vanish', unit: u.id, x: u.m.x, y: u.m.y })
+}
+
 /** Opens a chest: rolls its loot onto the ground, or wakes the mimic hiding in it. */
 export function openChest(w: SimWorld, id: number) {
   const c = w.chests.find((x) => x.id === id)
@@ -891,17 +1026,6 @@ export function openChest(w: SimWorld, id: number) {
     return
   }
   const ps = w.player.stats
-  for (const loot of rollLoot(w.rng, CHESTS[c.tier], ps.level, ps.magicFind, ps.goldFind, w.luck)) {
-    const a = w.rng.range(0, Math.PI * 2)
-    const r = w.rng.range(14, 26)
-    const drop: Drop = {
-      id: w.nextId++,
-      x: c.x + Math.cos(a) * r,
-      y: c.y + 4 + Math.sin(a) * r * 0.6,
-      loot,
-      ttl: DROP_TTL,
-    }
-    w.drops.push(drop)
-    w.events.push({ type: 'drop', drop })
-  }
+  for (const loot of rollLoot(w.rng, CHESTS[c.tier], ps.level, ps.magicFind, ps.goldFind, w.luck))
+    dropLoot(w, c.x, c.y + 4, loot, 14, 26)
 }

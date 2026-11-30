@@ -9,8 +9,13 @@ export interface UnitDef {
   hitbox: { w: number; h: number }
   xp: number
   loot?: LootDef
+  /** Light the unit gives off (night creatures), linear RGB. */
+  glow?: readonly [number, number, number]
+  /** Gilded Thief: drops this much gold whenever it is hit. */
+  goldOnHit?: readonly [number, number]
   ai?: {
-    type: 'melee' | 'ranged' | 'charger' | 'boss'
+    /** flee: runs from the player (Gilded Thief). */
+    type: 'melee' | 'ranged' | 'charger' | 'boss' | 'flee'
     skill: SkillId
     aggro: number
     leash: number
@@ -82,6 +87,33 @@ export const UNITS = {
     xp: 18,
     loot: { item: 0.28, gold: [3, 8], potion: 0.1 },
     ai: { type: 'charger', skill: 'charge', aggro: 120, leash: 260, keep: [0, 110] },
+  },
+  // Night only (map spawns with `when: night`): fast, fragile, hits with shadow.
+  shade: {
+    stats: { ...base, maxHp: 38, damage: [6, 9], armor: 1, speed: 74 },
+    radius: 6,
+    hitbox: { w: 10, h: 6 },
+    xp: 16,
+    glow: [0.45, 0.35, 1],
+    loot: { item: 0.25, gold: [2, 7], potion: 0.06 },
+    ai: { type: 'melee', skill: 'claw', aggro: 130, leash: 300 },
+  },
+  // World events
+  thief: {
+    stats: { ...base, maxHp: 160, damage: [1, 1], armor: 10, speed: 78 },
+    radius: 7,
+    hitbox: { w: 10, h: 6 },
+    xp: 60,
+    glow: [1, 0.8, 0.3],
+    goldOnHit: [3, 8],
+    loot: { item: 1, items: 2, minRarity: 'rare', gold: [40, 80], potion: 0.5 },
+    ai: { type: 'flee', skill: 'bite', aggro: 9999, leash: 9999 },
+  },
+  cart: {
+    stats: { ...base, maxHp: 400, damage: [0, 0], armor: 12, speed: 26 },
+    radius: 10,
+    hitbox: { w: 16, h: 8 },
+    xp: 0,
   },
   mimic: {
     stats: { ...base, maxHp: 90, damage: [10, 14], armor: 6, speed: 70 },
