@@ -25,6 +25,9 @@ export interface SkillDef {
   dashSpeed?: number
   dashTime?: number
   projectileSpeed?: number
+  /** Projectiles per cast, spread evenly over `spread` degrees. */
+  count?: number
+  spread?: number
   /** Light color for projectiles/flashes (linear RGB). */
   light?: [number, number, number]
   status?: Status
@@ -36,6 +39,33 @@ const skill = <T extends Record<string, Omit<SkillDef, 'id'>>>(defs: T) =>
   }
 
 export const SKILLS = skill({
+  // Boss (Bone Warden)
+  boss_slam: {
+    kind: 'slam',
+    cooldown: 5,
+    windup: 0.9,
+    recovery: 0.6,
+    coef: 1.8,
+    range: 58,
+    knockback: 220,
+    moveMult: 0,
+    light: [1, 0.4, 0.3],
+    status: { kind: 'slow', time: 2, power: 0.4 },
+  },
+  boss_fan: {
+    kind: 'projectile',
+    cooldown: 3.2,
+    windup: 0.6,
+    recovery: 0.4,
+    coef: 0.8,
+    range: 170,
+    knockback: 50,
+    moveMult: 0,
+    projectileSpeed: 110,
+    count: 5,
+    spread: 60,
+    light: [0.6, 0.4, 1],
+  },
   // Warden
   slash: {
     kind: 'melee',

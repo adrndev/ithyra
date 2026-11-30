@@ -209,6 +209,17 @@ export function parseTiledMap(
   }
 
   const occluder = solid.map((v, i) => (v && !water[i] ? 1 : 0))
+  // A light on a wall tile with open floor below (wall torch) shines from just in front of the wall.
+  for (const l of lights) {
+    const tx = Math.floor(l.x / T)
+    const ty = Math.floor(l.y / T)
+    if (
+      ty + 1 < map.height &&
+      occluder[ty * map.width + tx] &&
+      !occluder[(ty + 1) * map.width + tx]
+    )
+      l.y += T * 0.7
+  }
   return {
     width: map.width,
     height: map.height,

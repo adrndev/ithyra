@@ -90,7 +90,7 @@ vec3 lightAt(vec2 w, vec2 tile, bool wall, out vec3 haze) {
     if (f <= 0.0) continue;
     if (uShadows > 0.5 && !(wall ? wallLit(a.xy, tile) : reaches(a.xy, w))) continue;
     // Hot, whitish core fading to a deeper, more saturated edge color.
-    vec3 lc = mix(c.rgb * c.rgb, mix(c.rgb, vec3(1.0, 0.96, 0.88), 0.5), lin);
+    vec3 lc = mix(c.rgb * c.rgb, mix(c.rgb, vec3(1.0, 0.96, 0.88), 0.3), lin);
     sum += lc * a.w * f;
     haze += lc * a.w * lin * lin * lin * 0.4 * c.a;
   }

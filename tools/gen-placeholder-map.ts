@@ -17,8 +17,13 @@ const tiles = [
   'rock',
   'flowers',
   'torch',
+  'cfloor',
+  'cfloor2',
+  'cwall',
+  'ctop',
+  'stairs',
 ] as const
-const collides = new Set(['wall', 'water', 'rock'])
+const collides = new Set(['wall', 'water', 'rock', 'cwall', 'ctop'])
 const rng = createRng('placeholder')
 
 // --- tileset image ---
@@ -39,6 +44,11 @@ const base: Record<(typeof tiles)[number], number[]> = {
   rock: [63, 122, 58],
   flowers: [63, 122, 58],
   torch: [0, 0, 0],
+  cfloor: [104, 96, 106],
+  cfloor2: [96, 88, 98],
+  cwall: [124, 108, 128],
+  ctop: [30, 24, 34],
+  stairs: [104, 96, 106],
 }
 tiles.forEach((name, i) => {
   const ox = (i % COLS) * T
@@ -70,6 +80,22 @@ tiles.forEach((name, i) => {
           set(ox + x, oy + y, y < 4 ? [255, 240, 160] : [255, 150, 50])
         continue
       }
+      // crypt: flagstones with mortar seams, brick-coursed wall face, dark wall tops, stairs going down
+      if (name === 'cfloor' || name === 'cfloor2')
+        c = x % 8 === 0 || y % 8 === (name === 'cfloor' ? 0 : 4) ? shade(base.cfloor, 0.72) : c
+      if (name === 'cwall')
+        c =
+          y < 3
+            ? shade(base.cwall, 1.3)
+            : y % 5 === 4 || (x + (Math.floor(y / 5) % 2) * 4) % 8 === 0
+              ? shade(base.cwall, 0.65)
+              : c
+      if (name === 'ctop') c = x === 0 || y === 0 ? shade(base.ctop, 1.4) : base.ctop
+      if (name === 'stairs')
+        c =
+          y < 2
+            ? shade(base.stairs, 0.7)
+            : shade([30, 26, 34], 1 + (Math.floor(y / 3) % 2) * 0.6 - y * 0.03)
       set(ox + x, oy + y, c)
     }
 })
@@ -126,6 +152,7 @@ writeFileSync(
           ? [
               { name: 'light', type: 'color', value: '#ffffa050' },
               { name: 'light_radius', type: 'int', value: 110 },
+              { name: 'light_intensity', type: 'float', value: 0.8 },
             ]
           : []),
       ],
@@ -224,7 +251,7 @@ writeFileSync(
     tileheight: T,
     compressionlevel: -1,
     nextlayerid: 4,
-    nextobjectid: 17,
+    nextobjectid: 41,
     tilesets: [{ firstgid: 1, source: 'tilesets/placeholder.tsj' }],
     layers: [
       layer(1, 'ground', ground),
@@ -244,6 +271,7 @@ writeFileSync(
           obj(3, 'guard', 'npc', 16, 25),
           obj(4, 'trader', 'npc', 36, 18),
           obj(5, 'fisher', 'npc', 46, 4),
+          obj(40, 'crypt', 'dungeon', 24, 30),
           obj(6, 'crystal', 'light', 54, 17, [
             { name: 'color', type: 'color', value: '#ff70b0ff' },
             { name: 'radius', type: 'int', value: 90 },

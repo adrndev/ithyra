@@ -42,10 +42,12 @@ export class Lighting {
     time: number,
     timeOfDay: number,
     lights: readonly (MapLight & { haze?: number })[],
+    /** Fixed ambient (dungeons) instead of the time-of-day curve. */
+    ambientOverride?: { color: [number, number, number]; saturation: number },
   ) {
     const q = QUALITY[this.quality]
     const u = this.lighting.u
-    const ambient = ambientAt(timeOfDay)
+    const ambient = ambientOverride ?? ambientAt(timeOfDay)
     u.uCam[0] = camX
     u.uCam[1] = camY
     u.uAmbient.set(ambient.color)

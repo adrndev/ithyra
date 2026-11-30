@@ -28,7 +28,7 @@ Tileset tile property **`water = true`**: the tile renders as animated water (de
 ## Lights
 - **On tiles** (torches, braziers, crystals): tileset tile property **`light`** (type *color*) makes every placed copy emit light from the tile center. Optional: `light_radius` (px, default 96), `light_intensity` (default 1), `light_flicker` (bool, default true).
 - **Free-placed:** point object of class **`light`** with optional properties `color` (color), `radius`, `intensity`, `flicker`.
-- Walls (tiles with `collides`, except water) cast shadows. Lights on a wall tile still shine out.
+- Walls (tiles with `collides`, except water) cast shadows. A light tile placed on a wall with open floor below (wall torch) shines from just in front of the wall.
 - Lights fade out in daylight automatically; design night scenes with them.
 
 ## Objects (object layer, any name)
@@ -37,7 +37,10 @@ Tileset tile property **`water = true`**: the tile renders as animated water (de
 | `spawn` | `player` | Player start. **Required.** Use a point object; it marks the feet position. |
 | `npc` | any | Placeholder NPC (real NPC data in Phase 7). |
 | `light` | any | Light source, see above. |
-| `enemy` | unit kind: `slime`, `pyromancer`, `boar` | Enemy spawn point; respawns 25 s after death once the player is away. Unknown kinds fail with an error listing valid ones. |
+| `dungeon` | any (e.g. `crypt`) | Dungeon entrance: walking into it starts a new generated run. |
+| `chest` | `wooden` / `iron` / `gilded` | Chest; bool property `mimic` makes it a mimic. |
+| `exit` | `stairs` / `portal` | Used by generated floors (stairs down, portal home after the boss). |
+| `enemy` | unit kind: `slime`, `pyromancer`, `boar`, `mimic`, `boss` | Enemy spawn point (optional props: `level` int, `elite` = `molten`/`swift`/`vampiric`); respawns 25 s after death once the player is away. Unknown kinds fail with an error listing valid ones. |
 
 Custom properties on objects are kept, so later phases can read them (dialogue id, shop id, etc.).
 
@@ -45,3 +48,6 @@ Custom properties on objects are kept, so later phases can read them (dialogue i
 - Flipped/rotated tiles render unflipped.
 - Tiled tile animations (water is animated by the shader instead).
 - Image layers, isometric/hex maps.
+
+## Dungeon rooms (coming)
+Floors are generated as Tiled JSON with layers `ground`, `walls`, `deco`, `collision` and an `objects` layer, using the same conventions as above. When you make room templates in Tiled, keep to these layer names and object classes and the generator can stamp them into floors.

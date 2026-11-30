@@ -28,7 +28,9 @@ const short: Record<string, string> = {
 <template>
   <GameCanvas />
   <div v-if="hud.snap" class="hud">
-    <div>Ithyra · {{ hud.snap.fps }} FPS · {{ hud.snap.clock }} · {{ hud.snap.quality }}</div>
+    <div>
+      {{ hud.snap.place }} · {{ hud.snap.fps }} FPS · {{ hud.snap.clock }} · {{ hud.snap.quality }}
+    </div>
     <div class="hint">
       WASD move · mouse aim · LMB/RMB/Q/E skills · Space roll · 1 potion · I bag · C character · P
       pause · T time · F4 quality · F3 debug
@@ -78,6 +80,10 @@ const short: Record<string, string> = {
   >
     <div :style="{ width: `${hud.snap.xpFrac * 100}%` }" />
   </div>
+  <div v-if="hud.snap?.boss" class="bossbar" role="status">
+    <span>{{ hud.snap.boss.name }}</span>
+    <div><div :style="{ width: `${(100 * hud.snap.boss.hp) / hud.snap.boss.maxHp}%` }" /></div>
+  </div>
   <div v-if="store.toast" class="toast" role="status">{{ store.toast }}</div>
   <InventoryPanel v-if="store.inventory && store.char" />
   <CharacterPanel v-if="store.character && store.char" />
@@ -94,6 +100,29 @@ const short: Record<string, string> = {
   background: rgba(10, 6, 12, 0.75);
   font: bold 11px monospace;
   white-space: nowrap;
+}
+.bossbar {
+  position: fixed;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 420px;
+  text-align: center;
+  font: bold 13px monospace;
+  color: #f0e0c0;
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+}
+.bossbar > div {
+  height: 10px;
+  margin-top: 3px;
+  background: #1a0f0a;
+  border: 2px solid #5a2a20;
+}
+.bossbar > div > div {
+  height: 100%;
+  background: linear-gradient(#e04838, #8a1a14);
+  transition: width 0.2s;
 }
 .xpbar {
   position: fixed;

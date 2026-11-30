@@ -10,7 +10,7 @@ export interface UnitDef {
   xp: number
   loot?: LootDef
   ai?: {
-    type: 'melee' | 'ranged' | 'charger'
+    type: 'melee' | 'ranged' | 'charger' | 'boss'
     skill: SkillId
     aggro: number
     leash: number
@@ -51,6 +51,22 @@ export const UNITS = {
     xp: 18,
     loot: { item: 0.28, gold: [3, 8], potion: 0.1 },
     ai: { type: 'charger', skill: 'charge', aggro: 120, leash: 260, keep: [0, 110] },
+  },
+  mimic: {
+    stats: { ...base, maxHp: 90, damage: [10, 14], armor: 6, speed: 70 },
+    radius: 8,
+    hitbox: { w: 12, h: 6 },
+    xp: 30,
+    loot: { item: 1, items: 2, minRarity: 'rare', gold: [10, 20], potion: 0.5 },
+    ai: { type: 'melee', skill: 'bite', aggro: 200, leash: 400 },
+  },
+  boss: {
+    stats: { ...base, maxHp: 600, damage: [12, 18], armor: 15, speed: 42 },
+    radius: 12,
+    hitbox: { w: 18, h: 10 },
+    xp: 200,
+    loot: { item: 1, items: 3, minRarity: 'rare', gold: [40, 80], potion: 1 },
+    ai: { type: 'boss', skill: 'boss_fan', aggro: 220, leash: 9999 },
   },
 } satisfies Record<string, UnitDef>
 

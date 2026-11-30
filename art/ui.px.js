@@ -43,6 +43,8 @@ pal({
   v: '#1e1828',
   V: '#2e2440',
   x: '#433657',
+  p: '#7a3ac8',
+  P: '#c890ff',
 })
 ramps('kmMsw', 'kRro', 'kDdb', 'kLln', 'kYyz', 'kqQ', 'kuU', 'kgG', 'fFh', 'keE')
 
@@ -427,3 +429,54 @@ sheet(
   ],
   { pad: 1 },
 )
+
+// --- world props (chests, crypt entrance, portal) ----------------------------
+// Chest: lid + body + lock; tiers by recolor. 16×14 incl. outline.
+sprite("chest_wooden", { mx: true, outline: "k" }, `
+  .ddddd
+  dbbbbb
+  dbbbbb
+  DDDDDy
+  dbbbbz
+  dbbbbz
+  dbbbbb
+  dbbbbb
+  DDDDDD
+  .D....`)
+sprite("chest_iron", { base: "chest_wooden", swap: { d: "m", b: "M", D: "k", y: "s", z: "w" } })
+sprite("chest_gilded", { base: "chest_wooden", swap: { d: "Y", b: "y", D: "D", z: "h" } })
+sprite("chest_open", { mx: true, outline: "k" }, `
+  .ddddd
+  dDDDDD
+  dkkkkk
+  dzFzFz
+  dbbbbb
+  dbbbbb
+  dbbbbb
+  DDDDDD
+  .D....`)
+glow("zF", { where: [0, 0, 16, 6], r: 3, strength: 0.3 })
+
+// Crypt entrance: stone arch over stairs descending into darkness. 32×28.
+sprite("crypt_entrance", { w: 32, h: 28 },
+  rect(2, 6, 28, 22, "m"), rect(4, 4, 24, 4, "M"), rect(10, 0, 12, 6, "M"),
+  hline(10, 0, 12, "s"), hline(4, 4, 6, "s"), hline(22, 4, 6, "s"),
+  ellipse(16, 14, 8, 9, "k"), rect(8, 14, 16, 14, "k"),
+  rect(9, 18, 14, 2, "x"), rect(10, 21, 12, 2, "V"), rect(11, 24, 10, 2, "v"),
+  vline(2, 6, 22, "k"), vline(29, 6, 22, "k"), hline(2, 27, 28, "k"),
+  px(6, 10, "M"), px(25, 12, "M"), px(5, 18, "s"), px(26, 20, "s"),
+  stamp("_skull", 13, 1))
+sprite("_skull", { mx: true }, `
+  .EE
+  EkE
+  .EE`)
+
+// Return portal: swirling ring of violet light.
+sprite("portal", { w: 20, h: 24 }, (c) => {
+  c.ellipse(10, 12, 8, 11, "u")
+  c.ellipse(10, 12, 6, 9, "p")
+  c.ellipse(10, 12, 4, 7, "P")
+  c.ellipse(10, 12, 2, 4, "h")
+}, glow("Ph", { r: 4, strength: 0.6 }))
+
+sheet("props", ["chest_*", "crypt_entrance", "portal"], { pad: 1 })

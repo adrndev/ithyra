@@ -24,9 +24,10 @@ const fetchJson = async <T>(url: string): Promise<T> => {
 }
 
 /** Loads a Tiled .tmj (plus external .tsj tilesets and images) and builds cached tile chunks. */
-export async function loadMap(url: string): Promise<LoadedMap> {
+/** `raw` = an in-memory map (generated dungeon); `url` then only anchors relative tileset paths. */
+export async function loadMap(url: string, raw?: TiledMap): Promise<LoadedMap> {
   const mapUrl = new URL(url, location.href)
-  const raw = await fetchJson<TiledMap>(mapUrl.href)
+  raw ??= await fetchJson<TiledMap>(mapUrl.href)
 
   // Image paths in Tiled are relative to the file that declares them; make them absolute.
   const external: Record<string, TiledTilesetData> = {}

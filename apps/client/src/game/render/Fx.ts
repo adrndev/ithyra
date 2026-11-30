@@ -207,6 +207,18 @@ export class Fx {
     age(this.flashes, () => {})
   }
 
+  /** Drops every effect (level change). */
+  clear() {
+    for (const p of this.particles) p.s.destroy()
+    for (const f of this.floaters) f.s.destroy({ texture: true })
+    for (const s of this.shapes) s.g.destroy()
+    this.particles = []
+    this.floaters = []
+    this.shapes = []
+    this.flashes = []
+    this.trauma = this.hitstop = this.aberration = 0
+  }
+
   private shape(dur: number, draw: Shape['draw']) {
     const g = new Graphics()
     this.additive.addChild(g)

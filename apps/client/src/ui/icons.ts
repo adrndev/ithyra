@@ -1,5 +1,5 @@
 // Pixel icons and UI frames from the pxl sheets (art/ui.px.js → public/assets/ui, built by `pnpm art`).
-const SHEETS = ['items', 'skills', 'frames'] as const
+const SHEETS = ['items', 'skills', 'frames', 'props'] as const
 
 interface SheetJson {
   frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }>

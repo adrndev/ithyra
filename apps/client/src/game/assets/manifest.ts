@@ -10,6 +10,8 @@ export const characters = {
   slime: { color: '#5fd35a', body: [14, 10] },
   pyromancer: { color: '#d8d0c0', body: [10, 20] },
   boar: { color: '#8a5a3c', body: [20, 12] },
+  mimic: { color: '#b07a3a', body: [16, 12] },
+  boss: { color: '#e6dcc4', body: [24, 30] },
 } as const satisfies Record<string, { color: string; body: readonly [number, number] }>
 
 export type CharKey = keyof typeof characters

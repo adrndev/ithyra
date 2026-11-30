@@ -139,3 +139,60 @@ describe('loot and gear effects', () => {
     expect(w.player.cooldowns.slash).toBeCloseTo(0.38 * 0.6) // 40% cdr
   })
 })
+
+describe('dungeon features', () => {
+  it('chests drop tiered loot or wake a mimic; elites are tougher; dungeon enemies stay dead', async () => {
+    const { openChest } = await import('./world')
+    const { RARITIES } = await import('../data/items')
+    const w = createWorld(
+      map(30, 10),
+      11,
+      { kind: 'warden', ...at(5, 5) },
+      [{ kind: 'slime', ...at(20, 5), elite: 'swift' }],
+      undefined,
+      {
+        respawn: false,
+        chests: [
+          { ...at(8, 5), tier: 'gilded', mimic: false },
+          { ...at(12, 5), tier: 'wooden', mimic: true },
+        ],
+      },
+    )
+    const [gilded, mimic] = w.chests
+    openChest(w, gilded!.id)
+    const items = w.drops.flatMap((d) => (d.loot.kind === 'item' ? [d.loot.item] : []))
+    expect(items.length).toBeGreaterThanOrEqual(3)
+    expect(RARITIES.indexOf(items[0]!.rarity)).toBeGreaterThanOrEqual(RARITIES.indexOf('epic'))
+    openChest(w, mimic!.id)
+    expect(w.units.some((u) => u.kind === 'mimic' && u.aggro)).toBe(true)
+    expect(w.chests).toEqual([])
+
+    const elite = w.units.find((u) => u.kind === 'slime')!
+    expect(elite.stats.maxHp).toBeGreaterThan(70) // 32 × 2.5
+    expect(elite.m.speed).toBeGreaterThan(70) // swift
+    elite.hp = 0
+    run(w, 40)
+    expect(w.units.some((u) => u.kind === 'slime')).toBe(false) // no respawn in dungeons
+  })
+
+  it('the boss fires a 5-bolt fan and summons adds once at half health', () => {
+    const w = createWorld(map(40, 20), 12, { kind: 'warden', ...at(5, 10) }, [
+      { kind: 'boss', ...at(20, 10) },
+    ])
+    const boss = w.units[1]!
+    boss.aggro = true
+    w.player.hp = 99999
+    const fired = run(w, 2).find((e) => e.type === 'fire' && e.skill === 'boss_fan')
+    expect(fired).toBeDefined()
+    // Up close it opens with the telegraphed slam.
+    w.player.m.x = boss.m.x + 30
+    w.player.m.y = boss.m.y
+    boss.action = null
+    boss.cooldowns = {}
+    expect(run(w, 0.2).some((e) => e.type === 'windup' && e.skill === 'boss_slam')).toBe(true)
+    boss.hp = boss.stats.maxHp * 0.4
+    const events = run(w, 0.1)
+    expect(events.filter((e) => e.type === 'summon')).toHaveLength(2)
+    expect(run(w, 0.5).filter((e) => e.type === 'summon')).toHaveLength(0)
+  })
+})

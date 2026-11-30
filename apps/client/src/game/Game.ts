@@ -14,6 +14,9 @@ import {
   computeStats,
   createCharacter,
   createWorld,
+  generateFloor,
+  openChest,
+  DROP_TTL,
   equipFromBag,
   gainXp,
   moveItem,
@@ -36,6 +39,8 @@ import {
   type Character,
   type CombatStats,
   type Drop,
+  type EliteAffix,
+  type TiledMap,
   type EquipSlot,
   type ItemLoc,
   type MapLight,
@@ -66,6 +71,25 @@ const RESPAWN_DELAY = 3
 /** A skill tapped while busy (e.g. during another attack's recovery) is retried for this long. */
 const INPUT_BUFFER = 0.3
 const PICKUP_RADIUS = 12
+const PICKUP_DELAY = 0.7
+const INTERACT_RADIUS = 14
+const OVERWORLD_URL = '/maps/test-field.tmj'
+const BOSS_DEPTH = 3
+/** Dungeons have no sky: a fixed dim, cool ambient so rooms stay readable beyond torchlight. */
+const DUNGEON_AMBIENT = { color: [0.34, 0.3, 0.42] as [number, number, number], saturation: 0.85 }
+const ELITE_COLOR: Record<EliteAffix, [number, number, number]> = {
+  molten: [1, 0.45, 0.15],
+  swift: [0.3, 0.9, 1],
+  vampiric: [0.9, 0.15, 0.3],
+}
+type LevelId = { kind: 'overworld' } | { kind: 'dungeon'; seed: string; depth: number }
+interface Prop {
+  kind: 'entrance' | 'portal' | 'chest' | 'opened'
+  sprite: Sprite
+  x: number
+  y: number
+  chestId?: number
+}
 const POTION_COOLDOWN = 3
 const POTION_HEAL = 0.5
 /** Rarities that get a light beam + ground light. */
@@ -130,6 +154,9 @@ export interface HudSnapshot {
   potions: number
   potionCd: number
   dead: boolean
+  /** Location label: 'Mossvale' or 'Crypt · Floor 2'. */
+  place: string
+  boss: { name: string; hp: number; maxHp: number } | null
   /** Remaining cooldown fraction per player skill, 0 = ready. */
   cooldowns: Record<string, number>
   player: { x: number; y: number; tx: number; ty: number; state: string; facing: string }
@@ -162,6 +189,7 @@ export class Game {
   private level!: LoadedMap
   private sim!: SimWorld
   private spawn = { x: 0, y: 0 }
+  private overworldUrl = OVERWORLD_URL
   private views = new Map<number, View>()
   private projectiles = new Map<number, Sprite>()
   private npcs: View[] = []
@@ -174,6 +202,14 @@ export class Game {
   /** Labels hidden below this rarity. */
   lootFilter: Rarity = 'common'
   private dropViews = new Map<number, DropView>()
+  /** Generic toast (bag full, floor names, boss events). */
+  onToast: (text: string) => void = () => {}
+  private levelId: LevelId = { kind: 'overworld' }
+  private loading = false
+  private props: Prop[] = []
+  private explored = new Uint8Array(0)
+  private minimap = document.createElement('canvas')
+  private minimapTimer = 0
   private labelLayer = document.createElement('div')
   private beamTex!: Texture
   private potionCd = 0
@@ -216,32 +252,24 @@ export class Game {
     this.beamTex = beamTexture()
     this.input = new Input(this.viewport)
 
-    this.level = await loadMap(mapUrl)
-    const { map } = this.level
     this.entityLayer.zIndex = 1
-    this.level.above.zIndex = 2
-    this.world.addChild(this.level.below, this.entityLayer, this.level.above)
     this.scene.addChild(this.world)
     this.scene.filterArea = new Rectangle(0, 0, W, H)
-    this.lighting = new Lighting(map)
-    this.scene.filters = this.lighting.filters
     this.overlay.addChild(this.hpBars, this.fx.layer, this.debugGfx)
     this.app.stage.addChild(this.scene, this.overlay)
-
-    const spawn = map.objects.find((o) => o.type === 'spawn' && o.name === 'player')
-    if (!spawn) throw new Error(`${mapUrl}: missing point object type "spawn" named "player"`)
-    this.spawn = { x: spawn.x, y: spawn.y }
-    const enemies = map.objects
-      .filter((o) => o.type === 'enemy')
-      .map((o) => {
-        if (!(o.name in UNITS))
-          throw new Error(`${mapUrl}: enemy "${o.name}" unknown; use one of ${Object.keys(UNITS)}`)
-        return { kind: o.name as UnitKind, x: o.x, y: o.y }
-      })
-    this.sim = createWorld(map, mapUrl, { kind: 'warden', ...this.spawn }, enemies, this.char.luck)
-    this.applyStats()
-    for (const o of map.objects)
-      if (o.type === 'npc') this.npcs.push(this.makeView('npc', o.x, o.y))
+    Object.assign(this.minimap.style, {
+      position: 'absolute',
+      right: '8px',
+      top: '8px',
+      imageRendering: 'pixelated',
+      width: '256px',
+      opacity: '0.85',
+      background: 'rgba(10, 6, 14, 0.55)',
+      pointerEvents: 'none',
+    })
+    this.viewport.appendChild(this.minimap)
+    this.overworldUrl = mapUrl
+    await this.enterLevel({ kind: 'overworld' })
 
     let hudTimer = 0
     this.app.ticker.add((t) => {
@@ -252,6 +280,161 @@ export class Game {
         onHud(this.snapshot(Math.round(t.FPS)))
       }
     })
+  }
+
+  /** Tears down the current level and builds the overworld or a generated dungeon floor. */
+  private async enterLevel(id: LevelId) {
+    this.loading = true
+    const prevHp = this.sim ? this.sim.player.hp : Infinity
+    // --- teardown ---
+    for (const v of this.dropViews.values()) {
+      v.label?.remove()
+      v.beam?.destroy()
+    }
+    for (const sp of this.projectiles.values()) sp.destroy()
+    this.fx.clear()
+    this.dropViews.clear()
+    this.views.clear()
+    this.projectiles.clear()
+    this.npcs = []
+    this.props = []
+    this.entityLayer.removeChildren().forEach((c) => c.destroy({ children: true }))
+    if (this.level) this.world.removeChild(this.level.below, this.entityLayer, this.level.above)
+    this.level?.below.destroy({ children: true })
+    this.level?.above.destroy({ children: true })
+
+    // --- build ---
+    const floor =
+      id.kind === 'dungeon'
+        ? generateFloor({
+            seed: `${id.seed}:${id.depth}`,
+            depth: id.depth,
+            level: Math.max(1, this.char.level) + id.depth - 1,
+            boss: id.depth === BOSS_DEPTH,
+            tileset: { firstgid: 1, source: 'tilesets/placeholder.tsj' },
+            tiles: { floor: [10, 11], wallFace: 12, wallTop: 13, water: 6, torch: 9, stairs: 14 },
+          })
+        : null
+    this.level = await loadMap(
+      id.kind === 'dungeon' ? '/maps/dungeon.tmj' : this.overworldUrl,
+      floor?.map as TiledMap,
+    )
+    const { map } = this.level
+    this.level.above.zIndex = 2
+    this.world.addChild(this.level.below, this.entityLayer, this.level.above)
+    const quality = this.lighting?.quality
+    this.lighting = new Lighting(map)
+    if (quality) this.lighting.quality = quality
+    this.scene.filters = this.lighting.filters
+
+    const spawn = map.objects.find((o) => o.type === 'spawn' && o.name === 'player')
+    if (!spawn) throw new Error('map is missing point object type "spawn" named "player"')
+    if (id.kind === 'overworld') this.spawn = { x: spawn.x, y: spawn.y }
+    const num = (v: unknown, d: number) => (typeof v === 'number' ? v : d)
+    const enemies = map.objects
+      .filter((o) => o.type === 'enemy')
+      .map((o) => {
+        if (!(o.name in UNITS))
+          throw new Error(`enemy "${o.name}" unknown; use one of ${Object.keys(UNITS)}`)
+        return {
+          kind: o.name as UnitKind,
+          x: o.x,
+          y: o.y,
+          level: num(o.props.level, 1),
+          elite: o.props.elite as EliteAffix | undefined,
+        }
+      })
+    const chests = map.objects
+      .filter((o) => o.type === 'chest')
+      .map((o) => ({
+        x: o.x,
+        y: o.y,
+        tier: o.name as 'wooden' | 'iron' | 'gilded',
+        mimic: o.props.mimic === true,
+      }))
+    const seed = id.kind === 'dungeon' ? `${id.seed}:${id.depth}` : this.overworldUrl
+    this.sim = createWorld(
+      map,
+      seed,
+      { kind: 'warden', x: spawn.x, y: spawn.y },
+      enemies,
+      this.char.luck,
+      {
+        respawn: id.kind === 'overworld',
+        chests,
+      },
+    )
+    this.applyStats()
+    this.sim.player.hp = Math.min(this.sim.player.stats.maxHp, prevHp) // health carries between floors
+    for (const o of map.objects) {
+      if (o.type === 'npc') this.npcs.push(this.makeView('npc', o.x, o.y))
+      if (o.type === 'dungeon') this.addProp('entrance', 'crypt_entrance', o.x, o.y)
+      if (o.type === 'exit' && o.name === 'portal') this.addProp('portal', 'portal', o.x, o.y)
+    }
+    for (const c of this.sim.chests)
+      this.addProp('chest', `chest_${c.tier}`, c.x, c.y).chestId = c.id
+    this.explored = new Uint8Array(map.width * map.height)
+    this.minimap.width = map.width * 2
+    this.minimap.height = map.height * 2
+    this.minimap.style.display = id.kind === 'dungeon' ? '' : 'none'
+    this.camX = this.camY = NaN
+    this.levelId = id
+    this.loading = false
+    this.onToast(
+      id.kind === 'dungeon'
+        ? id.depth === BOSS_DEPTH
+          ? 'Crypt · The Bone Warden'
+          : `Crypt · Floor ${id.depth}`
+        : 'Mossvale',
+    )
+  }
+
+  private addProp(kind: Prop['kind'], icon: string, x: number, y: number): Prop {
+    const sprite = new Sprite(Texture.from(iconCanvas(icon)))
+    sprite.anchor.set(0.5, 1)
+    sprite.position.set(Math.round(x), Math.round(y))
+    sprite.zIndex = y
+    this.entityLayer.addChild(sprite)
+    const prop: Prop = { kind, sprite, x, y }
+    this.props.push(prop)
+    return prop
+  }
+
+  /** Doors, stairs, portals and chests the player walks into. */
+  private interact() {
+    const p = this.sim.player
+    if (p.dead || this.loading) return
+    const near = (x: number, y: number, r = INTERACT_RADIUS) => Math.hypot(p.m.x - x, p.m.y - y) < r
+    const id = this.levelId
+    for (const prop of this.props) {
+      if (prop.kind === 'chest' && near(prop.x, prop.y)) {
+        openChest(this.sim, prop.chestId!)
+        prop.kind = 'opened'
+        prop.sprite.texture = Texture.from(iconCanvas('chest_open'))
+      }
+      if (prop.kind === 'entrance' && id.kind === 'overworld' && near(prop.x, prop.y - 4, 12)) {
+        void this.enterLevel({
+          kind: 'dungeon',
+          seed: Math.random().toString(36).slice(2, 8),
+          depth: 1,
+        })
+        return
+      }
+      if (
+        prop.kind === 'portal' &&
+        id.kind === 'dungeon' &&
+        prop.sprite.visible &&
+        near(prop.x, prop.y)
+      ) {
+        void this.enterLevel({ kind: 'overworld' })
+        return
+      }
+    }
+    if (id.kind === 'dungeon' && id.depth < BOSS_DEPTH) {
+      const exit = this.level.map.objects.find((o) => o.type === 'exit')!
+      if (near(exit.x, exit.y - 8))
+        void this.enterLevel({ kind: 'dungeon', seed: id.seed, depth: id.depth + 1 })
+    }
   }
 
   private makeView(char: CharKey, x: number, y: number): View {
@@ -276,6 +459,7 @@ export class Game {
 
   private frame(dt: number) {
     const i = this.input
+    if (this.loading) return
     if (i.consume('debug')) this.debug = !this.debug
     if (i.consume('pause')) this.paused = !this.paused
     if (i.consume('quality')) {
@@ -298,8 +482,15 @@ export class Game {
       this.potionCd = Math.max(0, this.potionCd - dt)
       this.fullMsgCd = Math.max(0, this.fullMsgCd - dt)
       if (i.consume('potion')) this.drinkPotion()
-      if (this.sim.player.dead && (this.deathTimer -= dt) <= 0)
+      if (this.sim.player.dead && (this.deathTimer -= dt) <= 0) {
+        if (this.levelId.kind === 'dungeon') {
+          // Dying in a dungeon ends the run: back to town at full health.
+          this.sim.player.hp = this.sim.player.stats.maxHp
+          void this.enterLevel({ kind: 'overworld' })
+          return
+        }
         respawnPlayer(this.sim, this.spawn.x, this.spawn.y)
+      }
     }
     this.render(this.paused || this.fx.hitstop > 0 ? 1 : this.acc / SIM_DT, this.paused ? 0 : dt)
   }
@@ -345,6 +536,7 @@ export class Game {
       this.onEvent(e)
     }
     this.pickUp()
+    this.interact()
   }
 
   /** Walk-over pickup; items only while the bag has room. */
@@ -354,6 +546,7 @@ export class Game {
     let changed = false
     let full = false
     const taken = pickUpDrops(this.sim, p.m.x, p.m.y, PICKUP_RADIUS, (d) => {
+      if (DROP_TTL - d.ttl < PICKUP_DELAY) return false // let fresh loot be seen before it's grabbed
       if (d.loot.kind !== 'item') return true
       if (addToBag(this.char, d.loot.item)) return true
       full = true
@@ -373,7 +566,7 @@ export class Game {
     }
     if (full && this.fullMsgCd === 0) {
       this.fullMsgCd = 3
-      this.onLevelUp(-1) // -1 = "bag full" toast
+      this.onToast('Your bag is full')
     }
     if (changed) this.emitCharacter()
   }
@@ -526,6 +719,11 @@ export class Game {
     this.renderProjectiles(dt)
     this.renderDrops()
     this.updateCamera(dt)
+    this.renderProps()
+    if ((this.minimapTimer -= dt) <= 0) {
+      this.minimapTimer = 0.2
+      this.drawMinimap()
+    }
     this.drawHpBars()
 
     const p = this.views.get(this.sim.player.id)!.root.position
@@ -547,13 +745,22 @@ export class Game {
     const ix = Math.floor(this.camX)
     const iy = Math.floor(this.camY)
     this.lighting.aberration = this.fx.aberration
-    this.lighting.update(ix - BORDER, iy - BORDER, this.time, this.timeOfDay, [
-      ...this.level.map.lights,
-      this.lanternLight,
-      ...this.fx.lights,
-      ...[...this.dropViews.values()].flatMap((v) => (v.light ? [v.light] : [])),
-      ...projLights,
-    ])
+    this.lighting.update(
+      ix - BORDER,
+      iy - BORDER,
+      this.time,
+      this.timeOfDay,
+      [
+        ...this.level.map.lights,
+        ...this.propLights(),
+        ...this.eliteLights(),
+        this.lanternLight,
+        ...this.fx.lights,
+        ...[...this.dropViews.values()].flatMap((v) => (v.light ? [v.light] : [])),
+        ...projLights,
+      ],
+      this.levelId.kind === 'dungeon' ? DUNGEON_AMBIENT : undefined,
+    )
     this.debugGfx.visible = this.debug
     if (this.debug) this.drawDebug()
   }
@@ -565,6 +772,7 @@ export class Game {
     v.root.position.set(Math.round(x), Math.round(y))
     v.root.zIndex = y
     v.root.visible = !u.dead
+    v.root.scale.set(u.elite ? 1.2 : 1)
     const a = u.action
     // Attack frames follow the skill's phase (windup → strike) instead of a clock; dashes look like rolls.
     const state: AnimState = a && a.skill.kind !== 'dash' ? 'attack' : a?.fired ? 'roll' : m.state
@@ -746,16 +954,110 @@ export class Game {
     return v
   }
 
+  private renderProps() {
+    const bossAlive = this.sim.units.some((u) => u.def.ai?.type === 'boss' && !u.dead)
+    for (const pr of this.props) {
+      if (pr.kind !== 'portal') continue
+      pr.sprite.visible = !bossAlive
+      pr.sprite.scale.set(1 + 0.05 * Math.sin(this.time * 4), 1)
+    }
+  }
+
+  private propLights(): (MapLight & { haze: number })[] {
+    return this.props
+      .filter((pr) => pr.kind === 'portal' && pr.sprite.visible)
+      .map((pr) => ({
+        x: pr.x,
+        y: pr.y - 12,
+        radius: 70,
+        color: [0.7, 0.45, 1],
+        intensity: 0.75,
+        flicker: true,
+        haze: 1,
+      }))
+  }
+
+  /** Elites carry a colored aura so they read as dangerous from across the room. */
+  private eliteLights(): (MapLight & { haze: number })[] {
+    return this.sim.units
+      .filter((u) => u.elite && !u.dead)
+      .map((u) => ({
+        x: u.m.x,
+        y: u.m.y - 8,
+        radius: 34,
+        color: ELITE_COLOR[u.elite!],
+        intensity: 0.9,
+        flicker: true,
+        haze: 0.6,
+      }))
+  }
+
+  /** Fog-of-war minimap: reveals tiles around the player as they explore. */
+  private drawMinimap() {
+    if (this.levelId.kind !== 'dungeon') return
+    const { map } = this.level
+    const T = map.tileSize
+    const p = this.sim.player.m
+    const px = Math.floor(p.x / T)
+    const py = Math.floor(p.y / T)
+    const R = 7
+    for (let y = py - R; y <= py + R; y++)
+      for (let x = px - R; x <= px + R; x++)
+        if (
+          x >= 0 &&
+          y >= 0 &&
+          x < map.width &&
+          y < map.height &&
+          (x - px) ** 2 + (y - py) ** 2 <= R * R
+        )
+          this.explored[y * map.width + x] = 1
+    const g = this.minimap.getContext('2d')!
+    g.clearRect(0, 0, this.minimap.width, this.minimap.height)
+    for (let i = 0; i < this.explored.length; i++) {
+      if (!this.explored[i]) continue
+      g.fillStyle = map.water[i] ? '#2a5a8a' : map.solid[i] ? '#3a3046' : '#8a8096'
+      g.fillRect((i % map.width) * 2, Math.floor(i / map.width) * 2, 2, 2)
+    }
+    const dot = (x: number, y: number, color: string, size = 2) => {
+      const tx = Math.floor(x / T)
+      const ty = Math.floor((y - 1) / T)
+      if (!this.explored[ty * map.width + tx]) return
+      g.fillStyle = color
+      g.fillRect(tx * 2 - (size >> 1), ty * 2 - (size >> 1), size + 1, size + 1)
+    }
+    for (const o of map.objects) if (o.type === 'exit') dot(o.x, o.y, '#ffd34a', 3)
+    for (const pr of this.props) if (pr.kind === 'chest') dot(pr.x, pr.y, '#e0a030')
+    g.fillStyle = '#ffffff'
+    g.fillRect(px * 2 - 1, py * 2 - 1, 3, 3)
+  }
+
   private drawHpBars() {
     const g = this.hpBars.clear()
     for (const u of this.sim.units) {
-      if (u.team !== 'enemy' || u.dead || u.hp >= u.def.stats.maxHp) continue
+      if (u.team !== 'enemy' || u.dead) continue
       const v = this.views.get(u.id)!
+      // Telegraph for area attacks: a ring that fills in during the windup.
+      const a = u.action
+      if (a && !a.fired && (a.skill.kind === 'slam' || a.skill.kind === 'spin')) {
+        const k = Math.min(1, a.t / a.skill.windup)
+        g.circle(v.root.x, v.root.y - 2, a.skill.range * k).fill({
+          color: 0xff3020,
+          alpha: 0.12 + 0.1 * k,
+        })
+        g.circle(v.root.x, v.root.y - 2, a.skill.range).stroke({
+          color: 0xff5040,
+          width: 1,
+          alpha: 0.5,
+        })
+      }
+      if (u.hp >= u.stats.maxHp || u.def.ai?.type === 'boss') continue
       const top = v.root.y - characters[v.char].body[1] - 5
       const w = 14
       const x = v.root.x - w / 2
       g.rect(x - 1, top - 1, w + 2, 4).fill(0x1a0f0a)
-      g.rect(x, top, Math.max(1, Math.round((w * u.hp) / u.def.stats.maxHp)), 2).fill(0xe04030)
+      g.rect(x, top, Math.max(1, Math.round((w * u.hp) / u.stats.maxHp)), 2).fill(
+        u.elite ? 0xffc030 : 0xe04030,
+      )
     }
   }
 
@@ -828,6 +1130,11 @@ export class Game {
       potions: this.char.potions,
       potionCd: this.potionCd / POTION_COOLDOWN,
       dead: pu.dead,
+      place: this.levelId.kind === 'dungeon' ? `Crypt · Floor ${this.levelId.depth}` : 'Mossvale',
+      boss: (() => {
+        const b = this.sim.units.find((u) => u.def.ai?.type === 'boss' && !u.dead)
+        return b ? { name: 'The Bone Warden', hp: Math.ceil(b.hp), maxHp: b.stats.maxHp } : null
+      })(),
       cooldowns: Object.fromEntries(
         PLAYER_SKILLS.map((id) => {
           const full = SKILLS[id].cooldown * (1 - pu.stats.cdr) * (pu.stats.skill[id]?.cd ?? 1)

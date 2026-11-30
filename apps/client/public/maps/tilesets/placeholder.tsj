@@ -9,7 +9,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "columns": 8,
- "tilecount": 9,
+ "tilecount": 14,
  "margin": 0,
  "spacing": 0,
  "tiles": [
@@ -89,8 +89,50 @@
      "name": "light_radius",
      "type": "int",
      "value": 110
+    },
+    {
+     "name": "light_intensity",
+     "type": "float",
+     "value": 0.8
     }
    ]
+  },
+  {
+   "id": 9,
+   "type": "cfloor",
+   "properties": []
+  },
+  {
+   "id": 10,
+   "type": "cfloor2",
+   "properties": []
+  },
+  {
+   "id": 11,
+   "type": "cwall",
+   "properties": [
+    {
+     "name": "collides",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "type": "ctop",
+   "properties": [
+    {
+     "name": "collides",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "type": "stairs",
+   "properties": []
   }
  ]
 }

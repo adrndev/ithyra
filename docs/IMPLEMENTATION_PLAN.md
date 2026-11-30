@@ -73,16 +73,17 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - [ ] Server tests (supertest + mongodb-memory-server)
 - **DoD:** create account → create character → play → refresh browser → everything restored; loot comes from server.
 
-## Phase 6 — Procedural dungeons
-- [ ] Room template format (Tiled, tagged) + 25 placeholder templates (crypt biome)
-- [ ] Generator: layout graph → template placement → corridors → caves (CA) → autotile → decoration → lights → water → population → validation
-- [ ] Generator tests: 1000 seeds valid & reachable; perf < 50 ms/floor
-- [ ] Dungeon scene: floors, stairs, minimap with fog of war, boss arena
-- [ ] Chests (wooden/iron/gilded/mimic), destructibles, traps, shrines
-- [ ] Difficulty tiers + monster scaling + elite affixes (Molten, Frozen, Vampiric, Shielded, Teleporter)
-- [ ] 1st boss with scripted pattern
-- [ ] Dungeon run flow with server (`/runs`, loot claims, completion rewards)
-- **DoD:** enter a dungeon from the test map, clear 3 random floors + boss, chest loot from server; reseeding gives new layouts.
+## Phase 6 — Procedural dungeons ✅ (server run validation pending Phase 5)
+- [x] Generator `shared/dungeon/generate.ts` → **Tiled JSON** (same pipeline as authored maps): rooms (rect/round/cross/pillared/CA cave), MST + loop corridors (1–2 wide), off-center pools (reverted if they cut the level), wall faces/tops, wall torches, stairs; boss floor with pillared arena
+- [x] Validation: everything reachable from the spawn; reroll on failure. Tests: determinism + 300 seeds all reachable, ~2 ms/floor
+- [x] Population scaled by depth: packs, elites (molten/swift/vampiric via combat stats, 2.5× hp, 3× xp, better loot, colored aura), chests (wooden in rooms, iron/gilded in dead ends, 5% mimics)
+- [x] Chest loot tiers with guaranteed minimum rarity (`CHESTS` in `items/loot.ts`); loot pickup delay so rewards are seen
+- [x] Boss "The Bone Warden": telegraphed slam (red fill-in zone), 5-bolt fan, charge, summons adds at 50%; boss HP bar; portal home after the kill
+- [x] Run flow: crypt entrance in Mossvale → floors 1–2 (stairs) → floor 3 boss → portal; dying ends the run; new run = new seed; health carries between floors
+- [x] Dungeon ambient (no day/night), wall torches shine from in front of the wall, fog-of-war minimap
+- [x] Art via pxl: chests (3 tiers + open), crypt entrance, portal
+- Deferred: traps, shrines, breakable pots, difficulty tiers (Torment) → Phase 12; room templates from Tiled (generator already emits Tiled JSON; stamping user rooms is the next step once rooms exist); summoner/exploder archetypes; `/runs` server validation → Phase 5.
+- **DoD:** met (except server part) — `docs/screenshots/phase6-*.png`.
 
 ## Phase 7 — Town hub, NPCs, quests, dialogue
 - [ ] Emberhold town map (placeholder), NPC entities with schedules

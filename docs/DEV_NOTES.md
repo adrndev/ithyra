@@ -4,6 +4,14 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-11-30 — Session 8: Phase 6 done (dungeons); Phase 5 blocked
+- Phase 5 needs MongoDB; container has no Docker daemon and `fastdl.mongodb.org` is blocked. Proposed an `ithyra` environment allowing it → **user declined**; user chose to do Phase 6 first. Don't re-propose; Phase 5 needs a DB the user provides (local docker or Atlas) or a later decision.
+- Generator emits Tiled JSON → zero new rendering code for dungeons. `loadMap(url, raw?)` takes an in-memory map; `url` anchors tileset paths.
+- `Game.enterLevel()` tears down/rebuilds level state (views, drops, fx via `Fx.clear()`, lighting keeps quality).
+- **Bugs caught:** multi-item loot edit silently didn't apply (Prettier re-wrapped the target line) → test caught it; dungeon too dark (night ambient × dark tiles) → fixed ambient; wall torches lit from inside the wall → light moved in front; torch/portal overexposure; chest loot picked up before it could be seen → 0.7 s pickup delay + wider scatter; boss test placed player in a pillar (test bug).
+- **Gotcha:** my Python edit scripts assert on exact text; Prettier reformats `.ts/.vue/.cjs` (not `art/`) after every `pnpm format` — re-read before editing, or use regex.
+- **Next:** Phase 7 (town, NPCs, quests, dialogue) unless the DB question is settled for Phase 5.
+
 ## 2026-11-30 — Pixel UI art with pxl (user request)
 - User asked to use **github.com/crsolver/claude-pxl** for UI pixel graphics (item/skill icons etc.). Vendored as project skill `.claude/skills/pxl-pixel-art` (MIT). It's a pixel-art-as-code DSL → PNG sheets + TexturePacker JSON.
 - Source: `art/ui.px.js` (21 item icons via `icon()` helper that centers outlined art in 16×16, recolor `variant()`s, 4 skill tiles 20×20, potion, gold, 9-slice `panel`/`slot` frames). Build: `pnpm art` → `apps/client/public/assets/ui/{items,skills,frames}.{png,json}`.

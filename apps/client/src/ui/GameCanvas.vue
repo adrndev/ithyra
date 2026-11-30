@@ -14,6 +14,7 @@ game.onCharacter = (c, s) => {
   store.char = structuredClone(c)
   store.stats = structuredClone(s)
 }
+game.onToast = (text) => store.showToast(text)
 game.onLevelUp = (level) =>
   store.showToast(
     level > 0 ? `Level ${level}!  New attribute & skill points (C)` : 'Your bag is full',

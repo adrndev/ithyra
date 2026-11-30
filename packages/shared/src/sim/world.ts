@@ -4,7 +4,8 @@ import { UNITS, type UnitDef, type UnitKind } from '../data/units'
 import { lineClear, moveBox, type Grid } from '../world/collision'
 import { buildFlowField, flowDir, type FlowField } from '../world/flowfield'
 import { createMover, DIR_VEC, dirOf, stepMover, type Intent, type Mover } from './player'
-import { rollLoot, type LootDrop } from '../items/loot'
+import { CHESTS, rollLoot, type ChestTier, type LootDrop } from '../items/loot'
+import type { EliteAffix } from '../dungeon/generate'
 import type { LootLuck } from '../items/items'
 import { combatStats, rollDamage, type CombatStats } from './stats'
 import { applyStatus, isStunned, speedMult, tickStatuses, type Status } from './status'
@@ -41,6 +42,9 @@ export interface Unit {
   aggro: boolean
   returning: boolean
   dead: boolean
+  elite?: EliteAffix
+  /** Boss: the half-health summon already happened. */
+  phase2?: boolean
 }
 
 export interface Projectile {
@@ -70,6 +74,8 @@ export type SimEvent =
   | { type: 'fire'; unit: number; skill: SkillId; x: number; y: number; dx: number; dy: number }
   | { type: 'impact'; skill: SkillId; x: number; y: number }
   | { type: 'drop'; drop: Drop }
+  | { type: 'chest'; chest: Chest }
+  | { type: 'summon'; unit: number; x: number; y: number }
 
 export interface WorldMap extends Grid {
   /** Blocks sight and projectiles (walls, not water). */
@@ -86,9 +92,26 @@ export interface Drop {
   ttl: number
 }
 
+export interface Chest {
+  id: number
+  x: number
+  y: number
+  tier: ChestTier
+  mimic: boolean
+}
+
+export interface UnitSpawn {
+  kind: UnitKind
+  x: number
+  y: number
+  level?: number
+  elite?: EliteAffix
+}
+
 interface Spawner {
   kind: UnitKind
   level: number
+  elite?: EliteAffix
   x: number
   y: number
   unit: Unit | null
@@ -107,6 +130,9 @@ export interface SimWorld {
   flow: FlowField | null
   nextId: number
   drops: Drop[]
+  chests: Chest[]
+  /** Enemies come back after death (overworld) or stay dead (dungeons). */
+  respawn: boolean
   /** The player's bad-luck protection (persisted on the character). */
   luck: LootLuck
 }
@@ -122,14 +148,15 @@ export const BODY = 6
 const RESPAWN_TIME = 25
 const RESPAWN_MIN_DIST = 220
 const PROJECTILE_RADIUS = 3
-const DROP_TTL = 180
+export const DROP_TTL = 180
 
 export function createWorld(
   map: WorldMap,
   seed: number | string,
   player: { kind: UnitKind; x: number; y: number },
-  spawns: { kind: UnitKind; x: number; y: number; level?: number }[],
+  spawns: UnitSpawn[],
   luck: LootLuck = { legendaryPity: 0 },
+  opts: { respawn?: boolean; chests?: Omit<Chest, 'id'>[] } = {},
 ): SimWorld {
   const w = {
     map,
@@ -140,15 +167,18 @@ export function createWorld(
     flow: null,
     nextId: 1,
     drops: [],
+    chests: [],
+    respawn: opts.respawn ?? true,
     luck,
   } as unknown as SimWorld
   w.player = spawnUnit(w, player.kind, 'player', player.x, player.y)
   w.spawners = spawns.map((s) => ({
     ...s,
     level: s.level ?? 1,
-    unit: spawnUnit(w, s.kind, 'enemy', s.x, s.y, s.level ?? 1),
+    unit: spawnUnit(w, s.kind, 'enemy', s.x, s.y, s.level ?? 1, s.elite),
     timer: 0,
   }))
+  w.chests = (opts.chests ?? []).map((c) => ({ ...c, id: w.nextId++ }))
   return w
 }
 
@@ -159,6 +189,7 @@ export function spawnUnit(
   x: number,
   y: number,
   level = 1,
+  elite?: EliteAffix,
 ): Unit {
   const def: UnitDef = UNITS[kind]
   const L = level - 1
@@ -169,13 +200,22 @@ export function spawnUnit(
     damage: [def.stats.damage[0] * (1 + 0.2 * L), def.stats.damage[1] * (1 + 0.2 * L)],
     armor: def.stats.armor + 2 * L,
   })
+  if (elite) {
+    // Elites: tougher, hit harder, plus one affix expressed through normal combat stats.
+    stats.maxHp = Math.round(stats.maxHp * 2.5)
+    stats.damage = [stats.damage[0] * 1.4, stats.damage[1] * 1.4]
+    if (elite === 'molten') stats.burnOnHit = 4
+    if (elite === 'swift') stats.speed *= 1.45
+    if (elite === 'vampiric') stats.lifeSteal = 0.3
+  }
   const u: Unit = {
     id: w.nextId++,
     kind,
     team,
     def,
     stats,
-    m: createMover(x, y, def.stats.speed, def.hitbox),
+    m: createMover(x, y, stats.speed, def.hitbox),
+    elite,
     hp: stats.maxHp,
     statuses: [],
     cooldowns: {},
@@ -283,17 +323,24 @@ function fire(w: SimWorld, u: Unit, a: Action) {
   })
   if (s.kind === 'projectile') {
     const v = s.projectileSpeed!
-    w.projectiles.push({
-      id: w.nextId++,
-      team: u.team,
-      owner: u,
-      skill: s,
-      x: cx + a.dx * 6,
-      y: cy + a.dy * 6,
-      vx: a.dx * v,
-      vy: a.dy * v,
-      life: s.range / v,
-    })
+    const n = s.count ?? 1
+    const base = Math.atan2(a.dy, a.dx)
+    const step = n > 1 ? ((s.spread ?? 0) * (Math.PI / 180)) / (n - 1) : 0
+    for (let k = 0; k < n; k++) {
+      const ang = base + (k - (n - 1) / 2) * step
+      const [dx, dy] = [Math.cos(ang), Math.sin(ang)]
+      w.projectiles.push({
+        id: w.nextId++,
+        team: u.team,
+        owner: u,
+        skill: s,
+        x: cx + dx * 6,
+        y: cy + dy * 6,
+        vx: dx * v,
+        vy: dy * v,
+        life: s.range / v,
+      })
+    }
     return
   }
   if (s.kind === 'dash') return // hits happen while moving, in updateAction
@@ -388,6 +435,14 @@ function enemyIntent(w: SimWorld, u: Unit): Intent {
 
   if (ai.type === 'melee') {
     if (sees && dist <= skill.range + p.def.radius + u.def.radius) cast()
+    return chase()
+  }
+  if (ai.type === 'boss') {
+    // Rotation by situation: slam up close, fan at range, charge to close distance.
+    const ready = (id: SkillId) => (u.cooldowns[id] ?? 0) <= 0
+    if (dist < 64 && ready('boss_slam')) tryCast(w, u, 'boss_slam', p.m.x, p.m.y - BODY)
+    else if (sees && ready('boss_fan')) tryCast(w, u, 'boss_fan', p.m.x, p.m.y - BODY)
+    else if (sees && dist > 90 && ready('charge')) tryCast(w, u, 'charge', p.m.x, p.m.y - BODY)
     return chase()
   }
   if (ai.type === 'charger') {
@@ -507,6 +562,16 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
   stepProjectiles(w, dt)
   separate(w)
 
+  for (const u of w.units)
+    if (u.def.ai?.type === 'boss' && !u.dead && !u.phase2 && u.hp < u.stats.maxHp / 2) {
+      u.phase2 = true
+      for (const dx of [-24, 24]) {
+        const add = spawnUnit(w, 'slime', 'enemy', u.m.x + dx, u.m.y + 8, u.stats.level)
+        add.aggro = true
+        w.events.push({ type: 'summon', unit: add.id, x: add.m.x, y: add.m.y })
+      }
+    }
+
   for (const u of w.units) {
     if (u.dead || u.hp > 0) continue
     Object.assign(u, { dead: true, action: null })
@@ -517,18 +582,13 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
       team: u.team,
       x: u.m.x,
       y: u.m.y,
-      xp: Math.round(u.def.xp * (1 + 0.25 * (u.stats.level - 1))),
+      xp: Math.round(u.def.xp * (1 + 0.25 * (u.stats.level - 1)) * (u.elite ? 3 : 1)),
     })
     if (u.def.loot) {
       const ps = p.stats
-      for (const loot of rollLoot(
-        w.rng,
-        u.def.loot,
-        u.stats.level,
-        ps.magicFind,
-        ps.goldFind,
-        w.luck,
-      )) {
+      const def = u.elite ? { ...u.def.loot, item: Math.min(1, u.def.loot.item * 3) } : u.def.loot
+      const mf = ps.magicFind + (u.elite ? 100 : 0)
+      for (const loot of rollLoot(w.rng, def, u.stats.level, mf, ps.goldFind, w.luck)) {
         // Scatter around the corpse so several drops don't stack into one pickup.
         const a = w.rng.range(0, Math.PI * 2)
         const r = w.rng.range(4, 14)
@@ -548,12 +608,12 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
 
   w.drops = w.drops.filter((d) => (d.ttl -= dt) > 0)
 
-  for (const s of w.spawners) {
+  for (const s of w.respawn ? w.spawners : []) {
     if (s.unit && !s.unit.dead) continue
     if (s.unit) [s.unit, s.timer] = [null, RESPAWN_TIME]
     s.timer -= dt
     if (s.timer <= 0 && Math.hypot(p.m.x - s.x, p.m.y - s.y) > RESPAWN_MIN_DIST)
-      s.unit = spawnUnit(w, s.kind, 'enemy', s.x, s.y, s.level)
+      s.unit = spawnUnit(w, s.kind, 'enemy', s.x, s.y, s.level, s.elite)
   }
 }
 
@@ -577,4 +637,31 @@ export function pickUpDrops(
   const taken = w.drops.filter((d) => Math.hypot(d.x - x, d.y - y) <= radius && accept(d))
   if (taken.length) w.drops = w.drops.filter((d) => !taken.includes(d))
   return taken
+}
+
+/** Opens a chest: rolls its loot onto the ground, or wakes the mimic hiding in it. */
+export function openChest(w: SimWorld, id: number) {
+  const c = w.chests.find((x) => x.id === id)
+  if (!c) return
+  w.chests = w.chests.filter((x) => x !== c)
+  w.events.push({ type: 'chest', chest: c })
+  if (c.mimic) {
+    const m = spawnUnit(w, 'mimic', 'enemy', c.x, c.y, w.player.stats.level + 1)
+    m.aggro = true
+    return
+  }
+  const ps = w.player.stats
+  for (const loot of rollLoot(w.rng, CHESTS[c.tier], ps.level, ps.magicFind, ps.goldFind, w.luck)) {
+    const a = w.rng.range(0, Math.PI * 2)
+    const r = w.rng.range(14, 26)
+    const drop: Drop = {
+      id: w.nextId++,
+      x: c.x + Math.cos(a) * r,
+      y: c.y + 4 + Math.sin(a) * r * 0.6,
+      loot,
+      ttl: DROP_TTL,
+    }
+    w.drops.push(drop)
+    w.events.push({ type: 'drop', drop })
+  }
 }
