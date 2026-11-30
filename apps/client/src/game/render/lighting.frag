@@ -21,7 +21,7 @@ uniform float uSaturation; // applied to the ambient-lit part only, so lights ke
 uniform vec4 uLights[64]; // per light: (x, y, radius, intensity), (r, g, b, haze strength)
 
 const int MAX_LIGHTS = 32;
-const float BANDS = 5.0;
+const float BANDS = 8.0;
 
 vec4 tileAt(vec2 t) {
   if (t.x < 0.0 || t.y < 0.0 || t.x >= uMapTiles.x || t.y >= uMapTiles.y) return vec4(0.0);
@@ -85,8 +85,8 @@ vec3 lightAt(vec2 w, vec2 tile, bool wall, out vec3 haze) {
     float d = distance(w, a.xy);
     if (d >= a.z) continue;
     float lin = 1.0 - d / a.z;
-    // Stepped rings for the pixel-art look, softened a little so they glow instead of looking like flat discs.
-    float f = mix(floor(lin * lin * BANDS + 0.5) / BANDS, lin * lin, 0.3);
+    // Faint stepped texture on an otherwise smooth falloff (user found hard rings too sharp).
+    float f = mix(floor(lin * lin * BANDS + 0.5) / BANDS, lin * lin, 0.75); // mostly smooth, faint pixel banding
     if (f <= 0.0) continue;
     if (uShadows > 0.5 && !(wall ? wallLit(a.xy, tile) : reaches(a.xy, w))) continue;
     // Hot, whitish core fading to a deeper, more saturated edge color.
