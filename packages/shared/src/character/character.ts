@@ -345,6 +345,8 @@ export function turnInQuest(c: Character, q: QuestDef, seed: string) {
       if (i >= 0) c.stash[i] = item
     }
   }
-  const companion = q.rewards.companion ? unlockCompanion(c, q.rewards.companion) : undefined
+  const companion = q.rewards.companion
+    ? unlockCompanion(c, q.rewards.companion as Parameters<typeof unlockCompanion>[1])
+    : undefined
   return { levels, item, companion }
 }

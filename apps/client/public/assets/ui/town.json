@@ -122,8 +122,8 @@
   },
   "portrait_lys": {
    "frame": {
-    "x": 0,
-    "y": 33,
+    "x": 198,
+    "y": 0,
     "w": 32,
     "h": 32
    },
@@ -142,7 +142,7 @@
   },
   "portrait_innkeeper": {
    "frame": {
-    "x": 33,
+    "x": 0,
     "y": 33,
     "w": 32,
     "h": 32
@@ -162,7 +162,7 @@
   },
   "portrait_merc_fighter": {
    "frame": {
-    "x": 66,
+    "x": 33,
     "y": 33,
     "w": 32,
     "h": 32
@@ -182,7 +182,7 @@
   },
   "portrait_merc_archer": {
    "frame": {
-    "x": 99,
+    "x": 66,
     "y": 33,
     "w": 32,
     "h": 32
@@ -202,7 +202,7 @@
   },
   "portrait_merc_cleric": {
    "frame": {
-    "x": 132,
+    "x": 99,
     "y": 33,
     "w": 32,
     "h": 32
@@ -222,7 +222,7 @@
   },
   "portrait_wisp": {
    "frame": {
-    "x": 165,
+    "x": 132,
     "y": 33,
     "w": 32,
     "h": 32
@@ -242,8 +242,8 @@
   },
   "portrait_owl": {
    "frame": {
-    "x": 0,
-    "y": 66,
+    "x": 165,
+    "y": 33,
     "w": 32,
     "h": 32
    },
@@ -262,8 +262,8 @@
   },
   "portrait_bat": {
    "frame": {
-    "x": 33,
-    "y": 66,
+    "x": 198,
+    "y": 33,
     "w": 32,
     "h": 32
    },
@@ -282,7 +282,7 @@
   },
   "portrait_boneling": {
    "frame": {
-    "x": 66,
+    "x": 0,
     "y": 66,
     "w": 32,
     "h": 32
@@ -302,7 +302,7 @@
   },
   "portrait_ember": {
    "frame": {
-    "x": 99,
+    "x": 33,
     "y": 66,
     "w": 32,
     "h": 32
@@ -322,7 +322,7 @@
   },
   "portrait_slimeling": {
    "frame": {
-    "x": 132,
+    "x": 66,
     "y": 66,
     "w": 32,
     "h": 32
@@ -342,6 +342,46 @@
   },
   "portrait_piglet": {
    "frame": {
+    "x": 99,
+    "y": 66,
+    "w": 32,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 32
+   }
+  },
+  "portrait_maera": {
+   "frame": {
+    "x": 132,
+    "y": 66,
+    "w": 32,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 32
+   }
+  },
+  "portrait_harbormaster": {
+   "frame": {
     "x": 165,
     "y": 66,
     "w": 32,
@@ -360,9 +400,49 @@
     "h": 32
    }
   },
-  "marker_quest": {
+  "portrait_mirelle": {
+   "frame": {
+    "x": 198,
+    "y": 66,
+    "w": 32,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 32
+   }
+  },
+  "portrait_kett": {
    "frame": {
     "x": 0,
+    "y": 99,
+    "w": 32,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 32
+   }
+  },
+  "marker_quest": {
+   "frame": {
+    "x": 33,
     "y": 99,
     "w": 4,
     "h": 9
@@ -382,7 +462,7 @@
   },
   "marker_turnin": {
    "frame": {
-    "x": 5,
+    "x": 38,
     "y": 99,
     "w": 7,
     "h": 9
@@ -402,7 +482,7 @@
   },
   "marker_bounty": {
    "frame": {
-    "x": 13,
+    "x": 46,
     "y": 99,
     "w": 4,
     "h": 9
@@ -422,7 +502,7 @@
   },
   "prompt_f": {
    "frame": {
-    "x": 18,
+    "x": 51,
     "y": 99,
     "w": 11,
     "h": 11
@@ -442,7 +522,7 @@
   },
   "bounty_board": {
    "frame": {
-    "x": 30,
+    "x": 63,
     "y": 99,
     "w": 26,
     "h": 28
@@ -462,7 +542,7 @@
   },
   "stash": {
    "frame": {
-    "x": 57,
+    "x": 90,
     "y": 99,
     "w": 22,
     "h": 12
@@ -483,7 +563,7 @@
   "anvil": {
    "frame": {
     "x": 0,
-    "y": 128,
+    "y": 132,
     "w": 22,
     "h": 9
    },
@@ -503,7 +583,7 @@
   "scrap": {
    "frame": {
     "x": 23,
-    "y": 128,
+    "y": 132,
     "w": 18,
     "h": 18
    },
@@ -523,7 +603,7 @@
   "bond_heart": {
    "frame": {
     "x": 42,
-    "y": 128,
+    "y": 132,
     "w": 9,
     "h": 9
    },
@@ -543,7 +623,7 @@
   "charm": {
    "frame": {
     "x": 52,
-    "y": 128,
+    "y": 132,
     "w": 16,
     "h": 16
    },
@@ -563,7 +643,7 @@
   "paw": {
    "frame": {
     "x": 69,
-    "y": 128,
+    "y": 132,
     "w": 7,
     "h": 7
    },
@@ -583,7 +663,7 @@
   "event_rift": {
    "frame": {
     "x": 77,
-    "y": 128,
+    "y": 132,
     "w": 16,
     "h": 16
    },
@@ -602,8 +682,8 @@
   },
   "event_thief": {
    "frame": {
-    "x": 0,
-    "y": 147,
+    "x": 94,
+    "y": 132,
     "w": 18,
     "h": 18
    },
@@ -622,8 +702,8 @@
   },
   "event_caravan": {
    "frame": {
-    "x": 19,
-    "y": 147,
+    "x": 0,
+    "y": 151,
     "w": 18,
     "h": 18
    },
@@ -642,8 +722,8 @@
   },
   "event_arrow": {
    "frame": {
-    "x": 38,
-    "y": 147,
+    "x": 19,
+    "y": 151,
     "w": 7,
     "h": 9
    },
@@ -662,8 +742,8 @@
   },
   "shard": {
    "frame": {
-    "x": 46,
-    "y": 147,
+    "x": 27,
+    "y": 151,
     "w": 7,
     "h": 10
    },
@@ -686,8 +766,8 @@
   "image": "town.png",
   "format": "RGBA8888",
   "size": {
-   "w": 197,
-   "h": 165
+   "w": 230,
+   "h": 169
   },
   "scale": "1"
  }

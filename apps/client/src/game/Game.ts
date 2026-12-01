@@ -108,6 +108,12 @@ import {
   moveItem,
   pickUpDrops,
   learnTalent,
+  BIOMES,
+  REGIONS,
+  unitName,
+  type BiomeId,
+  type UnitDef,
+  type RegionId,
   cantEquip,
   resetTalents,
   CLASSES,
@@ -171,7 +177,12 @@ const INTERACT_RADIUS = 14
 const OVERWORLD_URL = `${import.meta.env.BASE_URL}maps/test-field.tmj`
 const BOSS_DEPTH = 3
 /** Dungeons have no sky: a fixed dim, cool ambient so rooms stay readable beyond torchlight. */
-const DUNGEON_AMBIENT = { color: [0.34, 0.3, 0.42] as [number, number, number], saturation: 0.85 }
+/** Dungeon tiles per biome (gids in tilesets/placeholder.tsj). */
+const BIOME_TILES: Record<BiomeId, Parameters<typeof generateFloor>[0]['tiles']> = {
+  crypt: { floor: [10, 11], wallFace: 12, wallTop: 13, water: 6, torch: 9, stairs: 14 },
+  cave: { floor: [20, 21], wallFace: 22, wallTop: 23, water: 6, torch: 18, stairs: 14 },
+  temple: { floor: [24, 25], wallFace: 26, wallTop: 27, water: 6, torch: 28, stairs: 14 },
+}
 const ELITE_COLOR: Record<EliteAffix, [number, number, number]> = {
   molten: [1, 0.45, 0.15],
   swift: [0.3, 0.9, 1],
@@ -186,7 +197,6 @@ const PHASE_TINT: Record<string, [number, number, number]> = {
 }
 /** Extra magic find at night in the overworld (GDD 9.1). */
 const NIGHT_MF = 10
-const REGION = 'mossvale'
 
 /** Something the player can talk to or use with F. */
 export type Interactable =
@@ -197,7 +207,10 @@ export type Interactable =
   | { kind: 'node'; key: string }
 const INTERACT_TALK = 22
 
-type LevelId = { kind: 'overworld' } | { kind: 'dungeon'; seed: string; depth: number }
+/** `from`: the region we walked in from (picks the arrival spawn). */
+type LevelId =
+  | { kind: 'overworld'; region: RegionId; from?: RegionId }
+  | { kind: 'dungeon'; seed: string; depth: number; region: RegionId }
 interface Prop {
   kind:
     'entrance' | 'portal' | 'chest' | 'opened' | 'board' | 'stash' | 'decor' | 'node' | 'station'
@@ -437,7 +450,7 @@ export class Game {
   private markers = new Map<string, Sprite>()
   private prompt!: Sprite
   private near: Interactable | null = null
-  private levelId: LevelId = { kind: 'overworld' }
+  private levelId: LevelId = { kind: 'overworld', region: 'mossvale' }
   private loading = false
   private props: Prop[] = []
   private explored = new Uint8Array(0)
@@ -513,7 +526,7 @@ export class Game {
     this.prompt = new Sprite(Texture.from(iconCanvas('prompt_f')))
     this.prompt.anchor.set(0.5, 1)
     this.overlay.addChild(this.prompt)
-    await this.enterLevel({ kind: 'overworld' })
+    await this.enterLevel({ kind: 'overworld', region: 'mossvale' })
 
     let hudTimer = 0
     this.app.ticker.add((t) => {
@@ -572,14 +585,18 @@ export class Game {
         ? generateFloor({
             seed: `${id.seed}:${id.depth}`,
             depth: id.depth,
-            level: Math.max(1, this.char.level) + id.depth - 1,
+            // Monsters match you, but never drop below the region's band.
+            level: Math.max(REGIONS[id.region].levels[0], this.char.level) + id.depth - 1,
             boss: id.depth === BOSS_DEPTH,
+            biome: REGIONS[id.region].biome,
             tileset: { firstgid: 1, source: 'tilesets/placeholder.tsj' },
-            tiles: { floor: [10, 11], wallFace: 12, wallTop: 13, water: 6, torch: 9, stairs: 14 },
+            tiles: BIOME_TILES[REGIONS[id.region].biome],
           })
         : null
     this.level = await loadMap(
-      id.kind === 'dungeon' ? `${import.meta.env.BASE_URL}maps/dungeon.tmj` : this.overworldUrl,
+      id.kind === 'dungeon'
+        ? `${import.meta.env.BASE_URL}maps/dungeon.tmj`
+        : (this.overworldUrl = `${import.meta.env.BASE_URL}maps/${REGIONS[id.region].map}`),
       floor?.map as TiledMap,
     )
     const { map } = this.level
@@ -596,7 +613,9 @@ export class Game {
     if (quality) this.lighting.quality = quality
     this.scene.filters = this.lighting.filters
 
-    const spawn = map.objects.find((o) => o.type === 'spawn' && o.name === 'player')
+    const named = (n: string) => map.objects.find((o) => o.type === 'spawn' && o.name === n)
+    const spawn =
+      (id.kind === 'overworld' && id.from && named(`from_${id.from}`)) || named('player')
     if (!spawn) throw new Error('map is missing point object type "spawn" named "player"')
     if (id.kind === 'overworld') this.spawn = { x: spawn.x, y: spawn.y }
     const num = (v: unknown, d: number) => (typeof v === 'number' ? v : d)
@@ -652,7 +671,7 @@ export class Game {
         this.addProp('station', STATION_SPRITE[o.name]!, o.x, o.y).name = o.name
       if (o.type === 'stash') this.addProp('stash', 'stash', o.x, o.y)
       if (o.type === 'prop') this.addProp('decor', o.name, o.x, o.y)
-      if (o.type === 'dungeon') this.addProp('entrance', 'crypt_entrance', o.x, o.y)
+      if (o.type === 'dungeon') this.addProp('entrance', `${o.name}_entrance`, o.x, o.y) // crypt/cave/temple
       if (o.type === 'exit' && o.name === 'portal') this.addProp('portal', 'portal', o.x, o.y)
     }
     for (const c of this.sim.chests)
@@ -664,17 +683,23 @@ export class Game {
     this.minimap.style.display = id.kind === 'dungeon' ? '' : 'none'
     this.camX = this.camY = NaN
     this.levelId = id
-    if (id.kind === 'dungeon') this.quest({ type: 'depth', depth: id.depth })
-    else this.refreshDaily()
+    if (id.kind === 'dungeon')
+      this.quest({ type: 'depth', depth: id.depth, biome: REGIONS[id.region].biome })
+    else {
+      this.quest({ type: 'visit', region: id.region })
+      this.refreshDaily()
+    }
     this.emitCharacter() // the UI snapshot must include today's bounties, stock and tavern
     this.loading = false
-    this.onToast(
-      id.kind === 'dungeon'
-        ? id.depth === BOSS_DEPTH
-          ? 'Crypt · The Bone Warden'
-          : `Crypt · Floor ${id.depth}`
-        : 'Mossvale',
-    )
+    this.onToast(this.place)
+  }
+
+  /** 'Whisperwood', 'Hollowroot Caves · Floor 2' or 'Sunken Temple · The Tidecaller'. */
+  get place() {
+    const id = this.levelId
+    if (id.kind === 'overworld') return REGIONS[id.region].name
+    const biome = BIOMES[REGIONS[id.region].biome]
+    return `${biome.name} · ${id.depth === BOSS_DEPTH ? unitName(biome.boss) : `Floor ${id.depth}`}`
   }
 
   private addProp(kind: Prop['kind'], icon: string, x: number, y: number): Prop {
@@ -705,6 +730,7 @@ export class Game {
           kind: 'dungeon',
           seed: Math.random().toString(36).slice(2, 8),
           depth: 1,
+          region: id.region,
         })
         return
       }
@@ -714,15 +740,21 @@ export class Game {
         prop.sprite.visible &&
         near(prop.x, prop.y)
       ) {
-        void this.enterLevel({ kind: 'overworld' })
+        void this.enterLevel({ kind: 'overworld', region: id.region })
         return
       }
     }
     if (id.kind === 'dungeon' && id.depth < BOSS_DEPTH) {
       const exit = this.level.map.objects.find((o) => o.type === 'exit')!
-      if (near(exit.x, exit.y - 8))
-        void this.enterLevel({ kind: 'dungeon', seed: id.seed, depth: id.depth + 1 })
+      if (near(exit.x, exit.y - 8)) void this.enterLevel({ ...id, depth: id.depth + 1 })
     }
+    // Region exits at the map edges (object type `travel`, name = destination region).
+    if (id.kind === 'overworld')
+      for (const o of this.level.map.objects)
+        if (o.type === 'travel' && o.name in REGIONS && near(o.x, o.y - 8, 16)) {
+          void this.enterLevel({ kind: 'overworld', region: o.name as RegionId, from: id.region })
+          return
+        }
   }
 
   // --- town & quests ---
@@ -948,7 +980,7 @@ export class Game {
         if (this.levelId.kind === 'dungeon') {
           // Dying in a dungeon ends the run: back to town at full health.
           this.sim.player.hp = this.sim.player.stats.maxHp
-          void this.enterLevel({ kind: 'overworld' })
+          void this.enterLevel({ kind: 'overworld', region: this.levelId.region })
           return
         }
         respawnPlayer(this.sim, this.spawn.x, this.spawn.y)
@@ -1178,7 +1210,7 @@ export class Game {
     const night = isNight(this.timeOfDay)
     const seconds = (this.worldDay + this.timeOfDay) * DAY_SECONDS
     const wx = this.outdoors
-      ? weatherAt(REGION, seconds, this.forceWeather ?? undefined)
+      ? weatherAt(this.levelId.region, seconds, this.forceWeather ?? undefined)
       : { kind: 'clear' as const, params: { ...WEATHER.clear, clouds: 0 } }
     const key = `${wx.kind}:${night}:${this.levelId.kind}`
     const prevKind = this.weather.kind
@@ -1305,23 +1337,33 @@ export class Game {
     if (!this.outdoors || this.event?.status === 'active') return
     const spots = this.level.map.objects.filter((o) => o.type === 'event')
     const p = this.sim.player.m
-    const level = Math.max(1, this.char.level)
+    const region = REGIONS[this.levelId.region]
+    const level = Math.max(region.levels[0], this.char.level)
+    const mix = [...BIOMES[region.biome].enemies, 'shade' as const] // the region's monsters + shades
     this.eventTimer = EVENT_INTERVAL
     let ev: WorldEvent | null = null
     if (kind === 'caravan') {
       const a = spots.find((o) => o.name === 'caravan_start')
       const b = spots.find((o) => o.name === 'caravan_end')
       if (a && b)
-        ev = startWorldEvent(this.sim, kind, a.x, a.y, level, [
-          [a.x, a.y],
-          [b.x, b.y],
-        ])
+        ev = startWorldEvent(
+          this.sim,
+          kind,
+          a.x,
+          a.y,
+          level,
+          [
+            [a.x, a.y],
+            [b.x, b.y],
+          ],
+          mix,
+        )
     } else {
       // Rifts open at the nearest spot; the thief shows up at the nearest one (it runs anyway).
       const near = spots
         .filter((o) => o.name === kind)
         .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
-      if (near) ev = startWorldEvent(this.sim, kind, near.x, near.y, level)
+      if (near) ev = startWorldEvent(this.sim, kind, near.x, near.y, level, undefined, mix)
     }
     if (!ev) return
     this.event = ev
@@ -1765,7 +1807,7 @@ export class Game {
    */
   async newCharacter(cls: ClassId) {
     this.char = createCharacter(Math.random().toString(36).slice(2), cls)
-    await this.enterLevel({ kind: 'overworld' })
+    await this.enterLevel({ kind: 'overworld', region: 'mossvale' })
     this.emitCharacter()
   }
   /** Stats as they would be with bag item `i` equipped (for tooltip comparison). */
@@ -1824,10 +1866,11 @@ export class Game {
         } else {
           this.grantXp(e.xp)
           this.partyKill(e.xp)
-          recordKill(this.char, e.kind, e.kind === 'boss')
+          const isBoss = (UNITS[e.kind] as UnitDef | undefined)?.ai?.type === 'boss'
+          recordKill(this.char, e.kind, isBoss)
           this.achievements()
           this.quest({ type: 'kill', kind: e.kind, elite: e.elite })
-          if (e.kind === 'boss') this.quest({ type: 'boss' })
+          if (isBoss) this.quest({ type: 'boss', unit: e.kind })
           this.views.get(e.unit)?.root.destroy({ children: true })
           this.views.delete(e.unit)
         }
@@ -1984,7 +2027,9 @@ export class Game {
         ...[...this.dropViews.values()].flatMap((v) => (v.light ? [v.light] : [])),
         ...projLights,
       ],
-      this.levelId.kind === 'dungeon' ? DUNGEON_AMBIENT : this.worldAmbient(),
+      this.levelId.kind === 'dungeon'
+        ? BIOMES[REGIONS[this.levelId.region].biome].ambient
+        : this.worldAmbient(),
     )
     this.debugGfx.visible = this.debug
     if (this.debug) this.drawDebug()
@@ -2467,10 +2512,10 @@ export class Game {
       potions: this.char.potions,
       potionCd: this.potionCd / POTION_COOLDOWN,
       dead: pu.dead,
-      place: this.levelId.kind === 'dungeon' ? `Crypt · Floor ${this.levelId.depth}` : 'Mossvale',
+      place: this.place,
       boss: (() => {
         const b = this.sim.units.find((u) => u.def.ai?.type === 'boss' && !u.dead)
-        return b ? { name: 'The Bone Warden', hp: Math.ceil(b.hp), maxHp: b.stats.maxHp } : null
+        return b ? { name: unitName(b.kind), hp: Math.ceil(b.hp), maxHp: b.stats.maxHp } : null
       })(),
       followers: activeParty(this.char).map((c) => {
         const d = companionDef(c.id)

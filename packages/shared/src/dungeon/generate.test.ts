@@ -61,4 +61,22 @@ describe('generateFloor', () => {
     }
     expect((performance.now() - t0) / 300).toBeLessThan(50)
   })
+
+  it('biomes set the enemy pool, the boss and how wet the floor is', () => {
+    const water = (biome: 'crypt' | 'temple') => {
+      let n = 0
+      for (let i = 0; i < 20; i++) {
+        const f = generateFloor(opts(`w${i}`, { biome }))
+        n += (f.map.layers[0] as { data: number[] }).data.filter((g) => g === 5).length
+      }
+      return n
+    }
+    expect(water('temple')).toBeGreaterThan(water('crypt') * 2)
+    const cave = generateFloor(opts('c', { biome: 'cave', boss: true }))
+    const names = (cave.map.layers[4] as { objects: { type: string; name: string }[] }).objects
+      .filter((o) => o.type === 'enemy')
+      .map((o) => o.name)
+    expect(names).toContain('weaver')
+    expect(names.every((n) => ['spider', 'spinner', 'golem', 'weaver'].includes(n))).toBe(true)
+  })
 })

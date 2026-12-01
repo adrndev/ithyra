@@ -1,5 +1,7 @@
 import type { Rarity } from '../data/items'
-import type { UnitKind } from '../data/units'
+import { unitName, type UnitKind } from '../data/units'
+import { BIOMES, type BiomeId } from '../data/biomes'
+import { REGIONS, type RegionId } from '../data/regions'
 import { createRng } from '../rng/rng'
 import { NPCS } from '../data/npcs'
 
@@ -9,9 +11,12 @@ const npcName = (id: string) =>
 export type Objective =
   | { type: 'kill'; kind?: UnitKind; elite?: boolean; count: number }
   | { type: 'chest'; count: number }
-  | { type: 'depth'; depth: number }
-  | { type: 'boss' }
+  /** Dungeon floor reached; `biome` defaults to the crypt (Act 1). */
+  | { type: 'depth'; depth: number; biome?: BiomeId }
+  /** Boss killed; `unit` defaults to the Bone Warden. */
+  | { type: 'boss'; unit?: UnitKind }
   | { type: 'talk'; npc: string }
+  | { type: 'visit'; region: RegionId }
 
 export interface QuestDef {
   id: string
@@ -26,7 +31,7 @@ export interface QuestDef {
   /** Completed in order. */
   objectives: Objective[]
   /** `companion`: a story companion joins on turn-in. */
-  rewards: { xp: number; gold: number; item?: Rarity; companion?: 'brann' | 'lys' }
+  rewards: { xp: number; gold: number; item?: Rarity; companion?: string }
   requires?: string[]
   minLevel?: number
 }
@@ -41,9 +46,10 @@ export interface QuestState {
 export type QuestEvent =
   | { type: 'kill'; kind: UnitKind; elite: boolean }
   | { type: 'chest' }
-  | { type: 'depth'; depth: number }
-  | { type: 'boss' }
+  | { type: 'depth'; depth: number; biome: BiomeId }
+  | { type: 'boss'; unit: UnitKind }
   | { type: 'talk'; npc: string }
+  | { type: 'visit'; region: RegionId }
 
 /** Has the quest log this shape (subset of Character) — keeps this module independent. */
 export interface QuestLog {
@@ -74,11 +80,13 @@ function matches(o: Objective, e: QuestEvent): number {
     case 'chest':
       return e.type === 'chest' ? 1 : 0
     case 'depth':
-      return e.type === 'depth' && e.depth >= o.depth ? 1 : 0
+      return e.type === 'depth' && e.depth >= o.depth && e.biome === (o.biome ?? 'crypt') ? 1 : 0
     case 'boss':
-      return e.type === 'boss' ? 1 : 0
+      return e.type === 'boss' && e.unit === (o.unit ?? 'boss') ? 1 : 0
     case 'talk':
       return e.type === 'talk' && e.npc === o.npc ? 1 : 0
+    case 'visit':
+      return e.type === 'visit' && e.region === o.region ? 1 : 0
   }
 }
 
@@ -102,18 +110,29 @@ export function questEvent(log: QuestLog, defs: readonly QuestDef[], e: QuestEve
   return moved
 }
 
+const plural = (name: string, n: number) =>
+  n === 1
+    ? name
+    : name.endsWith('s')
+      ? name
+      : name.endsWith('f')
+        ? `${name.slice(0, -1)}ves`
+        : `${name}s`
+
 export function objectiveText(o: Objective): string {
   switch (o.type) {
     case 'kill':
-      return `Slay ${o.count} ${o.elite ? 'elite ' : ''}${o.kind ? `${o.kind}${o.count > 1 ? 's' : ''}` : 'monsters'}`
+      return `Slay ${o.count} ${o.elite ? 'elite ' : ''}${o.kind ? plural(unitName(o.kind), o.count) : 'monsters'}`
     case 'chest':
       return `Open ${o.count} chest${o.count > 1 ? 's' : ''}`
     case 'depth':
-      return `Reach crypt floor ${o.depth}`
+      return `Reach ${BIOMES[o.biome ?? 'crypt'].name} floor ${o.depth}`
     case 'boss':
-      return 'Defeat the Bone Warden'
+      return `Defeat ${unitName(o.unit ?? 'boss')}`
     case 'talk':
       return `Speak with ${npcName(o.npc)}`
+    case 'visit':
+      return `Travel to ${REGIONS[o.region].name}`
   }
 }
 
@@ -129,12 +148,18 @@ export function progressText(q: QuestDef, st: QuestState): string {
 /** Three daily bounties from the date (same for everyone that day). */
 export function dailyBounties(day: string, level: number): QuestDef[] {
   const rng = createRng(`bounty:${day}`)
-  const kinds: UnitKind[] = ['slime', 'pyromancer', 'boar']
+  // Bounties follow the player's level band: the region and dungeon they're working through.
+  const band = level < 10 ? 'crypt' : level < 20 ? 'cave' : 'temple'
+  const kinds: Record<BiomeId, UnitKind[]> = {
+    crypt: ['slime', 'pyromancer', 'boar'],
+    cave: ['wolf', 'pixie', 'bramble', 'spider'],
+    temple: ['crab', 'drowned', 'siren'],
+  }
   const pool: Objective[] = [
-    { type: 'kill', kind: rng.pick(kinds), count: rng.int(8, 14) },
+    { type: 'kill', kind: rng.pick(kinds[band]), count: rng.int(8, 14) },
     { type: 'chest', count: rng.int(2, 4) },
     { type: 'kill', elite: true, count: rng.int(1, 3) },
-    { type: 'depth', depth: 3 },
+    { type: 'depth', depth: 3, biome: band },
     { type: 'kill', count: rng.int(25, 40) },
   ]
   const picks = [...pool].sort(() => rng.next() - 0.5).slice(0, 3)

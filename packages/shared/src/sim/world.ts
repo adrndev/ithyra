@@ -181,6 +181,8 @@ export interface PlayerInput extends Intent {
   skill: SkillId | null
 }
 
+const BONE_WARDEN_KIT = { slam: 'boss_slam', fan: 'boss_fan', charge: 'charge' } as const
+
 /** Hit tests use a point this far above the feet (roughly the body center). */
 export const BODY = 6
 const RESPAWN_TIME = 25
@@ -543,9 +545,10 @@ function enemyIntent(w: SimWorld, u: Unit): Intent {
   if (ai.type === 'boss') {
     // Rotation by situation: slam up close, fan at range, charge to close distance.
     const ready = (id: SkillId) => (u.cooldowns[id] ?? 0) <= 0
-    if (d < 64 && ready('boss_slam')) tryCast(w, u, 'boss_slam', p.m.x, p.m.y - BODY)
-    else if (see && ready('boss_fan')) tryCast(w, u, 'boss_fan', p.m.x, p.m.y - BODY)
-    else if (see && d > 90 && ready('charge')) tryCast(w, u, 'charge', p.m.x, p.m.y - BODY)
+    const kit = ai.kit ?? BONE_WARDEN_KIT
+    if (d < 64 && ready(kit.slam)) tryCast(w, u, kit.slam, p.m.x, p.m.y - BODY)
+    else if (see && ready(kit.fan)) tryCast(w, u, kit.fan, p.m.x, p.m.y - BODY)
+    else if (see && d > 90 && ready(kit.charge)) tryCast(w, u, kit.charge, p.m.x, p.m.y - BODY)
     return chase()
   }
   if (ai.type === 'charger') {
@@ -709,7 +712,8 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
     if (u.def.ai?.type === 'boss' && !u.dead && !u.phase2 && u.hp < u.stats.maxHp / 2) {
       u.phase2 = true
       for (const dx of [-24, 24]) {
-        const add = spawnUnit(w, 'slime', 'enemy', u.m.x + dx, u.m.y + 8, u.stats.level)
+        const kind = (u.def.ai.kit?.adds ?? 'slime') as UnitKind
+        const add = spawnUnit(w, kind, 'enemy', u.m.x + dx, u.m.y + 8, u.stats.level)
         add.aggro = true
         w.events.push({ type: 'summon', unit: add.id, x: add.m.x, y: add.m.y })
       }

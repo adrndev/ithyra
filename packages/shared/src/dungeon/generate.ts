@@ -1,4 +1,5 @@
 import { createRng, type Rng } from '../rng/rng'
+import { BIOMES, type BiomeDef, type BiomeId } from '../data/biomes'
 import type { TiledMap, TiledObject, TiledProperty, TiledTilesetRef } from '../world/tiled'
 
 /**
@@ -24,6 +25,8 @@ export interface DungeonOptions {
   boss: boolean
   tiles: DungeonTiles
   tileset: TiledTilesetRef
+  /** Enemy pool, boss, room shapes and water (default: crypt). */
+  biome?: BiomeId
   width?: number
   height?: number
 }
@@ -47,12 +50,12 @@ const WATER = 2
 export const ELITE_AFFIXES = ['molten', 'swift', 'vampiric'] as const
 export type EliteAffix = (typeof ELITE_AFFIXES)[number]
 
-function placeRooms(rng: Rng, W: number, H: number, boss: boolean): Room[] {
+function placeRooms(rng: Rng, W: number, H: number, boss: boolean, biome: BiomeDef): Room[] {
   const rooms: Room[] = []
   const target = rng.int(9, 13)
   const fits = (x: number, y: number, w: number, h: number) =>
     rooms.every((r) => x + w + 2 < r.x || r.x + r.w + 2 < x || y + h + 2 < r.y || r.y + r.h + 2 < y)
-  const shapes: RoomShape[] = ['rect', 'rect', 'round', 'cross', 'pillars', 'cave']
+  const shapes = biome.shapes
   if (boss) {
     // Arena first so it always gets space.
     const w = 30
@@ -201,7 +204,8 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
   const seed = attempt ? `${o.seed}#${attempt}` : String(o.seed)
   const rng = createRng(seed)
   const g = new Uint8Array(W * H) // all WALL
-  const rooms = placeRooms(rng, W, H, o.boss)
+  const biome = BIOMES[o.biome ?? 'crypt']
+  const rooms = placeRooms(rng, W, H, o.boss, biome)
   for (const r of rooms) carveRoom(rng, g, W, r)
   const edges = connect(rng, rooms)
   for (const [a, b] of edges) carveCorridor(rng, g, W, rooms[a]!, rooms[b]!)
@@ -229,15 +233,15 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
       r.shape === 'cave' ||
       r.w < 8 ||
       r.h < 7 ||
-      !rng.chance(0.3)
+      !rng.chance(biome.pools)
     )
       continue
     const changed: number[] = []
     // Off-center pool so the room center (spawns, corridors) stays dry.
     const px = r.x + r.w * (rng.chance(0.5) ? 0.28 : 0.72)
     const py = r.y + r.h * (rng.chance(0.5) ? 0.3 : 0.7)
-    const rx = r.w / 5
-    const ry = r.h / 5
+    const rx = r.w * biome.poolSize
+    const ry = r.h * biome.poolSize
     for (let y = r.y; y < r.y + r.h; y++)
       for (let x = r.x; x < r.x + r.w; x++)
         if (
@@ -279,7 +283,7 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
           for (let dx = -1; dx <= 1; dx++) near ||= floorAt(x + dx, y + dy)
         if (floorAt(x, y + 1)) {
           walls[i] = t.wallFace // wall with floor below shows its face (top-down 3/4 view)
-          if (rng.chance(0.12)) deco[i] = t.torch
+          if (rng.chance(biome.lights)) deco[i] = t.torch
         } else if (near) walls[i] = t.wallTop
       }
     }
@@ -325,11 +329,11 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
     const cells = floorCells(r)
     if (!cells.length) return
     if (o.boss && r === exitRoom) {
-      obj('enemy', 'boss', r.cx, r.cy + 2, [prop('level', o.level + 2)])
+      obj('enemy', biome.boss, r.cx, r.cy + 2, [prop('level', o.level + 2)])
       return
     }
     const count = Math.min(cells.length, rng.int(4, 7) + Math.floor(o.depth / 2))
-    const kinds = ['slime', 'slime', 'pyromancer', 'boar']
+    const kinds = biome.enemies
     const eliteIndex = rng.chance(0.15 + o.depth * 0.05) ? 0 : -1
     for (let n = 0; n < count; n++) {
       const [x, y] = rng.pick(cells)

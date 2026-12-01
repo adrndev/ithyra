@@ -22,8 +22,23 @@ const tiles = [
   'cwall',
   'ctop',
   'stairs',
+  // Phase 10: Whisperwood, Saltglass Coast, cave + sunken temple biomes (appended: gids stay stable)
+  'sand',
+  'moss',
+  'tree',
+  'mushroom',
+  'plank',
+  'vfloor',
+  'vfloor2',
+  'vwall',
+  'vtop',
+  'tfloor',
+  'tfloor2',
+  'twall',
+  'ttop',
+  'brazier',
 ] as const
-const collides = new Set(['wall', 'water', 'rock', 'cwall', 'ctop'])
+const collides = new Set(['wall', 'water', 'rock', 'cwall', 'ctop', 'tree', 'vwall', 'vtop', 'twall', 'ttop'])
 const rng = createRng('placeholder')
 // Blended terrains (docs/MAPS.md): group, edge roughness, rim shade where it meets another terrain.
 const terrain: Partial<Record<(typeof tiles)[number], [string, number, number?]>> = {
@@ -35,6 +50,13 @@ const terrain: Partial<Record<(typeof tiles)[number], [string, number, number?]>
   water: ['water', 0.05],
   cfloor: ['crypt', 0.1],
   cfloor2: ['crypt', 0.1],
+  sand: ['sand', 0.25, 0.85],
+  moss: ['grass', 0.2],
+  plank: ['plank', 0.02, 0.7],
+  vfloor: ['cave', 0.3],
+  vfloor2: ['cave', 0.3],
+  tfloor: ['temple', 0.08],
+  tfloor2: ['temple', 0.08],
 }
 
 // --- tileset image ---
@@ -60,6 +82,20 @@ const base: Record<(typeof tiles)[number], number[]> = {
   cwall: [124, 108, 128],
   ctop: [30, 24, 34],
   stairs: [104, 96, 106],
+  sand: [196, 176, 124],
+  moss: [44, 96, 52],
+  tree: [44, 96, 52],
+  mushroom: [0, 0, 0],
+  plank: [120, 84, 52],
+  vfloor: [84, 74, 66],
+  vfloor2: [76, 68, 62],
+  vwall: [106, 90, 76],
+  vtop: [32, 26, 24],
+  tfloor: [74, 110, 112],
+  tfloor2: [68, 102, 106],
+  twall: [92, 132, 128],
+  ttop: [20, 34, 38],
+  brazier: [0, 0, 0],
 }
 tiles.forEach((name, i) => {
   const ox = (i % COLS) * T
@@ -84,6 +120,33 @@ tiles.forEach((name, i) => {
           [220, 110, 150],
           [240, 240, 240],
         ])
+      // Phase 10 tiles
+      if (name === 'tree') {
+        // round canopy over a trunk, on forest moss
+        const d = Math.hypot(x - 7.5, y - 7)
+        if (d < 7) c = shade([40, 110, 50], y < 6 ? 1.25 : d > 5 ? 0.75 : 0.95)
+        else if (x >= 6 && x <= 9 && y >= 12) c = [86, 60, 38]
+      }
+      if (name === 'sand' && rng.chance(0.05)) c = shade(base.sand, 1.15)
+      if (name === 'plank') c = y % 4 === 3 || (x + (Math.floor(y / 4) % 2) * 8) % 16 === 0 ? shade(base.plank, 0.65) : c
+      if (name === 'vfloor' || name === 'vfloor2') c = rng.chance(0.08) ? shade(base.vfloor, 0.8) : c
+      if (name === 'vwall') c = y < 3 ? shade(base.vwall, 1.3) : (x * 3 + y * 5) % 11 === 0 ? shade(base.vwall, 0.7) : c
+      if (name === 'vtop') c = x === 0 || y === 0 ? shade(base.vtop, 1.5) : base.vtop
+      if (name === 'tfloor' || name === 'tfloor2')
+        c = x % 8 === 0 || y % 8 === (name === 'tfloor' ? 0 : 4) ? shade(base.tfloor, 0.7) : (x + y) % 9 === 0 ? shade(base.tfloor, 1.15) : c
+      if (name === 'twall') c = y < 3 ? shade(base.twall, 1.3) : y % 5 === 4 || x % 8 === 0 ? shade(base.twall, 0.65) : y === 8 ? shade([200, 170, 90], 1) : c
+      if (name === 'ttop') c = x === 0 || y === 0 ? shade(base.ttop, 1.6) : base.ttop
+      if (name === 'mushroom' || name === 'brazier') {
+        // transparent tiles: glowing mushroom cluster / a blue-flame brazier
+        if (name === 'mushroom') {
+          if ((x === 6 || x === 10) && y >= 10 && y <= 14) set(ox + x, oy + y, [220, 210, 200])
+          else if (Math.hypot(x - 6, y - 9) < 2.6 || Math.hypot(x - 10, y - 10) < 2) set(ox + x, oy + y, [150, 110, 255])
+        } else {
+          if (x >= 5 && x <= 10 && y >= 10 && y <= 14) set(ox + x, oy + y, x === 5 || x === 10 ? [70, 70, 84] : [110, 110, 126])
+          else if (Math.hypot(x - 7.5, y - 7) < 2.8) set(ox + x, oy + y, y < 6 ? [200, 240, 255] : [80, 160, 255])
+        }
+        continue
+      }
       if (name === 'torch') {
         // transparent tile: wooden post with a flame on top
         if (x >= 7 && x <= 8 && y >= 7 && y <= 14) set(ox + x, oy + y, [90, 60, 35])
@@ -167,6 +230,21 @@ writeFileSync(
               ...(terrain[n][2]
                 ? [{ name: 'terrain_edge', type: 'float', value: terrain[n][2] }]
                 : []),
+            ]
+          : []),
+        ...(n === 'tree' ? [{ name: 'shape', type: 'string', value: 'round' }] : []),
+        ...(n === 'mushroom'
+          ? [
+              { name: 'light', type: 'color', value: '#ff9a70ff' },
+              { name: 'light_radius', type: 'int', value: 60 },
+              { name: 'light_intensity', type: 'float', value: 0.6 },
+            ]
+          : []),
+        ...(n === 'brazier'
+          ? [
+              { name: 'light', type: 'color', value: '#ff50a0ff' },
+              { name: 'light_radius', type: 'int', value: 100 },
+              { name: 'light_intensity', type: 'float', value: 0.8 },
             ]
           : []),
         ...(n === 'torch'

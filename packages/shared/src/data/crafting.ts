@@ -276,6 +276,18 @@ export const LORE: Record<string, string> = {
   mimic: 'A chest that wants to be opened, so it can open you.',
   boss: 'The Bone Warden kept the crypt shut for a century. Something woke it.',
   thief: 'A gold-drunk sprite that steals from the Veil itself. Catch it if you can.',
+  wolf: 'Whisperwood wolves hunt in silence now. The fog carries their scent, not their howl.',
+  pixie: 'Fae lights that once led lost children home. Now they lead them elsewhere.',
+  bramble: 'Thorns that learned to walk. Slow, stubborn, and very hard to cut down.',
+  spider: 'Hollowroot spiders. Fast, venomous, and never alone.',
+  spinner: 'It spins webs from Veil-thread. Stuck prey stays stuck.',
+  golem: 'Root-stone given a heartbeat by something far older than the wood.',
+  weaver: 'Mother of every thread under the wood. She was spinning the Veil, one strand at a time.',
+  crab: 'Saltshell crabs: armor first, appetite second, manners never.',
+  drowned: 'Sailors the sea would not keep. They still remember their ships, if nothing else.',
+  siren: 'Her song carries for miles over water. It is never a happy one.',
+  tidecaller:
+    'The bell-ringer of the Sunken Temple. Every toll pulls the tide, and the Veil, closer.',
 }
 
 /** Achievements: `stat` counters on the character, `goal` to reach; titles are cosmetic. */

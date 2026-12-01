@@ -93,5 +93,47 @@ export const NPCS = {
     greeting: 'Quietly, Wayfarer. Something listens beneath this town.',
     lines: ['Arrows do not miss. Archers do.', 'The crypt air smells of old magic.'],
   },
+  // Act 2 (Phase 10): Whisperwood and Saltglass Coast.
+  maera: {
+    name: 'Warden Maera',
+    title: 'Keeper of Whisperwood',
+    portrait: 'portrait_maera',
+    role: 'quests',
+    greeting: 'Walk softly. The wood remembers every footstep.',
+    lines: [
+      'The fae used to dance here. Now they bite.',
+      'Something nests under the roots. Something with too many legs.',
+    ],
+  },
+  harbormaster: {
+    name: 'Harbormaster Ione',
+    title: 'Brinewick Harbor',
+    portrait: 'portrait_harbormaster',
+    role: 'quests',
+    greeting: 'Tide is turning, Wayfarer. Wrong way, lately.',
+    lines: [
+      'Three ships lost this month. Their crews came back. Walking.',
+      'Bells ring under the water at night. There is no bell tower down there.',
+    ],
+  },
+  mirelle: {
+    name: 'Mirelle',
+    title: 'Fae-touched Lightbearer',
+    portrait: 'portrait_mirelle',
+    role: 'quests',
+    greeting: 'You carry a light. Good. The wood is hungry for it.',
+    lines: [
+      'My lantern was a gift. The price was my shadow.',
+      'Pixies are only cruel when they are frightened.',
+    ],
+  },
+  kett: {
+    name: 'Kett',
+    title: 'Salt-scarred Corsair',
+    portrait: 'portrait_kett',
+    role: 'quests',
+    greeting: 'Buy me a drink or show me a fight. Either works.',
+    lines: ['Lost my ship to the Tidecaller. Want it back. Or want it dead.', 'Crabs. Hate crabs.'],
+  },
 } as const satisfies Record<string, NpcDef>
 export type NpcId = keyof typeof NPCS

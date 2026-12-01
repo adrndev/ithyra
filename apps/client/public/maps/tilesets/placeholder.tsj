@@ -5,11 +5,11 @@
  "name": "placeholder",
  "image": "placeholder.png",
  "imagewidth": 128,
- "imageheight": 32,
+ "imageheight": 64,
  "tilewidth": 16,
  "tileheight": 16,
  "columns": 8,
- "tilecount": 14,
+ "tilecount": 28,
  "margin": 0,
  "spacing": 0,
  "tiles": [
@@ -235,6 +235,230 @@
    "id": 13,
    "type": "stairs",
    "properties": []
+  },
+  {
+   "id": 14,
+   "type": "sand",
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "sand"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.25
+    },
+    {
+     "name": "terrain_edge",
+     "type": "float",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "type": "moss",
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "grass"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "type": "tree",
+   "properties": [
+    {
+     "name": "collides",
+     "type": "bool",
+     "value": true
+    },
+    {
+     "name": "shape",
+     "type": "string",
+     "value": "round"
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "type": "mushroom",
+   "properties": [
+    {
+     "name": "light",
+     "type": "color",
+     "value": "#ff9a70ff"
+    },
+    {
+     "name": "light_radius",
+     "type": "int",
+     "value": 60
+    },
+    {
+     "name": "light_intensity",
+     "type": "float",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "type": "plank",
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "plank"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.02
+    },
+    {
+     "name": "terrain_edge",
+     "type": "float",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "type": "vfloor",
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "cave"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "type": "vfloor2",
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "cave"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "type": "vwall",
+   "properties": [
+    {
+     "name": "collides",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "type": "vtop",
+   "properties": [
+    {
+     "name": "collides",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "type": "tfloor",
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "temple"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.08
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "type": "tfloor2",
+   "properties": [
+    {
+     "name": "terrain",
+     "type": "string",
+     "value": "temple"
+    },
+    {
+     "name": "terrain_rough",
+     "type": "float",
+     "value": 0.08
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "type": "twall",
+   "properties": [
+    {
+     "name": "collides",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 26,
+   "type": "ttop",
+   "properties": [
+    {
+     "name": "collides",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 27,
+   "type": "brazier",
+   "properties": [
+    {
+     "name": "light",
+     "type": "color",
+     "value": "#ff50a0ff"
+    },
+    {
+     "name": "light_radius",
+     "type": "int",
+     "value": 100
+    },
+    {
+     "name": "light_intensity",
+     "type": "float",
+     "value": 0.8
+    }
+   ]
   }
  ]
 }

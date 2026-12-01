@@ -23,6 +23,8 @@ export interface WorldEvent {
   x: number
   y: number
   level: number
+  /** Monsters the rift waves and ambushes draw from. */
+  mix: readonly UnitKind[]
   t: number
   status: 'active' | 'won' | 'failed'
   /** Rift: waves spawned so far. Caravan: ambushes so far. */
@@ -43,12 +45,15 @@ export function startWorldEvent(
   y: number,
   level: number,
   route?: [number, number][],
+  /** Rift waves draw from the local monsters (default: Mossvale's). */
+  mix: readonly UnitKind[] = RIFT_MIX,
 ): WorldEvent {
   const ev: WorldEvent = {
     kind,
     x,
     y,
     level,
+    mix,
     t: 0,
     status: 'active',
     wave: 0,
@@ -70,7 +75,7 @@ export function startWorldEvent(
 function spawnPack(w: SimWorld, ev: WorldEvent, n: number, cx: number, cy: number, target?: Unit) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + w.rng.range(0, 1)
-    const kind = w.rng.pick(RIFT_MIX)
+    const kind = w.rng.pick(ev.mix)
     const u = spawnUnit(w, kind, 'enemy', cx + Math.cos(a) * 18, cy + Math.sin(a) * 12, ev.level)
     Object.assign(u, { aggro: true, target: target?.id, homeX: cx, homeY: cy })
     // Event packs don't walk home: they fight until the event ends.

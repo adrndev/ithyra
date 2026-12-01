@@ -15,6 +15,7 @@ import {
   profXpToNext,
   TOOL_NAMES,
   UNITS,
+  unitName,
   type Tool,
 } from '@ithyra/shared'
 import { gameApi, useGameStore } from '../stores/game'
@@ -26,15 +27,6 @@ const c = computed(() => store.char!)
 const TABS = ['Bestiary', 'Fishing', 'Crafts', 'Feats', 'Items'] as const
 const tab = ref<(typeof TABS)[number]>('Bestiary')
 const MONSTERS = Object.keys(LORE).filter((k) => k in UNITS)
-const NAMES: Record<string, string> = {
-  slime: 'Slime',
-  pyromancer: 'Pyromancer',
-  boar: 'Boar',
-  shade: 'Shade',
-  mimic: 'Mimic',
-  boss: 'The Bone Warden',
-  thief: 'Gilded Thief',
-}
 const nextTier = (kills: number) => BESTIARY_TIERS.find(([n]) => kills < n)
 const conds = (id: string) => {
   const f = FISH[id]!
@@ -68,7 +60,7 @@ const LEG_IDS = Object.keys(LEGENDARIES)
 
     <div v-if="tab === 'Bestiary'" class="rows">
       <div v-for="k in MONSTERS" :key="k" class="row" :class="{ unknown: !c.bestiary[k] }">
-        <b>{{ c.bestiary[k] ? NAMES[k] : '???' }}</b>
+        <b>{{ c.bestiary[k] ? unitName(k) : '???' }}</b>
         <small>{{ c.bestiary[k] ? LORE[k] : 'Defeat one to learn about it.' }}</small>
         <span class="stat">
           {{ c.bestiary[k] ?? 0 }} defeated · +{{ bestiaryBonus(c.bestiary[k] ?? 0) }}% damage

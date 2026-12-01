@@ -60,6 +60,24 @@ export const REGION_WEATHER: Record<
     fog: { clear: 2, cloudy: 2 },
     veil: { cloudy: 1, clear: 1 },
   },
+  // Dense forest: fog rolls in often, soft rain, rare storms.
+  whisperwood: {
+    clear: { clear: 3, fog: 3, cloudy: 2 },
+    fog: { fog: 3, clear: 1, cloudy: 2, rain: 1 },
+    cloudy: { fog: 2, rain: 3, clear: 1, veil: 0.3 },
+    rain: { rain: 2, fog: 2, cloudy: 2, storm: 0.5 },
+    storm: { rain: 3, fog: 1 },
+    veil: { fog: 1, cloudy: 1 },
+  },
+  // Open coast: bright days, sea squalls and thunderstorms off the water.
+  saltglass: {
+    clear: { clear: 5, cloudy: 3 },
+    cloudy: { clear: 2, cloudy: 1, rain: 3, storm: 2, veil: 0.25 },
+    rain: { cloudy: 2, rain: 2, storm: 3 },
+    storm: { storm: 1, rain: 3, cloudy: 1 },
+    fog: { clear: 2, cloudy: 1 },
+    veil: { cloudy: 1, storm: 1 },
+  },
 }
 
 /** Real seconds each weather lasts (the next one blends in over the first 20%). */

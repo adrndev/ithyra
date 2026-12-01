@@ -76,7 +76,7 @@ const options = computed(() => {
   if (v.kind === 'turnin')
     return [
       {
-        label: `Claim: ${v.q.rewards.xp} xp · ${v.q.rewards.gold} gold${v.q.rewards.item ? ` · ${v.q.rewards.item} item` : ''}${v.q.rewards.companion ? ` · ${NPCS[v.q.rewards.companion].name} joins you` : ''}`,
+        label: `Claim: ${v.q.rewards.xp} xp · ${v.q.rewards.gold} gold${v.q.rewards.item ? ` · ${v.q.rewards.item} item` : ''}${v.q.rewards.companion ? ` · ${NPCS[v.q.rewards.companion as keyof typeof NPCS].name} joins you` : ''}`,
         icon: 'gold',
         act: () => (gameApi().turnIn(v.q.id), (view.value = { kind: 'menu' })),
       },
