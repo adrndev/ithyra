@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { attrInfo, ATTRS, CLASSES, mitigation, SKILL_NAMES, xpToNext } from '@ithyra/shared'
+import { attrInfo, ATTRS, CLASSES, RACES, mitigation, SKILL_NAMES, xpToNext } from '@ithyra/shared'
 import { gameApi, useGameStore } from '../stores/game'
 import { iconUrl } from './icons'
 
@@ -36,7 +36,7 @@ const rows = computed(() => [
   <aside class="panel px-panel" aria-label="Character">
     <header>
       <div class="px-title">
-        <span>{{ cls.name }}{{ c.title ? ` ${c.title}` : '' }}</span>
+        <span>{{ RACES[c.race].name }} {{ cls.name }}{{ c.title ? ` ${c.title}` : '' }}</span>
       </div>
       <button
         class="px-btn close"
@@ -81,6 +81,14 @@ const rows = computed(() => [
     <div class="actions">
       <button class="px-button" @click="store.talents = true">Talents (T)</button>
       <button class="px-button" @click="store.classSelect = true">New character</button>
+      <button
+        class="px-button"
+        :aria-pressed="!c.hideHelmet"
+        title="Show or hide your helmet (it still protects you)"
+        @click="gameApi().toggleHelmet()"
+      >
+        Helmet: {{ c.hideHelmet ? 'hidden' : 'shown' }}
+      </button>
     </div>
 
     <div class="px-divider" />
@@ -151,6 +159,7 @@ h3 {
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
 }

@@ -1,19 +1,34 @@
 <script setup lang="ts">
-import { CLASSES, SKILL_NAMES, type ClassId } from '@ithyra/shared'
+import { computed, ref } from 'vue'
+import { CLASSES, RACES, SKILL_NAMES, type ClassId, type RaceId } from '@ithyra/shared'
 import { gameApi, useGameStore } from '../stores/game'
+import { previewUrl } from '../game/assets/paperdoll'
 import { iconUrl } from './icons'
 
-/** Character creation: pick one of the four classes. */
+/** Character creation: pick a race (the body you see in game), then a class to start. */
 const store = useGameStore()
 const IDS = Object.keys(CLASSES) as ClassId[]
+const RACE_IDS = Object.keys(RACES) as RaceId[]
+const race = ref<RaceId>(store.char?.race ?? 'human')
+const hover = ref<ClassId>(store.char?.cls ?? 'warden')
+// The in-game sprite: race body holding the hovered class's starting weapon, in 4 directions.
+const previews = computed(() =>
+  (['down', 'left', 'right', 'up'] as const).map((d) =>
+    previewUrl({ race: race.value, gear: { mainHand: CLASSES[hover.value].starter } }, d),
+  ),
+)
+const raceSprite = (r: RaceId) =>
+  previewUrl({ race: r, gear: { mainHand: CLASSES[hover.value].starter } })
 async function pick(cls: ClassId) {
   try {
-    localStorage.setItem('ithyra.class', cls) // per-viewer convenience until accounts exist
+    // per-viewer convenience until accounts exist
+    localStorage.setItem('ithyra.class', cls)
+    localStorage.setItem('ithyra.race', race.value)
   } catch {
     // storage blocked: the choice just isn't remembered
   }
   store.classSelect = false
-  await gameApi().newCharacter(cls)
+  await gameApi().newCharacter(cls, race.value)
 }
 </script>
 
@@ -21,7 +36,7 @@ async function pick(cls: ClassId) {
   <div class="veil">
     <section class="pick px-panel" aria-label="Choose your class">
       <header>
-        <div class="px-title"><span>Choose your class</span></div>
+        <div class="px-title"><span>Create your character</span></div>
         <button
           v-if="store.classSelect !== 'first'"
           class="px-btn close"
@@ -29,8 +44,39 @@ async function pick(cls: ClassId) {
           @click="store.classSelect = false"
         />
       </header>
+      <h3>Race</h3>
+      <div class="races">
+        <button
+          v-for="r in RACE_IDS"
+          :key="r"
+          class="race px-tooltip"
+          :class="{ on: race === r }"
+          :aria-pressed="race === r"
+          @click="race = r"
+        >
+          <img class="sprite" :src="raceSprite(r)" alt="" />
+          <span>
+            <b>{{ RACES[r].name }}</b>
+            <small>{{ RACES[r].bonus }}</small>
+          </span>
+        </button>
+      </div>
+      <div class="look">
+        <div class="turn" aria-hidden="true">
+          <img v-for="(u, i) in previews" :key="i" :src="u" alt="" />
+        </div>
+        <p class="rdesc">{{ RACES[race].desc }}</p>
+      </div>
+      <h3>Class</h3>
       <div class="cards">
-        <button v-for="id in IDS" :key="id" class="card px-tooltip" @click="pick(id)">
+        <button
+          v-for="id in IDS"
+          :key="id"
+          class="card px-tooltip"
+          @mouseenter="hover = id"
+          @focus="hover = id"
+          @click="pick(id)"
+        >
           <img class="portrait" :src="iconUrl(`class_${id}`)" alt="" />
           <b>{{ CLASSES[id].name }}</b>
           <small class="role">{{ CLASSES[id].role }}</small>
@@ -73,6 +119,76 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+h3 {
+  margin: 8px 0 4px;
+  font: 13px var(--font-title);
+  color: var(--ink-gold);
+}
+.races {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.race {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.race.on {
+  opacity: 1;
+  outline: 2px solid var(--ink-gold);
+}
+.race span {
+  display: grid;
+  justify-items: center;
+}
+.look {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.race small {
+  color: #9fe8b0;
+  font-size: 11px;
+}
+.sprite {
+  width: 64px;
+  height: 64px;
+  margin: -6px 0 -10px;
+  image-rendering: pixelated;
+}
+.turn {
+  display: flex;
+  align-items: center;
+}
+.turn img {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+.rdesc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+@media (max-width: 760px) {
+  .races {
+    grid-template-columns: 1fr 1fr;
+  }
+  .look {
+    flex-direction: column;
+  }
+  .cards {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 .cards {
   display: grid;

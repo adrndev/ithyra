@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CLASSES, type ClassId } from '@ithyra/shared'
+import { CLASSES, RACES, type ClassId, type RaceId } from '@ithyra/shared'
 import GameCanvas from './ui/GameCanvas.vue'
 import GameHud from './ui/GameHud.vue'
 import InventoryPanel from './ui/InventoryPanel.vue'
@@ -69,8 +69,16 @@ const unwatch = watch(
     } catch {
       // storage blocked
     }
+    let race: string | null = null
+    try {
+      race = localStorage.getItem('ithyra.race')
+    } catch {
+      // storage blocked
+    }
     if (saved && saved in CLASSES) {
-      if (saved !== store.char!.cls) void gameApi().newCharacter(saved as ClassId)
+      const r = (race && race in RACES ? race : 'human') as RaceId
+      if (saved !== store.char!.cls || r !== store.char!.race)
+        void gameApi().newCharacter(saved as ClassId, r)
     } else if (!navigator.webdriver || new URLSearchParams(location.search).has('pick'))
       store.classSelect = 'first' // automated tests skip the picker unless ?pick
   },

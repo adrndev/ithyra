@@ -4,6 +4,11 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-12-03 — Session 23: races, visible gear, helmet toggle
+- `RACES` (human/elf/dwarf/orc) give small stat mods; `Character.race` + `hideHelmet`; `appearance(c)` = `{ race, gear: slot → base }` (helmet dropped when hidden), the future network look.
+- `apps/client/src/game/assets/paperdoll.ts` composites race body + gear layers into one canvas per (look, state, dir, frame), cached by a look key; only the player view has `look` (others keep `char` placeholders). Order per facing: weapon behind the body facing up/right (right hand is the far side), shield behind facing left. Placeholder art is procedural on purpose (character frames, not UI): material colors from the base id, weapons by `BASES[].weapon`. When sheets arrive, swap the draw functions for drawImage from body/overlay frames.
+- Picker = race row (live sprites) + turnaround + class cards; remembered race/class in localStorage. Character sheet title is "<Race> <Class>" and has the helmet toggle.
+
 ## 2026-12-03 — Session 22: Phase 10 (classes, regions, Act 2, items)
 - **Classes** are data (`data/classes.ts`): unit, primary attribute (+1% damage/pt), 4 skills in hotbar order, weapons, passive. Input actions are now slots `s0..s3` (LMB/RMB/Q/E) mapped to the class's skills; autoplay casts them E→LMB. Old per-skill ranks are gone: skill points go into talents. A rune is `{ skill, patch: Partial<SkillDef> }` merged at cast time in `tryCast` (`stats.skill[id].patch`), so trees can change counts/ranges/statuses without new code.
 - Player unit for the Shade is `assassin` (`shade` is the night monster). Companion `rankTalent` already existed → class ones are `learnTalent` / `canLearnTalent`, type `ClassTalentDef`.

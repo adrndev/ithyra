@@ -11,6 +11,7 @@ import {
 } from '../data/items'
 import type { SkillDef, SkillId } from '../data/skills'
 import { UNITS } from '../data/units'
+import { RACES, type RaceId } from '../data/races'
 import { CLASSES, classMods, TALENTS, TIER_POINTS, talentDef, type ClassId } from '../data/classes'
 import { createRng } from '../rng/rng'
 import { generateItem, itemMods, type Item, type LootLuck } from '../items/items'
@@ -43,6 +44,9 @@ export const MAX_LEVEL = 60
 
 export interface Character extends CraftingState {
   cls: ClassId
+  race: RaceId
+  /** Helmet hidden on the sprite (its stats still count). */
+  hideHelmet: boolean
   level: number
   xp: number
   attrPoints: number
@@ -79,6 +83,7 @@ export const xpToNext = (level: number) => Math.floor(100 * level ** 1.8 + 50 * 
 export function createCharacter(
   seed: string | number = 'starter',
   cls: ClassId = 'warden',
+  race: RaceId = 'human',
 ): Character {
   const rng = createRng(seed)
   const starter = (base: BaseId): Item => ({
@@ -91,6 +96,8 @@ export function createCharacter(
   })
   return {
     cls,
+    race,
+    hideHelmet: false,
     level: 1,
     xp: 0,
     attrPoints: 0,
@@ -258,6 +265,7 @@ export function computeStats(c: Character, opts: { dark?: boolean } = {}): Comba
   partyMods(c).forEach(add)
   buffMods(c).forEach(add) // the caller prunes expired buffs first
   add(classMods(c.cls, !!opts.dark))
+  add(RACES[c.race].mods)
   for (const [id, rank] of Object.entries(c.talents)) {
     const t = talentDef(id)
     if (!t || t.cls !== c.cls || !rank) continue
@@ -308,6 +316,36 @@ export function computeStats(c: Character, opts: { dark?: boolean } = {}): Comba
         .filter(([, m]) => m > 1),
     ),
   }
+}
+
+/** Slots drawn on the character sprite, back to front for a body facing the viewer. */
+export const VISIBLE_SLOTS = [
+  'legs',
+  'boots',
+  'chest',
+  'gloves',
+  'head',
+  'offHand',
+  'mainHand',
+] as const
+export type VisibleSlot = (typeof VISIBLE_SLOTS)[number]
+
+/**
+ * What a character looks like: race body + the base item worn in each visible slot. Small and
+ * serializable, so it can ride along in multiplayer snapshots (other players see your gear).
+ */
+export interface Appearance {
+  race: RaceId
+  gear: Partial<Record<VisibleSlot, BaseId>>
+}
+
+export function appearance(c: Character): Appearance {
+  const gear: Appearance['gear'] = {}
+  for (const s of VISIBLE_SLOTS) {
+    const it = c.equipment[s]
+    if (it && !(s === 'head' && c.hideHelmet)) gear[s] = it.base
+  }
+  return { race: c.race, gear }
 }
 
 /** Moves items between bag and stash (swap). */

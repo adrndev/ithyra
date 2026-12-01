@@ -108,6 +108,9 @@ import {
   moveItem,
   pickUpDrops,
   learnTalent,
+  appearance,
+  type Appearance,
+  type RaceId,
   BIOMES,
   REGIONS,
   unitName,
@@ -153,6 +156,7 @@ import {
 } from '@ithyra/shared'
 import { anims, characters, type AnimState, type CharKey } from './assets/manifest'
 import { getFrames } from './assets/textures'
+import { getPlayerFrames } from './assets/paperdoll'
 import { BORDER, VIEW } from './constants'
 import { Input } from './input'
 import { loadMap, type LoadedMap } from './map/loadMap'
@@ -298,6 +302,8 @@ interface View {
   /** Additive copy of the body for the white hit flash. */
   flash: Sprite
   char: CharKey
+  /** Players: race body + visible gear (assets/paperdoll); others use `char` placeholders. */
+  look?: Appearance
   prevX: number
   prevY: number
   anim: string
@@ -940,7 +946,10 @@ export class Game {
 
   private viewOf(u: Unit): View {
     let v = this.views.get(u.id)
-    if (!v) this.views.set(u.id, (v = this.makeView(u.kind as CharKey, u.m.x, u.m.y)))
+    if (!v) {
+      this.views.set(u.id, (v = this.makeView(u.kind as CharKey, u.m.x, u.m.y)))
+      if (u === this.sim.player) v.look = appearance(this.char)
+    }
     return v
   }
 
@@ -1187,6 +1196,8 @@ export class Game {
 
   private applyStats() {
     this.stats = computeStats(this.char, { dark: this.dark })
+    const pv = this.views.get(this.sim.player.id)
+    if (pv) pv.look = appearance(this.char) // gear shows on the sprite
     this.sim.weapons = CLASSES[this.char.cls].weapons
     if (this.levelId.kind === 'overworld') {
       this.stats.magicFind += this.weather.params.mf + (isNight(this.timeOfDay) ? NIGHT_MF : 0)
@@ -1797,6 +1808,12 @@ export class Game {
   learnTalent(id: string) {
     if (learnTalent(this.char, id)) this.applyStats()
   }
+  /** Hides or shows the helmet on the sprite (its stats stay). */
+  toggleHelmet() {
+    this.char.hideHelmet = !this.char.hideHelmet
+    this.applyStats()
+    this.emitCharacter()
+  }
   resetTalents() {
     resetTalents(this.char)
     this.applyStats()
@@ -1805,8 +1822,8 @@ export class Game {
    * Starts over as another class (character creation). shortcut: replaces the one local
    * character; real character slots come with accounts (Phase 5).
    */
-  async newCharacter(cls: ClassId) {
-    this.char = createCharacter(Math.random().toString(36).slice(2), cls)
+  async newCharacter(cls: ClassId, race: RaceId = 'human') {
+    this.char = createCharacter(Math.random().toString(36).slice(2), cls, race)
     await this.enterLevel({ kind: 'overworld', region: 'mossvale' })
     this.emitCharacter()
   }
@@ -2082,7 +2099,9 @@ export class Game {
     const key = `${state}.${facing}`
     if (key !== v.anim) [v.anim, v.animTime] = [key, 0]
     v.animTime += dt
-    const frames = getFrames(v.char, state, facing)
+    const frames = v.look
+      ? getPlayerFrames(v.look, state, facing)
+      : getFrames(v.char, state, facing)
     const tex =
       frames[frame >= 0 ? frame : Math.floor(v.animTime * anims[state].fps) % frames.length]!
     v.body.texture = tex

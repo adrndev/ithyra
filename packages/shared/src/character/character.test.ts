@@ -10,6 +10,7 @@ import {
   learnTalent,
   canLearnTalent,
   cantEquip,
+  appearance,
   spendAttr,
   unequip,
   xpToNext,
@@ -130,5 +131,23 @@ describe('classes and talents', () => {
     expect(computeStats(s, { dark: true }).damage[1]).toBeGreaterThan(day)
     s.attrs.dex += 50
     expect(computeStats(s).damage[1]).toBeGreaterThan(day)
+  })
+})
+
+describe('races and appearance', () => {
+  it('race bonuses apply; the hidden helmet keeps its stats but leaves the look', () => {
+    const d = createCharacter('d', 'warden', 'dwarf')
+    const h = createCharacter('h', 'warden', 'human')
+    expect(computeStats(d).maxHp).toBe(computeStats(h).maxHp + 15)
+    addToBag(d, item({ base: 'chain_coif' }))
+    equipFromBag(d, 0)
+    expect(appearance(d)).toEqual({
+      race: 'dwarf',
+      gear: { head: 'chain_coif', mainHand: 'rusty_sword' },
+    })
+    const armor = computeStats(d).armor
+    d.hideHelmet = true
+    expect(appearance(d).gear.head).toBeUndefined()
+    expect(computeStats(d).armor).toBe(armor)
   })
 })
