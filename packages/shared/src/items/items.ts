@@ -75,13 +75,17 @@ function weightedPick<T extends { weight: number }>(rng: Rng, list: T[]): T {
 
 const DECIMAL_STATS = new Set<StatKey>(['hpRegen'])
 
-/** Rolls `count` distinct affixes for a slot; `exclude` stats are never picked (reforge). */
+/**
+ * Rolls `count` distinct affixes for a slot; `exclude` stats are never picked (reforge).
+ * `perfect`: best eligible tier at its max value (mythics).
+ */
 export function rollAffixes(
   rng: Rng,
   slot: Slot,
   ilvl: number,
   count: number,
   exclude: StatKey[] = [],
+  perfect = false,
 ): ItemAffix[] {
   let pool = AFFIXES.filter(
     (a) =>
@@ -95,9 +99,9 @@ export function rollAffixes(
     pool = pool.filter((a) => a !== def)
     const eligible = def.tiers.filter((t) => t[0] <= ilvl)
     // Usually the best tier the item level allows, sometimes one below.
-    const tier = eligible.length - (eligible.length > 1 && rng.chance(0.35) ? 2 : 1)
+    const tier = eligible.length - (!perfect && eligible.length > 1 && rng.chance(0.35) ? 2 : 1)
     const [, min, max] = eligible[tier]!
-    const raw = rng.range(min, max)
+    const raw = perfect ? max : rng.range(min, max)
     out.push({
       stat: def.stat,
       value: DECIMAL_STATS.has(def.stat) ? Math.round(raw * 10) / 10 : Math.round(raw),
@@ -126,6 +130,8 @@ export interface ItemOptions {
   rarity?: Rarity
   /** The finder's class weapons: 60% of drops skip weapons they can't use (class-smart loot). */
   weapons?: readonly WeaponKind[]
+  /** Chance a legendary becomes a mythic (difficulty; data/endgame). */
+  mythic?: number
 }
 
 export function generateItem(rng: Rng, opts: ItemOptions): Item {
@@ -134,7 +140,10 @@ export function generateItem(rng: Rng, opts: ItemOptions): Item {
     opts.rarity ?? rollRarity(rng, opts.magicFind ?? 0, opts.luck ?? { legendaryPity: 0 })
   const count = () => rng.int(...RARITY[rarity].affixes)
 
-  if (rarity === 'legendary') {
+  if (rarity === 'legendary' || rarity === 'mythic') {
+    // Mythic = a legendary with perfect rolls and one extra affix.
+    if (rarity === 'legendary' && opts.mythic && rng.chance(opts.mythic)) rarity = 'mythic'
+    const mythic = rarity === 'mythic'
     const smartLeg = opts.weapons && rng.chance(0.6) // class-smart: weapons you can wield
     const options = (Object.keys(LEGENDARIES) as LegendaryId[]).filter((k) => {
       const w = (BASES[LEGENDARIES[k].base] as { weapon?: WeaponKind }).weapon
@@ -150,7 +159,7 @@ export function generateItem(rng: Rng, opts: ItemOptions): Item {
         ilvl,
         name: def.name,
         legendary: id,
-        affixes: rollAffixes(rng, BASES[def.base].slot, ilvl, count()),
+        affixes: rollAffixes(rng, BASES[def.base].slot, ilvl, count(), [], mythic),
       }
     }
     rarity = 'epic'

@@ -1,5 +1,6 @@
 import express, { type ErrorRequestHandler } from 'express'
 import mongoose from 'mongoose'
+import { riftRouter } from './rift'
 
 export function createApp() {
   const app = express()
@@ -9,6 +10,8 @@ export function createApp() {
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, db: mongoose.connection.readyState === 1 ? 'up' : 'down' })
   })
+
+  app.use('/api/rift', riftRouter())
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })

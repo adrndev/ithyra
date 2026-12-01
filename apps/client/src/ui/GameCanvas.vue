@@ -4,6 +4,7 @@ import { Game } from '../game/Game'
 import { useHudStore } from '../stores/hud'
 import { setGame, useGameStore } from '../stores/game'
 import { loadIcons } from './icons'
+import { postRiftRun } from './leaderboard'
 
 const host = useTemplateRef<HTMLDivElement>('host')
 const hud = useHudStore()
@@ -20,6 +21,8 @@ game.onInteract = (t) => {
   else if (t.kind === 'station') [store.screen, store.station] = ['craft', t.id]
   else if (t.kind === 'npc' || t.kind === 'board') [store.talk, store.screen] = [t, null]
 }
+game.onGate = (g) => (store.gate = g)
+game.onRiftRun = (r) => void postRiftRun(game.char, r)
 game.onLevelUp = (level) => store.showToast(`Level ${level}! · New points (C)`, 'reward')
 // Dev-only handle for automated visual tests (teleport, set time, trigger fx).
 if (import.meta.env.DEV)

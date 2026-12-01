@@ -27,6 +27,8 @@ export interface DungeonOptions {
   tileset: TiledTilesetRef
   /** Enemy pool, boss, room shapes and water (default: crypt). */
   biome?: BiomeId
+  /** Extra elite chance per room (sigils). */
+  elite?: number
   width?: number
   height?: number
 }
@@ -334,7 +336,7 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
     }
     const count = Math.min(cells.length, rng.int(4, 7) + Math.floor(o.depth / 2))
     const kinds = biome.enemies
-    const eliteIndex = rng.chance(0.15 + o.depth * 0.05) ? 0 : -1
+    const eliteIndex = rng.chance(0.15 + o.depth * 0.05 + (o.elite ?? 0)) ? 0 : -1
     for (let n = 0; n < count; n++) {
       const [x, y] = rng.pick(cells)
       const props = [prop('level', o.level)]

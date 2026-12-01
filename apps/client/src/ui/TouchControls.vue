@@ -98,6 +98,7 @@ const panelOpen = computed(
     store.journal ||
     store.codex ||
     store.talents ||
+    store.gate ||
     store.classSelect ||
     !!store.talk ||
     !!store.screen,

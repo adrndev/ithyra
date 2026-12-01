@@ -1,6 +1,15 @@
 import type { SkillId } from './skills'
 
-export const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'set'] as const
+/** Mythic never rolls directly: a legendary upgrades to it (items.ts, data/endgame `mythic`). */
+export const RARITIES = [
+  'common',
+  'uncommon',
+  'rare',
+  'epic',
+  'legendary',
+  'set',
+  'mythic',
+] as const
 export type Rarity = (typeof RARITIES)[number]
 
 /** Display color (UI + loot beams) and how many random affixes the rarity rolls. */
@@ -14,6 +23,7 @@ export const RARITY: Record<
   epic: { color: '#b45cff', affixes: [4, 5], weight: 25 },
   legendary: { color: '#ff9a2e', affixes: [3, 3], weight: 4 },
   set: { color: '#3fdc9e', affixes: [2, 3], weight: 2 },
+  mythic: { color: '#ff4a4a', affixes: [4, 4], weight: 0 },
 }
 
 export const SLOTS = [

@@ -128,7 +128,28 @@ import {
   DIR_VEC,
   spendAttr,
   unequip,
-  xpToNext,
+  xpBar,
+  MAX_LEVEL,
+  runMods,
+  NORMAL_MODS,
+  riftBiome,
+  riftLevel,
+  isGuardianFloor,
+  betterRun,
+  addSigil,
+  takeSigil,
+  sigilName,
+  maxDifficulty,
+  difficulty,
+  RIFT,
+  spendParagon,
+  resetParagon,
+  isoWeek,
+  weeklyContracts,
+  spawnChest,
+  type RunMods,
+  type RiftResult,
+  type SigilModId,
   DAY_SECONDS,
   isSolid,
   respawnPlayer,
@@ -216,7 +237,24 @@ const INTERACT_TALK = 22
 /** `from`: the region we walked in from (picks the arrival spawn). */
 type LevelId =
   | { kind: 'overworld'; region: RegionId; from?: RegionId }
-  | { kind: 'dungeon'; seed: string; depth: number; region: RegionId }
+  | {
+      kind: 'dungeon'
+      seed: string
+      depth: number
+      region: RegionId
+      /** data/endgame difficulty index. */
+      difficulty: number
+      sigil?: SigilModId[]
+      /** Endless Rift run (depth = rift floor). */
+      rift?: boolean
+    }
+type DungeonId = Extract<LevelId, { kind: 'dungeon' }>
+/** A dungeon entrance the player stands at (opens the gate panel). */
+export interface Gate {
+  kind: 'dungeon' | 'rift'
+  region: RegionId
+}
+const SIGIL_COLOR: [number, number, number] = [0.8, 0.5, 1]
 interface Prop {
   kind:
     'entrance' | 'portal' | 'chest' | 'opened' | 'board' | 'stash' | 'decor' | 'node' | 'station'
@@ -241,7 +279,7 @@ const BITE_WINDOW = 0.9
 const POTION_COOLDOWN = 3
 const POTION_HEAL = 0.5
 /** Rarities that get a light beam + ground light. */
-const BEAM_RARITIES: Rarity[] = ['rare', 'epic', 'legendary', 'set']
+const BEAM_RARITIES: Rarity[] = ['rare', 'epic', 'legendary', 'set', 'mythic']
 
 interface DropView {
   sprite: Sprite
@@ -328,6 +366,8 @@ export interface HudSnapshot {
   maxHp: number
   level: number
   xpFrac: number
+  /** Paragon level (0 below the cap). */
+  paragon: number
   gold: number
   potions: number
   potionCd: number
@@ -451,6 +491,12 @@ export class Game {
   onToast: (text: string, kind?: 'info' | 'reward') => void = () => {}
   /** Player pressed F next to an NPC, the bounty board or the stash. */
   onInteract: (t: Interactable) => void = () => {}
+  /** Player walked into a dungeon entrance (null: walked away). */
+  onGate: (g: Gate | null) => void = () => {}
+  /** Difficulty / sigil / rift floor of the current level. */
+  private mods: RunMods = NORMAL_MODS
+  private riftStart = 0
+  private gateAt: Prop | null = null
   /** Today's vendor stock (regenerated daily). */
   stock: Item[] = []
   private stockDay = ''
@@ -589,17 +635,28 @@ export class Game {
     this.level?.above.destroy({ children: true })
 
     // --- build ---
+    const mods = (this.mods =
+      id.kind === 'dungeon'
+        ? runMods({
+            difficulty: id.difficulty,
+            sigil: id.sigil,
+            riftFloor: id.rift ? id.depth : 0,
+          })
+        : NORMAL_MODS)
     const floor =
       id.kind === 'dungeon'
         ? generateFloor({
             seed: `${id.seed}:${id.depth}`,
-            depth: id.depth,
+            depth: id.rift ? Math.min(id.depth, 5) : id.depth,
             // Monsters match you, but never drop below the region's band.
-            level: Math.max(REGIONS[id.region].levels[0], this.char.level) + id.depth - 1,
-            boss: id.depth === BOSS_DEPTH,
-            biome: REGIONS[id.region].biome,
+            level: id.rift
+              ? riftLevel(this.char.level, id.depth)
+              : Math.max(REGIONS[id.region].levels[0], this.char.level) + id.depth - 1,
+            boss: this.bossFloor(id),
+            biome: this.biomeOf(id),
+            elite: mods.elite,
             tileset: { firstgid: 1, source: 'tilesets/placeholder.tsj' },
-            tiles: BIOME_TILES[REGIONS[id.region].biome],
+            tiles: BIOME_TILES[this.biomeOf(id)],
           })
         : null
     this.level = await loadMap(
@@ -664,6 +721,7 @@ export class Game {
           night: id.kind === 'overworld' && isNight(this.timeOfDay),
           storm: false,
         },
+        mods,
       },
     )
     this.applyStats()
@@ -680,7 +738,8 @@ export class Game {
         this.addProp('station', STATION_SPRITE[o.name]!, o.x, o.y).name = o.name
       if (o.type === 'stash') this.addProp('stash', 'stash', o.x, o.y)
       if (o.type === 'prop') this.addProp('decor', o.name, o.x, o.y)
-      if (o.type === 'dungeon') this.addProp('entrance', `${o.name}_entrance`, o.x, o.y) // crypt/cave/temple
+      if (o.type === 'dungeon')
+        this.addProp('entrance', `${o.name}_entrance`, o.x, o.y).name = o.name // crypt/cave/temple/rift
       if (o.type === 'exit' && o.name === 'portal') this.addProp('portal', 'portal', o.x, o.y)
     }
     for (const c of this.sim.chests)
@@ -692,8 +751,9 @@ export class Game {
     this.minimap.style.display = id.kind === 'dungeon' ? '' : 'none'
     this.camX = this.camY = NaN
     this.levelId = id
-    if (id.kind === 'dungeon')
-      this.quest({ type: 'depth', depth: id.depth, biome: REGIONS[id.region].biome })
+    if (id.kind === 'dungeon' && id.rift) this.quest({ type: 'rift', floor: id.depth })
+    else if (id.kind === 'dungeon')
+      this.quest({ type: 'depth', depth: id.depth, biome: this.biomeOf(id) })
     else {
       this.quest({ type: 'visit', region: id.region })
       this.refreshDaily()
@@ -703,13 +763,58 @@ export class Game {
     this.onToast(this.place)
   }
 
-  /** 'Whisperwood', 'Hollowroot Caves · Floor 2' or 'Sunken Temple · The Tidecaller'. */
+  /** 'Whisperwood', 'Hollowroot Caves · Floor 2 · Veteran' or 'The Undercroft · Floor 5 · Guardian'. */
   get place() {
     const id = this.levelId
     if (id.kind === 'overworld') return REGIONS[id.region].name
-    const biome = BIOMES[REGIONS[id.region].biome]
-    return `${biome.name} · ${id.depth === BOSS_DEPTH ? unitName(biome.boss) : `Floor ${id.depth}`}`
+    const biome = BIOMES[this.biomeOf(id)]
+    const tier = id.difficulty ? ` · ${difficulty(id.difficulty).name}` : ''
+    if (id.rift)
+      return `${RIFT.name} · Floor ${id.depth}${this.bossFloor(id) ? ' · Guardian' : ''}${tier}`
+    return `${biome.name} · ${this.bossFloor(id) ? unitName(biome.boss) : `Floor ${id.depth}`}${tier}`
   }
+
+  /** Rift floors rotate biomes; normal dungeons use their region's. */
+  private biomeOf(id: DungeonId): BiomeId {
+    return id.rift ? riftBiome(id.depth) : REGIONS[id.region].biome
+  }
+  private bossFloor(id: DungeonId) {
+    return id.rift ? isGuardianFloor(id.depth) : id.depth === BOSS_DEPTH
+  }
+
+  /** From the gate panel: start a run at a difficulty, optionally burning a sigil. */
+  enterDungeon(tier: number, sigilId: string | null, rift: boolean) {
+    const id = this.levelId
+    if (id.kind !== 'overworld' || this.loading) return
+    if (rift && this.char.level < RIFT.minLevel)
+      return this.onToast(`${RIFT.name} opens at level ${RIFT.minLevel}`)
+    const t = Math.max(0, Math.min(tier, maxDifficulty(this.char.level)))
+    const sigil = sigilId ? takeSigil(this.char, sigilId) : null
+    this.char.difficulty = t
+    this.onGate(null)
+    this.riftStart = this.time
+    void this.enterLevel({
+      kind: 'dungeon',
+      seed: Math.random().toString(36).slice(2, 8),
+      depth: 1,
+      region: id.region,
+      difficulty: t,
+      sigil: sigil?.mods,
+      rift,
+    })
+  }
+
+  /** Records a finished rift run (death ends it): personal best + leaderboard; returns the summary. */
+  private endRift(id: DungeonId): string {
+    const run: RiftResult = { floor: id.depth, time: Math.round(this.time - this.riftStart) }
+    const best = betterRun(run, this.char.riftBest)
+    if (best) this.char.riftBest = run
+    const t = `${Math.floor(run.time / 60)}:${String(run.time % 60).padStart(2, '0')}`
+    if (best) this.onRiftRun(run)
+    return `${RIFT.name}: floor ${run.floor} in ${t}${best ? ' · new best!' : ''}`
+  }
+  /** A new personal best (the UI posts it to the leaderboard). */
+  onRiftRun: (r: RiftResult) => void = () => {}
 
   private addProp(kind: Prop['kind'], icon: string, x: number, y: number): Prop {
     const sprite = new Sprite(Texture.from(iconCanvas(icon)))
@@ -734,14 +839,16 @@ export class Game {
         prop.kind = 'opened'
         prop.sprite.texture = Texture.from(iconCanvas('chest_open'))
       }
-      if (prop.kind === 'entrance' && id.kind === 'overworld' && near(prop.x, prop.y - 4, 12)) {
-        void this.enterLevel({
-          kind: 'dungeon',
-          seed: Math.random().toString(36).slice(2, 8),
-          depth: 1,
-          region: id.region,
-        })
-        return
+      // Walking into an entrance opens the gate panel once; walking away closes it.
+      if (prop.kind === 'entrance' && id.kind === 'overworld') {
+        const inside = near(prop.x, prop.y - 4, 12)
+        if (inside && this.gateAt !== prop) {
+          this.gateAt = prop
+          this.onGate({ kind: prop.name === 'rift' ? 'rift' : 'dungeon', region: id.region })
+        } else if (!inside && this.gateAt === prop) {
+          this.gateAt = null
+          this.onGate(null)
+        }
       }
       if (
         prop.kind === 'portal' &&
@@ -749,11 +856,14 @@ export class Game {
         prop.sprite.visible &&
         near(prop.x, prop.y)
       ) {
-        void this.enterLevel({ kind: 'overworld', region: id.region })
+        // Rift guardian portals lead deeper; dungeon portals lead home.
+        void this.enterLevel(
+          id.rift ? { ...id, depth: id.depth + 1 } : { kind: 'overworld', region: id.region },
+        )
         return
       }
     }
-    if (id.kind === 'dungeon' && id.depth < BOSS_DEPTH) {
+    if (id.kind === 'dungeon' && !this.bossFloor(id)) {
       const exit = this.level.map.objects.find((o) => o.type === 'exit')!
       if (near(exit.x, exit.y - 8)) void this.enterLevel({ ...id, depth: id.depth + 1 })
     }
@@ -769,7 +879,7 @@ export class Game {
   // --- town & quests ---
   /** All quests the log can hold: the campaign plus today's bounties. */
   get questDefs(): QuestDef[] {
-    return [...QUESTS, ...this.char.bounties.list]
+    return [...QUESTS, ...this.char.bounties.list, ...this.char.contracts.list]
   }
 
   private quest(e: QuestEvent) {
@@ -791,6 +901,11 @@ export class Game {
     if (this.char.bounties.day !== day) {
       for (const b of this.char.bounties.list) delete this.char.quests[b.id]
       this.char.bounties = { day, list: dailyBounties(day, this.char.level) }
+    }
+    const week = isoWeek(new Date())
+    if (this.char.contracts.week !== week) {
+      for (const q of this.char.contracts.list) delete this.char.quests[q.id]
+      this.char.contracts = { week, list: weeklyContracts(week, this.char.level) }
     }
     if (this.stockDay !== day)
       [this.stock, this.stockDay] = [
@@ -902,10 +1017,17 @@ export class Game {
       this.onLevelUp(this.char.level)
     } else
       this.onToast(
-        `${q.name}: +${q.rewards.gold} gold${res.item ? `, ${res.item.name}` : ''}`,
+        `${q.name}: +${q.rewards.gold} gold${res.item ? `, ${res.item.name}` : ''}${res.cache ? `, Rift Cache (${res.cache.length} items)` : ''}`,
         'reward',
       )
     this.emitCharacter()
+  }
+  spendParagon(id: string) {
+    if (spendParagon(this.char.paragon, id)) this.applyStats()
+  }
+  resetParagon() {
+    resetParagon(this.char.paragon)
+    this.applyStats()
   }
   talk(npc: string) {
     this.quest({ type: 'talk', npc })
@@ -991,8 +1113,11 @@ export class Game {
       if (this.sim.player.dead && (this.deathTimer -= dt) <= 0) {
         if (this.levelId.kind === 'dungeon') {
           // Dying in a dungeon ends the run: back to town at full health.
+          const summary = this.levelId.rift ? this.endRift(this.levelId) : ''
           this.sim.player.hp = this.sim.player.stats.maxHp
-          void this.enterLevel({ kind: 'overworld', region: this.levelId.region })
+          void this.enterLevel({ kind: 'overworld', region: this.levelId.region }).then(
+            () => summary && this.onToast(summary, 'reward'), // after the arrival toast
+          )
           return
         }
         respawnPlayer(this.sim, this.spawn.x, this.spawn.y)
@@ -1132,6 +1257,10 @@ export class Game {
       if (d.loot.kind === 'gold') this.char.gold += d.loot.amount
       if (d.loot.kind === 'potion') this.char.potions++
       if (d.loot.kind === 'shards') this.char.shards += d.loot.amount
+      if (d.loot.kind === 'sigil') {
+        addSigil(this.char, d.loot.sigil)
+        this.onToast(`${sigilName(d.loot.sigil)} · use it at a dungeon gate`, 'reward')
+      }
       if (d.loot.kind === 'companion') {
         const name = companionDef(d.loot.id).name
         if (unlockCompanion(this.char, d.loot.id)) {
@@ -1143,11 +1272,13 @@ export class Game {
       const color =
         d.loot.kind === 'item'
           ? hexRgb(RARITY[d.loot.item.rarity].color)
-          : d.loot.kind === 'companion' || d.loot.kind === 'shards'
-            ? COMPANION_COLOR
-            : d.loot.kind === 'gold'
-              ? ([1, 0.85, 0.3] as [number, number, number])
-              : ([1, 0.4, 0.4] as [number, number, number])
+          : d.loot.kind === 'sigil'
+            ? SIGIL_COLOR
+            : d.loot.kind === 'companion' || d.loot.kind === 'shards'
+              ? COMPANION_COLOR
+              : d.loot.kind === 'gold'
+                ? ([1, 0.85, 0.3] as [number, number, number])
+                : ([1, 0.4, 0.4] as [number, number, number])
       this.fx.sparks(d.x, d.y - 3, color, 6, 40, -40, 0.4)
       changed = true
     }
@@ -1171,7 +1302,7 @@ export class Game {
   /** Where autoplay heads once the floor is clear: the stairs, or the portal after the boss. */
   private autoExit(): { x: number; y: number } | null {
     if (this.levelId.kind !== 'dungeon') return null
-    if (this.levelId.depth < BOSS_DEPTH)
+    if (!this.bossFloor(this.levelId))
       return this.level.map.objects.find((o) => o.type === 'exit') ?? null
     const portal = this.props.find((pr) => pr.kind === 'portal' && pr.sprite.visible)
     return portal ? { x: portal.x, y: portal.y + 8 } : null
@@ -1205,6 +1336,10 @@ export class Game {
     if (this.levelId.kind === 'overworld') {
       this.stats.magicFind += this.weather.params.mf + (isNight(this.timeOfDay) ? NIGHT_MF : 0)
       this.stats.goldFind += this.weather.params.gf
+    }
+    if (this.mods.noRegen) {
+      this.stats.hpRegen = 0
+      this.stats.lifeSteal /= 2
     }
     setPlayerStats(this.sim, this.stats)
     this.emitCharacter()
@@ -1891,6 +2026,11 @@ export class Game {
           this.achievements()
           this.quest({ type: 'kill', kind: e.kind, elite: e.elite })
           if (isBoss) this.quest({ type: 'boss', unit: e.kind })
+          const lv = this.levelId
+          if (isBoss && lv.kind === 'dungeon') {
+            this.quest({ type: 'clear', difficulty: lv.difficulty })
+            if (lv.rift) spawnChest(this.sim, e.x, e.y + 12, 'cache') // guardian → Rift Cache
+          }
           this.views.get(e.unit)?.root.destroy({ children: true })
           this.views.delete(e.unit)
         }
@@ -2010,7 +2150,7 @@ export class Game {
       x: p.x,
       y: this.lightY(p.x, p.y, 10),
       intensity: this.sim.player.dead ? 0 : 0.5,
-      radius: 70 + this.stats.lightRadius,
+      radius: (70 + this.stats.lightRadius) * this.mods.light, // Darkness sigils halve it
     })
     // Spells and flares light the way; arrows and knives don't.
     const projLights = this.sim.projectiles
@@ -2048,7 +2188,7 @@ export class Game {
         ...projLights,
       ],
       this.levelId.kind === 'dungeon'
-        ? BIOMES[REGIONS[this.levelId.region].biome].ambient
+        ? BIOMES[this.biomeOf(this.levelId)].ambient
         : this.worldAmbient(),
     )
     this.debugGfx.visible = this.debug
@@ -2157,6 +2297,7 @@ export class Game {
   }
 
   private grantXp(xp: number) {
+    const capped = this.char.level === MAX_LEVEL
     const levels = gainXp(this.char, xp)
     if (levels > 0) {
       const p = this.sim.player
@@ -2165,7 +2306,8 @@ export class Game {
       this.fx.sparks(p.m.x, p.m.y - 10, [1, 0.85, 0.4], 40, 70, -50, 0.9)
       this.fx.ring(p.m.x, p.m.y - 4, 4, 28, [1, 0.85, 0.5], 0.5)
       this.fx.flash(p.m.x, p.m.y - 10, [1, 0.85, 0.5], 90, 1.2, 0.6)
-      this.onLevelUp(this.char.level)
+      if (capped) this.onToast(`Paragon ${this.char.paragon.level}! · New point (T)`, 'reward')
+      else this.onLevelUp(this.char.level)
     }
     this.emitCharacter()
   }
@@ -2190,6 +2332,7 @@ export class Game {
       if (v.label) {
         const show =
           d.loot.kind === 'companion' ||
+          d.loot.kind === 'sigil' ||
           (d.loot.kind === 'item' && RARITIES.indexOf(d.loot.item.rarity) >= minRank)
         v.label.style.display = show ? '' : 'none'
         if (show)
@@ -2234,9 +2377,11 @@ export class Game {
         ? Texture.from(iconCanvas(loot.item.base))
         : loot.kind === 'companion'
           ? Texture.from(iconCanvas(companionDef(loot.id).portrait))
-          : loot.kind === 'shards'
-            ? Texture.from(iconCanvas('shard'))
-            : Texture.from(iconCanvas(loot.kind))
+          : loot.kind === 'sigil'
+            ? Texture.from(iconCanvas('sigil'))
+            : loot.kind === 'shards'
+              ? Texture.from(iconCanvas('shard'))
+              : Texture.from(iconCanvas(loot.kind))
     const sprite = new Sprite(tex)
     sprite.anchor.set(0.5, 1)
     sprite.scale.set(loot.kind === 'item' ? 0.75 : loot.kind === 'companion' ? 0.45 : 0.6)
@@ -2244,15 +2389,25 @@ export class Game {
     let beam: Sprite | null = null
     let label: HTMLDivElement | null = null
     let light: DropView['light'] = null
-    if (loot.kind === 'item' || loot.kind === 'companion') {
-      const companion = loot.kind === 'companion'
-      const color = companion ? '#5ff0d0' : RARITY[loot.item.rarity].color
+    if (loot.kind === 'item' || loot.kind === 'companion' || loot.kind === 'sigil') {
+      const special = loot.kind !== 'item'
+      const color =
+        loot.kind === 'companion'
+          ? '#5ff0d0'
+          : loot.kind === 'sigil'
+            ? '#d08cff'
+            : RARITY[loot.item.rarity].color
       label = document.createElement('div')
       label.className = 'loot-label'
-      label.textContent = companion ? `★ ${companionDef(loot.id).name}` : loot.item.name
+      label.textContent =
+        loot.kind === 'companion'
+          ? `★ ${companionDef(loot.id).name}`
+          : loot.kind === 'sigil'
+            ? 'Rift Sigil'
+            : loot.item.name
       label.style.color = color
       this.labelLayer.appendChild(label)
-      if (companion || BEAM_RARITIES.includes(loot.item.rarity)) {
+      if (special || BEAM_RARITIES.includes(loot.item.rarity)) {
         beam = new Sprite(this.beamTex)
         beam.anchor.set(0.5, 1)
         beam.tint = parseInt(color.slice(1), 16)
@@ -2540,7 +2695,8 @@ export class Game {
       hp: Math.max(0, Math.ceil(pu.hp)),
       maxHp: pu.stats.maxHp,
       level: this.char.level,
-      xpFrac: this.char.xp / xpToNext(this.char.level),
+      xpFrac: this.char.xp / xpBar(this.char),
+      paragon: this.char.paragon.level,
       gold: this.char.gold,
       potions: this.char.potions,
       potionCd: this.potionCd / POTION_COOLDOWN,

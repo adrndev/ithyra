@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import type { Character, CombatStats, Station } from '@ithyra/shared'
-import type { Game, Interactable } from '../game/Game'
+import type { Game, Gate, Interactable } from '../game/Game'
 
 let game: Game | null = null
 /** The running game, for UI actions. Kept outside Pinia so it is never made reactive. */
@@ -27,6 +27,8 @@ export const useGameStore = defineStore('game', {
     party: false,
     codex: false,
     talents: false,
+    /** Dungeon entrance panel (difficulty, sigil, rift leaderboard). */
+    gate: null as Gate | null,
     /** Character creation (class picker). */
     classSelect: false as boolean | 'first',
     toastKind: 'info' as 'info' | 'reward',

@@ -141,7 +141,17 @@ const DOING: Record<string, string> = {
 
     <div class="actionbar px-panel">
       <div class="left">
-        <div class="px-badge" :title="`Level ${hud.snap.level}`">{{ hud.snap.level }}</div>
+        <div
+          class="px-badge"
+          :title="
+            hud.snap.paragon
+              ? `Level ${hud.snap.level} · Paragon ${hud.snap.paragon}`
+              : `Level ${hud.snap.level}`
+          "
+        >
+          {{ hud.snap.level }}
+          <small v-if="hud.snap.paragon" class="paragon">P{{ hud.snap.paragon }}</small>
+        </div>
         <div class="bars">
           <div class="px-bar hp" :aria-label="`Health ${hud.snap.hp} of ${hud.snap.maxHp}`">
             <div class="fill" :style="{ width: `${(100 * hud.snap.hp) / hud.snap.maxHp}%` }" />
@@ -382,6 +392,18 @@ const DOING: Record<string, string> = {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+.px-badge {
+  position: relative;
+}
+.px-badge .paragon {
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 8px var(--font-title);
+  color: var(--ink-gold);
+  white-space: nowrap;
 }
 .bars {
   display: grid;

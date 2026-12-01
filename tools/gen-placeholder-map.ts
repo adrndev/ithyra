@@ -38,7 +38,18 @@ const tiles = [
   'ttop',
   'brazier',
 ] as const
-const collides = new Set(['wall', 'water', 'rock', 'cwall', 'ctop', 'tree', 'vwall', 'vtop', 'twall', 'ttop'])
+const collides = new Set([
+  'wall',
+  'water',
+  'rock',
+  'cwall',
+  'ctop',
+  'tree',
+  'vwall',
+  'vtop',
+  'twall',
+  'ttop',
+])
 const rng = createRng('placeholder')
 // Blended terrains (docs/MAPS.md): group, edge roughness, rim shade where it meets another terrain.
 const terrain: Partial<Record<(typeof tiles)[number], [string, number, number?]>> = {
@@ -128,22 +139,42 @@ tiles.forEach((name, i) => {
         else if (x >= 6 && x <= 9 && y >= 12) c = [86, 60, 38]
       }
       if (name === 'sand' && rng.chance(0.05)) c = shade(base.sand, 1.15)
-      if (name === 'plank') c = y % 4 === 3 || (x + (Math.floor(y / 4) % 2) * 8) % 16 === 0 ? shade(base.plank, 0.65) : c
-      if (name === 'vfloor' || name === 'vfloor2') c = rng.chance(0.08) ? shade(base.vfloor, 0.8) : c
-      if (name === 'vwall') c = y < 3 ? shade(base.vwall, 1.3) : (x * 3 + y * 5) % 11 === 0 ? shade(base.vwall, 0.7) : c
+      if (name === 'plank')
+        c =
+          y % 4 === 3 || (x + (Math.floor(y / 4) % 2) * 8) % 16 === 0 ? shade(base.plank, 0.65) : c
+      if (name === 'vfloor' || name === 'vfloor2')
+        c = rng.chance(0.08) ? shade(base.vfloor, 0.8) : c
+      if (name === 'vwall')
+        c = y < 3 ? shade(base.vwall, 1.3) : (x * 3 + y * 5) % 11 === 0 ? shade(base.vwall, 0.7) : c
       if (name === 'vtop') c = x === 0 || y === 0 ? shade(base.vtop, 1.5) : base.vtop
       if (name === 'tfloor' || name === 'tfloor2')
-        c = x % 8 === 0 || y % 8 === (name === 'tfloor' ? 0 : 4) ? shade(base.tfloor, 0.7) : (x + y) % 9 === 0 ? shade(base.tfloor, 1.15) : c
-      if (name === 'twall') c = y < 3 ? shade(base.twall, 1.3) : y % 5 === 4 || x % 8 === 0 ? shade(base.twall, 0.65) : y === 8 ? shade([200, 170, 90], 1) : c
+        c =
+          x % 8 === 0 || y % 8 === (name === 'tfloor' ? 0 : 4)
+            ? shade(base.tfloor, 0.7)
+            : (x + y) % 9 === 0
+              ? shade(base.tfloor, 1.15)
+              : c
+      if (name === 'twall')
+        c =
+          y < 3
+            ? shade(base.twall, 1.3)
+            : y % 5 === 4 || x % 8 === 0
+              ? shade(base.twall, 0.65)
+              : y === 8
+                ? shade([200, 170, 90], 1)
+                : c
       if (name === 'ttop') c = x === 0 || y === 0 ? shade(base.ttop, 1.6) : base.ttop
       if (name === 'mushroom' || name === 'brazier') {
         // transparent tiles: glowing mushroom cluster / a blue-flame brazier
         if (name === 'mushroom') {
           if ((x === 6 || x === 10) && y >= 10 && y <= 14) set(ox + x, oy + y, [220, 210, 200])
-          else if (Math.hypot(x - 6, y - 9) < 2.6 || Math.hypot(x - 10, y - 10) < 2) set(ox + x, oy + y, [150, 110, 255])
+          else if (Math.hypot(x - 6, y - 9) < 2.6 || Math.hypot(x - 10, y - 10) < 2)
+            set(ox + x, oy + y, [150, 110, 255])
         } else {
-          if (x >= 5 && x <= 10 && y >= 10 && y <= 14) set(ox + x, oy + y, x === 5 || x === 10 ? [70, 70, 84] : [110, 110, 126])
-          else if (Math.hypot(x - 7.5, y - 7) < 2.8) set(ox + x, oy + y, y < 6 ? [200, 240, 255] : [80, 160, 255])
+          if (x >= 5 && x <= 10 && y >= 10 && y <= 14)
+            set(ox + x, oy + y, x === 5 || x === 10 ? [70, 70, 84] : [110, 110, 126])
+          else if (Math.hypot(x - 7.5, y - 7) < 2.8)
+            set(ox + x, oy + y, y < 6 ? [200, 240, 255] : [80, 160, 255])
         }
         continue
       }
@@ -350,7 +381,7 @@ writeFileSync(
     tileheight: T,
     compressionlevel: -1,
     nextlayerid: 4,
-    nextobjectid: 77,
+    nextobjectid: 78,
     tilesets: [{ firstgid: 1, source: 'tilesets/placeholder.tsj' }],
     layers: [
       layer(1, 'ground', ground),
@@ -409,6 +440,8 @@ writeFileSync(
           obj(74, 'oak_tree', 'node', 47, 26),
           obj(75, 'alchemy', 'station', 18, 28),
           obj(76, 'cooking', 'station', 41, 17),
+          // Phase 12: the Undercroft (Endless Rift) obelisk
+          obj(77, 'rift', 'dungeon', 35, 29),
           obj(6, 'crystal', 'light', 54, 17, [
             { name: 'color', type: 'color', value: '#ff70b0ff' },
             { name: 'radius', type: 'int', value: 90 },

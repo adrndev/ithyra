@@ -5,7 +5,9 @@ import { UNITS, type UnitDef, type UnitKind } from '../data/units'
 import { lineClear, moveBox, type Grid } from '../world/collision'
 import { buildFlowField, flowDir, type FlowField } from '../world/flowfield'
 import { createMover, DIR_VEC, dirOf, stepMover, type Intent, type Mover } from './player'
-import { CHESTS, rollLoot, type ChestTier, type LootDrop } from '../items/loot'
+import { CHESTS, rollLoot, type ChestTier, type LootDef, type LootDrop } from '../items/loot'
+import { NORMAL_MODS, type RunMods } from '../endgame/endgame'
+import { SIGIL_DROP } from '../data/endgame'
 import type { EliteAffix } from '../dungeon/generate'
 import type { Element } from '../world/weather'
 import type { LootLuck } from '../items/items'
@@ -173,6 +175,8 @@ export interface SimWorld {
   weapons?: readonly WeaponKind[]
   /** Weather/night damage multipliers per element (world/weather.ts elementMods). */
   elementMult: Partial<Record<Element, number>>
+  /** Difficulty, sigil and rift floor (endgame/endgame.ts runMods). */
+  mods: RunMods
 }
 
 export interface PlayerInput extends Intent {
@@ -197,7 +201,12 @@ export function createWorld(
   player: { kind: UnitKind; x: number; y: number },
   spawns: UnitSpawn[],
   luck: LootLuck = { legendaryPity: 0 },
-  opts: { respawn?: boolean; chests?: Omit<Chest, 'id'>[]; conditions?: WorldConditions } = {},
+  opts: {
+    respawn?: boolean
+    chests?: Omit<Chest, 'id'>[]
+    conditions?: WorldConditions
+    mods?: RunMods
+  } = {},
 ): SimWorld {
   const w = {
     map,
@@ -213,6 +222,7 @@ export function createWorld(
     luck,
     conditions: opts.conditions ?? { night: false, storm: false },
     elementMult: {},
+    mods: opts.mods ?? NORMAL_MODS,
   } as unknown as SimWorld
   w.player = spawnUnit(w, player.kind, 'player', player.x, player.y)
   w.spawners = spawns.map((s) => ({
@@ -258,6 +268,13 @@ export function spawnUnit(
     if (elite === 'molten') stats.burnOnHit = 4
     if (elite === 'swift') stats.speed *= 1.45
     if (elite === 'vampiric') stats.lifeSteal = 0.3
+  }
+  if (team === 'enemy') {
+    const m = w.mods
+    stats.maxHp = Math.round(stats.maxHp * m.hp)
+    stats.damage = [stats.damage[0] * m.dmg, stats.damage[1] * m.dmg]
+    stats.speed *= m.speed
+    stats.burnOnHit = Math.max(stats.burnOnHit, m.burn)
   }
   const u: Unit = {
     id: w.nextId++,
@@ -729,18 +746,27 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
       team: u.team,
       x: u.m.x,
       y: u.m.y,
-      xp: Math.round(u.def.xp * (1 + 0.25 * (u.stats.level - 1)) * (u.elite ? 3 : 1)),
+      xp: Math.round(
+        u.def.xp * (1 + 0.25 * (u.stats.level - 1)) * (u.elite ? 3 : 1) * (1 + w.mods.xp / 100),
+      ),
       elite: !!u.elite,
     })
     if (u.def.loot) {
       const ps = p.stats
       // Elites: triple item chance and a few Rift Shards.
+      const boss = u.def.ai?.type === 'boss'
+      const sigil =
+        u.stats.level >= SIGIL_DROP.minLevel && (boss || u.elite)
+          ? boss
+            ? SIGIL_DROP.boss
+            : SIGIL_DROP.elite
+          : 0
       const def = u.elite
-        ? { ...u.def.loot, item: Math.min(1, u.def.loot.item * 3), shards: [1, 3] as const }
-        : u.def.loot
+        ? { ...u.def.loot, item: Math.min(1, u.def.loot.item * 3), shards: [1, 3] as const, sigil }
+        : { ...u.def.loot, sigil }
       const mf = ps.magicFind + (u.elite ? 100 : 0)
       // Scatter around the corpse so several drops don't stack into one pickup.
-      for (const loot of rollLoot(w.rng, def, u.stats.level, mf, ps.goldFind, w.luck, w.weapons))
+      for (const loot of rollWorldLoot(w, def, u.stats.level, mf))
         dropLoot(w, u.m.x, u.m.y, loot, 4, 14)
     }
   }
@@ -835,14 +861,19 @@ export function openChest(w: SimWorld, id: number) {
     return
   }
   const ps = w.player.stats
-  for (const loot of rollLoot(
-    w.rng,
-    CHESTS[c.tier],
-    ps.level,
-    ps.magicFind,
-    ps.goldFind,
-    w.luck,
-    w.weapons,
-  ))
+  for (const loot of rollWorldLoot(w, CHESTS[c.tier], ps.level, ps.magicFind))
     dropLoot(w, c.x, c.y + 4, loot, 14, 26)
 }
+
+/** rollLoot with the player's finds and the run's difficulty bonuses. */
+const rollWorldLoot = (w: SimWorld, def: LootDef, level: number, mf: number) =>
+  rollLoot(
+    w.rng,
+    def,
+    level + w.mods.ilvl,
+    mf + w.mods.mf,
+    w.player.stats.goldFind + w.mods.gold,
+    w.luck,
+    w.weapons,
+    w.mods.mythic,
+  )

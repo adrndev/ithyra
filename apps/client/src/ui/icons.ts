@@ -9,6 +9,7 @@ const SHEETS = [
   'classes',
   'regions',
   'items2',
+  'endgame',
 ] as const
 
 interface SheetJson {

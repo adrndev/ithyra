@@ -19,6 +19,16 @@ import { acceptQuest, type QuestDef, type QuestState } from '../quests/quests'
 import { combatStats, type CombatStats } from '../sim/stats'
 import { partyMods, unlockCompanion, type Companion } from '../companions/companions'
 import {
+  addSigil,
+  createParagon,
+  paragonMods,
+  paragonXpToNext,
+  type ParagonState,
+  type RiftResult,
+  type Sigil,
+} from '../endgame/endgame'
+import { CHESTS, rollLoot } from '../items/loot'
+import {
   bestiaryBonus,
   buffMods,
   createCraftingState,
@@ -74,6 +84,16 @@ export interface Character extends CraftingState {
   charms: number
   /** Rift Shards: world events, elites and duplicate companions; spent on companions. */
   shards: number
+  /** Post-60 progression. */
+  paragon: ParagonState
+  /** Carried Rift Sigils (used up when entering a dungeon with one). */
+  sigils: Sigil[]
+  /** Last picked dungeon difficulty (data/endgame index). */
+  difficulty: number
+  /** Personal best in the Endless Rift. */
+  riftBest: RiftResult | null
+  /** Weekly contracts: regenerated when the ISO week changes. */
+  contracts: { week: string; list: QuestDef[] }
 }
 
 export type ItemLoc = { bag: number } | { equip: EquipSlot }
@@ -118,22 +138,32 @@ export function createCharacter(
     party: [],
     charms: 0,
     shards: 0,
+    paragon: createParagon(),
+    sigils: [],
+    difficulty: 0,
+    riftBest: null,
+    contracts: { week: '', list: [] },
     ...createCraftingState(),
   }
 }
 
-/** Adds xp, applying level-ups; returns how many levels were gained. */
+/** XP for the next level, or the next Paragon level at the cap. */
+export const xpBar = (c: Character) =>
+  c.level < MAX_LEVEL ? xpToNext(c.level) : paragonXpToNext(c.paragon.level, xpToNext(MAX_LEVEL))
+
+/** Adds xp, applying level-ups (Paragon levels past the cap); returns how many were gained. */
 export function gainXp(c: Character, xp: number): number {
   let gained = 0
   c.xp += xp
-  while (c.level < MAX_LEVEL && c.xp >= xpToNext(c.level)) {
-    c.xp -= xpToNext(c.level)
-    c.level++
-    c.attrPoints += 5
-    c.skillPoints++
+  while (c.xp >= xpBar(c)) {
+    c.xp -= xpBar(c)
+    if (c.level < MAX_LEVEL) {
+      c.level++
+      c.attrPoints += 5
+      c.skillPoints++
+    } else c.paragon.level++
     gained++
   }
-  if (c.level === MAX_LEVEL) c.xp = 0 // shortcut: no paragon yet (Phase 12)
   return gained
 }
 
@@ -266,6 +296,7 @@ export function computeStats(c: Character, opts: { dark?: boolean } = {}): Comba
   buffMods(c).forEach(add) // the caller prunes expired buffs first
   add(classMods(c.cls, !!opts.dark))
   add(RACES[c.race].mods)
+  paragonMods(c.paragon, CLASSES[c.cls].primary).forEach(add)
   for (const [id, rank] of Object.entries(c.talents)) {
     const t = talentDef(id)
     if (!t || t.cls !== c.cls || !rank) continue
@@ -386,5 +417,25 @@ export function turnInQuest(c: Character, q: QuestDef, seed: string) {
   const companion = q.rewards.companion
     ? unlockCompanion(c, q.rewards.companion as Parameters<typeof unlockCompanion>[1])
     : undefined
-  return { levels, item, companion }
+  const cache = q.rewards.cache ? openCache(c, `${seed}:${q.id}:cache`) : undefined
+  return { levels, item, companion, cache }
+}
+
+/** A Rift Cache straight into the character: items to bag (or stash), gold, shards, sigils. */
+export function openCache(c: Character, seed: string): Item[] {
+  const items: Item[] = []
+  for (const d of rollLoot(createRng(seed), CHESTS.cache, c.level, 0, 0, c.luck)) {
+    if (d.kind === 'item') {
+      items.push(d.item)
+      if (!addToBag(c, d.item)) {
+        const i = c.stash.indexOf(null)
+        if (i >= 0) c.stash[i] = d.item
+      }
+    }
+    if (d.kind === 'gold') c.gold += d.amount
+    if (d.kind === 'potion') c.potions++
+    if (d.kind === 'shards') c.shards += d.amount
+    if (d.kind === 'sigil') addSigil(c, d.sigil)
+  }
+  return items
 }

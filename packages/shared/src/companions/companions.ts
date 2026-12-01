@@ -51,6 +51,7 @@ export const GIFT_BOND: Record<Rarity, number> = {
   epic: 70,
   legendary: 140,
   set: 110,
+  mythic: 300,
 }
 /** Bond gained per enemy killed while following. */
 export const BOND_PER_KILL = 1

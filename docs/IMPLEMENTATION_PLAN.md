@@ -150,12 +150,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - **DoD:** a session can be spent purely fishing/crafting and still progresses the character.
 
 ## Phase 12 — Endgame & grind
-- [ ] Level cap 60, Paragon levels + board
-- [ ] Torment difficulties, Rift Keys/Sigils with modifiers
-- [ ] Endless Rift (The Undercroft) with floor scaling + server leaderboard
-- [ ] Mythic items, weekly contracts, Rift Caches
-- [ ] Regions 4–6 content (Frostmere, Ashen Wastes, Undercroft), remaining companions
-- [ ] Balance pass with a simulator script (time-to-level, drop rates, gold flow)
+- [x] Level cap 60, Paragon levels + board (uncapped levels past 60, 1 point each into 14 nodes in 4 groups; T panel → Paragon tab; HUD badge "P n")
+- [x] Difficulties Normal / Veteran / Elite / Torment I–XVI (`data/endgame.ts`; unlock 1/1/10/30…60) picked at every dungeon gate; Rift Sigils (7 modifiers, 1–3 per sigil, elites/bosses drop them from level 20) burned on entering
+- [x] Endless Rift (The Undercroft, obelisk in Mossvale, level 20+): compounding floor scaling, biomes rotate every 5 floors, guardian + Rift Cache every 5th floor, portal leads deeper; personal best + server leaderboard (`/api/rift`, in-memory, zod-validated)
+- [x] Mythic items (legendary upgrade: perfect rolls + extra affix, chance by difficulty), weekly contracts (3 per ISO week on the bounty board, paid in Rift Caches), Rift Caches (chest tier `cache`)
+- [ ] Regions 4–6 content (Frostmere, Ashen Wastes, Undercroft overworld), remaining companions
+- [x] Balance simulator `pnpm balance` → `docs/BALANCE.md` (time-to-level, paragon pace, rarity per MF, gold/items per hour)
+- Deferred: character persistence (Phase 5; endgame is only reachable in one sitting or via the dev hook until then), server-validated rift runs + seasonal leaderboard reset (Phase 5/14), sigil "Flooded"/"Time limit" modifiers, leaving a rift run alive (death ends it), Torment-specific item bases.
 - **DoD:** a level-60 character has clear, infinite goals.
 
 ## Phase 13 — MMO social & economy

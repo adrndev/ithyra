@@ -11,7 +11,7 @@
  "tileheight": 16,
  "compressionlevel": -1,
  "nextlayerid": 4,
- "nextobjectid": 79,
+ "nextobjectid": 80,
  "tilesets": [
   {
    "firstgid": 1,
@@ -5922,6 +5922,18 @@
      "type": "spawn",
      "x": 984,
      "y": 336,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "point": true
+    },
+    {
+     "id": 79,
+     "name": "rift",
+     "type": "dungeon",
+     "x": 568,
+     "y": 480,
      "width": 0,
      "height": 0,
      "rotation": 0,

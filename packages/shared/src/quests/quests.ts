@@ -4,6 +4,7 @@ import { BIOMES, type BiomeId } from '../data/biomes'
 import { REGIONS, type RegionId } from '../data/regions'
 import { createRng } from '../rng/rng'
 import { NPCS } from '../data/npcs'
+import { difficulty, RIFT } from '../data/endgame'
 
 const npcName = (id: string) =>
   id === 'board' ? 'the bounty board' : (NPCS[id as keyof typeof NPCS]?.name ?? id)
@@ -17,10 +18,14 @@ export type Objective =
   | { type: 'boss'; unit?: UnitKind }
   | { type: 'talk'; npc: string }
   | { type: 'visit'; region: RegionId }
+  /** Endless Rift floor reached. */
+  | { type: 'rift'; floor: number }
+  /** Any dungeon boss killed on this difficulty or higher. */
+  | { type: 'clear'; difficulty: number }
 
 export interface QuestDef {
   id: string
-  kind: 'main' | 'side' | 'bounty'
+  kind: 'main' | 'side' | 'bounty' | 'contract'
   name: string
   /** NPC id who offers it and takes it back ('board' = bounty board). */
   giver: string
@@ -31,7 +36,7 @@ export interface QuestDef {
   /** Completed in order. */
   objectives: Objective[]
   /** `companion`: a story companion joins on turn-in. */
-  rewards: { xp: number; gold: number; item?: Rarity; companion?: string }
+  rewards: { xp: number; gold: number; item?: Rarity; companion?: string; cache?: boolean }
   requires?: string[]
   minLevel?: number
 }
@@ -50,6 +55,8 @@ export type QuestEvent =
   | { type: 'boss'; unit: UnitKind }
   | { type: 'talk'; npc: string }
   | { type: 'visit'; region: RegionId }
+  | { type: 'rift'; floor: number }
+  | { type: 'clear'; difficulty: number }
 
 /** Has the quest log this shape (subset of Character) — keeps this module independent. */
 export interface QuestLog {
@@ -87,6 +94,10 @@ function matches(o: Objective, e: QuestEvent): number {
       return e.type === 'talk' && e.npc === o.npc ? 1 : 0
     case 'visit':
       return e.type === 'visit' && e.region === o.region ? 1 : 0
+    case 'rift':
+      return e.type === 'rift' && e.floor >= o.floor ? 1 : 0
+    case 'clear':
+      return e.type === 'clear' && e.difficulty >= o.difficulty ? 1 : 0
   }
 }
 
@@ -133,6 +144,10 @@ export function objectiveText(o: Objective): string {
       return `Speak with ${npcName(o.npc)}`
     case 'visit':
       return `Travel to ${REGIONS[o.region].name}`
+    case 'rift':
+      return `Reach ${RIFT.name} floor ${o.floor}`
+    case 'clear':
+      return `Defeat a dungeon boss on ${difficulty(o.difficulty).name}+`
   }
 }
 

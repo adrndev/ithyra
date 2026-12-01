@@ -15,6 +15,7 @@ import CraftPanel from './ui/CraftPanel.vue'
 import CodexPanel from './ui/CodexPanel.vue'
 import TalentPanel from './ui/TalentPanel.vue'
 import ClassSelect from './ui/ClassSelect.vue'
+import GatePanel from './ui/GatePanel.vue'
 import { gameApi, useGameStore } from './stores/game'
 
 const store = useGameStore()
@@ -28,7 +29,7 @@ function onKey(e: KeyboardEvent) {
   else if (e.code === 'Escape') {
     store.inventory = store.character = store.journal = store.party = store.codex = false
     store.talents = false
-    store.talk = store.screen = null
+    store.talk = store.screen = store.gate = null
   }
 }
 // Phones: touch controls, and the UI panels scale down to fit small screens.
@@ -111,6 +112,7 @@ onBeforeUnmount(() => {
       <CraftPanel v-if="store.screen === 'craft' && store.char" />
       <CodexPanel v-if="store.codex && store.char" />
       <TalentPanel v-if="store.talents && store.char" />
+      <GatePanel v-if="store.gate && store.char" :key="store.gate.kind" />
       <ClassSelect v-if="store.classSelect" />
     </div>
   </div>

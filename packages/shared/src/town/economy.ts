@@ -10,6 +10,7 @@ const RARITY_VALUE: Record<Rarity, number> = {
   epic: 14,
   legendary: 35,
   set: 28,
+  mythic: 90,
 }
 const SCRAP: Record<Rarity, number> = {
   common: 1,
@@ -18,6 +19,7 @@ const SCRAP: Record<Rarity, number> = {
   epic: 8,
   legendary: 15,
   set: 12,
+  mythic: 40,
 }
 export const MAX_UPGRADE = 5
 export const POTION_PRICE = 25

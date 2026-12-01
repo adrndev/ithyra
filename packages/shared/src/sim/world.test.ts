@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SIM_DT } from './balance'
 import { createWorld, stepWorld, type PlayerInput, type SimWorld, type WorldMap } from './world'
+import { runMods } from '../endgame/endgame'
 
 const T = 16
 /** Open W×H map; `walls` are tile coords that block movement, sight and projectiles. */
@@ -221,5 +222,21 @@ describe('dungeon features', () => {
       return sum
     }
     expect(dmg(0.8)).toBeLessThan(dmg(1))
+  })
+})
+
+describe('run mods', () => {
+  it('difficulty makes monsters tougher and their deaths worth more', () => {
+    const spawn = [{ kind: 'slime' as const, ...at(30, 5) }]
+    const normal = createWorld(map(40, 10), 1, { kind: 'warden', ...at(5, 5) }, spawn)
+    const torment = createWorld(map(40, 10), 1, { kind: 'warden', ...at(5, 5) }, spawn, undefined, {
+      mods: runMods({ difficulty: 5 }),
+    })
+    expect(torment.units[1]!.stats.maxHp).toBeGreaterThan(normal.units[1]!.stats.maxHp * 3)
+    for (const w of [normal, torment]) w.units[1]!.hp = 0
+    const xp = [normal, torment].map(
+      (w) => run(w, SIM_DT).find((e) => e.type === 'death')! as { xp: number },
+    )
+    expect(xp[1]!.xp).toBeGreaterThan(xp[0]!.xp * 2)
   })
 })

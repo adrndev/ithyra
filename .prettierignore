@@ -2,3 +2,4 @@ pnpm-lock.yaml
 .claude/
 docs/
 art/
+apps/client/public/assets/ui/*.json
