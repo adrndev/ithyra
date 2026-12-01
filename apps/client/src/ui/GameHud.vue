@@ -1,24 +1,20 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { CLASSES, SKILL_NAMES } from '@ithyra/shared'
 import { useHudStore } from '../stores/hud'
 import { useGameStore } from '../stores/game'
 import { iconUrl } from './icons'
 
 const hud = useHudStore()
 const store = useGameStore()
-const KEYS: Record<string, string> = { slam: 'E', whirlwind: 'Q', bash: 'RMB', slash: 'LMB' }
-const NAMES: Record<string, string> = {
-  slash: 'Slash',
-  bash: 'Shield Bash',
-  whirlwind: 'Whirlwind',
-  slam: 'Ground Slam',
-}
 const EVENT_ICON: Record<string, string> = {
   'Rift Breach': 'event_rift',
   'Gilded Thief': 'event_thief',
   'Caravan Escort': 'event_caravan',
 }
-// Bar order left → right as players expect (basic attack first).
-const ORDER = ['slash', 'bash', 'whirlwind', 'slam']
+// Bar order left → right as players expect (basic attack first): the class's four skills.
+const KEYS = ['LMB', 'RMB', 'Q', 'E']
+const order = computed(() => CLASSES[store.char?.cls ?? 'warden'].skills)
 const DOING: Record<string, string> = {
   fight: 'fighting',
   loot: 'looting',
@@ -161,15 +157,15 @@ const DOING: Record<string, string> = {
       </div>
       <div class="slots hud-desktop">
         <div
-          v-for="id in ORDER"
+          v-for="(id, i) in order"
           :key="id"
           class="px-slot"
           :class="{ ready: hud.snap.cooldowns[id] === 0 }"
-          :title="NAMES[id]"
+          :title="SKILL_NAMES[id]"
         >
-          <img :src="iconUrl(`skill_${id}`)" :alt="NAMES[id]" class="skill" />
+          <img :src="iconUrl(`skill_${id}`)" :alt="SKILL_NAMES[id]" class="skill" />
           <div class="cd" :style="{ height: `${hud.snap.cooldowns[id]! * 100}%` }" />
-          <span class="px-key">{{ KEYS[id] }}</span>
+          <span class="px-key">{{ KEYS[i] }}</span>
         </div>
         <div class="px-slot potion" title="Health potion">
           <img :src="iconUrl('potion')" alt="Health potion" />

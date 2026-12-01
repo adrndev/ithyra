@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { CLASSES, type ClassId } from '@ithyra/shared'
 import GameCanvas from './ui/GameCanvas.vue'
 import GameHud from './ui/GameHud.vue'
 import InventoryPanel from './ui/InventoryPanel.vue'
@@ -12,7 +13,9 @@ import PartyPanel from './ui/PartyPanel.vue'
 import TouchControls from './ui/TouchControls.vue'
 import CraftPanel from './ui/CraftPanel.vue'
 import CodexPanel from './ui/CodexPanel.vue'
-import { useGameStore } from './stores/game'
+import TalentPanel from './ui/TalentPanel.vue'
+import ClassSelect from './ui/ClassSelect.vue'
+import { gameApi, useGameStore } from './stores/game'
 
 const store = useGameStore()
 function onKey(e: KeyboardEvent) {
@@ -21,8 +24,10 @@ function onKey(e: KeyboardEvent) {
   else if (e.code === 'KeyJ') store.journal = !store.journal
   else if (e.code === 'KeyU') store.party = !store.party
   else if (e.code === 'KeyO') store.codex = !store.codex
+  else if (e.code === 'KeyT') store.talents = !store.talents
   else if (e.code === 'Escape') {
     store.inventory = store.character = store.journal = store.party = store.codex = false
+    store.talents = false
     store.talk = store.screen = null
   }
 }
@@ -51,6 +56,25 @@ const onTouch = () => {
   touch.value = true
   layout()
 }
+// Character creation: first visit picks a class; later visits restart as the remembered one.
+// shortcut: no saves yet (Phase 5), so only the class is remembered, per browser.
+const unwatch = watch(
+  () => !!store.char,
+  (ready) => {
+    if (!ready) return
+    unwatch()
+    let saved: string | null = null
+    try {
+      saved = localStorage.getItem('ithyra.class')
+    } catch {
+      // storage blocked
+    }
+    if (saved && saved in CLASSES) {
+      if (saved !== store.char!.cls) void gameApi().newCharacter(saved as ClassId)
+    } else if (!navigator.webdriver || new URLSearchParams(location.search).has('pick'))
+      store.classSelect = 'first' // automated tests skip the picker unless ?pick
+  },
+)
 onMounted(() => {
   window.addEventListener('keydown', onKey)
   window.addEventListener('resize', layout)
@@ -78,6 +102,8 @@ onBeforeUnmount(() => {
       <TownPanel v-if="store.screen && store.screen !== 'craft' && store.char" />
       <CraftPanel v-if="store.screen === 'craft' && store.char" />
       <CodexPanel v-if="store.codex && store.char" />
+      <TalentPanel v-if="store.talents && store.char" />
+      <ClassSelect v-if="store.classSelect" />
     </div>
   </div>
 </template>

@@ -152,7 +152,8 @@ function connect(rng: Rng, rooms: Room[]): [number, number][] {
 function carveCorridor(rng: Rng, g: Uint8Array, W: number, a: Room, b: Room) {
   const hi = rng.chance(0.3) ? 2 : 1
   const dig = (x: number, y: number) => {
-    for (let dy = -1; dy <= hi; dy++) for (let dx = -1; dx <= hi; dx++) g[(y + dy) * W + x + dx] = FLOOR
+    for (let dy = -1; dy <= hi; dy++)
+      for (let dx = -1; dx <= hi; dx++) g[(y + dy) * W + x + dx] = FLOOR
   }
   const horizontalFirst = rng.chance(0.5)
   const [mx, my] = horizontalFirst ? [b.cx, a.cy] : [a.cx, b.cy]

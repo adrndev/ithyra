@@ -80,9 +80,13 @@ export type Mods = Partial<Record<StatKey, number>> & {
   skill?: Partial<Record<SkillId, { cd?: number; dmg?: number }>>
 }
 
+/** Which classes can wield a weapon base (data/classes.ts `weapons`). */
+export type WeaponKind = 'sword' | 'axe' | 'bow' | 'wand' | 'dagger'
+
 export interface BaseDef {
   name: string
   slot: Slot
+  weapon?: WeaponKind
   /** Minimum item level for this base to drop. */
   level: number
   /** Weapons: base damage range. */
@@ -91,16 +95,81 @@ export interface BaseDef {
 }
 
 export const BASES = {
-  rusty_sword: { name: 'Rusty Sword', slot: 'mainHand', level: 1, damage: [6, 10] },
+  rusty_sword: {
+    name: 'Rusty Sword',
+    slot: 'mainHand',
+    weapon: 'sword',
+    level: 1,
+    damage: [6, 10],
+  },
   hand_axe: {
     name: 'Hand Axe',
     slot: 'mainHand',
+    weapon: 'axe',
     level: 2,
     damage: [5, 12],
     implicit: { critChance: 3 },
   },
-  iron_sword: { name: 'Iron Sword', slot: 'mainHand', level: 5, damage: [10, 15] },
-  steel_sword: { name: 'Steel Sword', slot: 'mainHand', level: 10, damage: [15, 22] },
+  iron_sword: { name: 'Iron Sword', slot: 'mainHand', weapon: 'sword', level: 5, damage: [10, 15] },
+  steel_sword: {
+    name: 'Steel Sword',
+    slot: 'mainHand',
+    weapon: 'sword',
+    level: 10,
+    damage: [15, 22],
+  },
+  // Bows are two-handed (no off-hand); wands cast, daggers crit.
+  short_bow: { name: 'Short Bow', slot: 'mainHand', weapon: 'bow', level: 1, damage: [6, 10] },
+  hunting_bow: { name: 'Hunting Bow', slot: 'mainHand', weapon: 'bow', level: 5, damage: [11, 16] },
+  longbow: { name: 'Longbow', slot: 'mainHand', weapon: 'bow', level: 10, damage: [16, 24] },
+  apprentice_wand: {
+    name: 'Apprentice Wand',
+    slot: 'mainHand',
+    weapon: 'wand',
+    level: 1,
+    damage: [5, 9],
+    implicit: { cdr: 2 },
+  },
+  oak_wand: {
+    name: 'Oak Wand',
+    slot: 'mainHand',
+    weapon: 'wand',
+    level: 5,
+    damage: [9, 14],
+    implicit: { cdr: 3 },
+  },
+  crystal_wand: {
+    name: 'Crystal Wand',
+    slot: 'mainHand',
+    weapon: 'wand',
+    level: 10,
+    damage: [14, 21],
+    implicit: { cdr: 4 },
+  },
+  rusty_dagger: {
+    name: 'Rusty Dagger',
+    slot: 'mainHand',
+    weapon: 'dagger',
+    level: 1,
+    damage: [4, 8],
+    implicit: { critChance: 3 },
+  },
+  stiletto: {
+    name: 'Stiletto',
+    slot: 'mainHand',
+    weapon: 'dagger',
+    level: 5,
+    damage: [8, 13],
+    implicit: { critChance: 4 },
+  },
+  kris: {
+    name: 'Kris',
+    slot: 'mainHand',
+    weapon: 'dagger',
+    level: 10,
+    damage: [12, 19],
+    implicit: { critChance: 5 },
+  },
   wooden_shield: { name: 'Wooden Shield', slot: 'offHand', level: 1, implicit: { armor: 8 } },
   iron_shield: { name: 'Iron Shield', slot: 'offHand', level: 6, implicit: { armor: 16 } },
   leather_cap: { name: 'Leather Cap', slot: 'head', level: 1, implicit: { armor: 4 } },

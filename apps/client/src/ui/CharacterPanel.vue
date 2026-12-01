@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-  ATTR_INFO,
-  ATTRS,
-  MAX_SKILL_RANK,
-  PLAYER_SKILLS,
-  SKILL_RANK_DMG,
-  mitigation,
-  xpToNext,
-} from '@ithyra/shared'
+import { attrInfo, ATTRS, CLASSES, mitigation, SKILL_NAMES, xpToNext } from '@ithyra/shared'
 import { gameApi, useGameStore } from '../stores/game'
 import { iconUrl } from './icons'
 
@@ -22,12 +14,8 @@ const NAMES = {
   int: 'Intelligence',
   spi: 'Spirit',
 }
-const SKILL_NAMES = {
-  slash: 'Slash',
-  bash: 'Shield Bash',
-  whirlwind: 'Whirlwind',
-  slam: 'Ground Slam',
-}
+const cls = computed(() => CLASSES[c.value.cls])
+const KEYS = ['LMB', 'RMB', 'Q', 'E']
 const pct = (v: number) => `${Math.round(v * 1000) / 10}%`
 const rows = computed(() => [
   ['Damage', `${s.value.damage[0]}–${s.value.damage[1]}`],
@@ -48,7 +36,7 @@ const rows = computed(() => [
   <aside class="panel px-panel" aria-label="Character">
     <header>
       <div class="px-title">
-        <span>Warden{{ c.title ? ` ${c.title}` : '' }}</span>
+        <span>{{ cls.name }}{{ c.title ? ` ${c.title}` : '' }}</span>
       </div>
       <button
         class="px-btn close"
@@ -77,28 +65,22 @@ const rows = computed(() => [
         @click="gameApi().spendAttr(a)"
       />
       <span v-else />
-      <small>{{ ATTR_INFO[a] }}</small>
+      <small>{{ attrInfo(c.cls, a) }}</small>
     </div>
 
     <div class="px-divider" />
     <h3>
       Skills <span v-if="c.skillPoints" class="pts">+{{ c.skillPoints }}</span>
     </h3>
-    <div v-for="k in PLAYER_SKILLS" :key="k" class="skill">
-      <img :src="iconUrl(`skill_${k}`)" alt="" />
-      <div>
-        <div>{{ SKILL_NAMES[k] }}</div>
-        <div class="pips" :aria-label="`Rank ${c.skillRanks[k] ?? 0} of ${MAX_SKILL_RANK}`">
-          <i v-for="n in MAX_SKILL_RANK" :key="n" :class="{ on: n <= (c.skillRanks[k] ?? 0) }" />
-          <small>+{{ Math.round(SKILL_RANK_DMG * 100) }}% dmg/rank</small>
-        </div>
+    <div class="skills">
+      <div v-for="(k, i) in cls.skills" :key="k" class="skill" :title="SKILL_NAMES[k]">
+        <img :src="iconUrl(`skill_${k}`)" :alt="SKILL_NAMES[k]" />
+        <small>{{ KEYS[i] }}</small>
       </div>
-      <button
-        v-if="c.skillPoints && (c.skillRanks[k] ?? 0) < MAX_SKILL_RANK"
-        class="px-btn plus"
-        :aria-label="`Rank up ${SKILL_NAMES[k]}`"
-        @click="gameApi().rankSkill(k)"
-      />
+    </div>
+    <div class="actions">
+      <button class="px-button" @click="store.talents = true">Talents (T)</button>
+      <button class="px-button" @click="store.classSelect = true">New character</button>
     </div>
 
     <div class="px-divider" />
@@ -148,39 +130,29 @@ h3 {
   align-items: center;
   min-height: 24px;
 }
-.row small,
-.pips small {
+.row small {
   color: var(--ink-dim);
   font-size: 12px;
 }
+.skills {
+  display: flex;
+  gap: 8px;
+}
 .skill {
   display: grid;
-  grid-template-columns: 32px 1fr 26px;
-  gap: 8px;
-  align-items: center;
-  margin: 2px 0;
+  justify-items: center;
+  font-size: 11px;
+  color: var(--ink-dim);
 }
 .skill img {
   width: 32px;
   height: 32px;
   image-rendering: pixelated;
 }
-.pips {
+.actions {
   display: flex;
-  align-items: center;
-  gap: 3px;
-}
-.pips i {
-  width: 8px;
-  height: 8px;
-  background: #120c18;
-  border: 2px solid #7a4e10;
-}
-.pips i.on {
-  background: #ffe08a;
-}
-.pips small {
-  margin-left: 6px;
+  gap: 6px;
+  margin-top: 6px;
 }
 .stats {
   columns: 2;

@@ -1,4 +1,4 @@
-import { BASES, type Rarity } from '../data/items'
+import { BASES, type Rarity, type WeaponKind } from '../data/items'
 import { generateItem, type Item } from '../items/items'
 import { createRng } from '../rng/rng'
 import { addToBag, type Character } from '../character/character'
@@ -34,7 +34,7 @@ export const upgradeCost = (it: Item) => {
 }
 
 /** Vendor stock for a day: fresh every dawn, scaled to the buyer's level. */
-export function vendorStock(day: string, level: number): Item[] {
+export function vendorStock(day: string, level: number, weapons?: readonly WeaponKind[]): Item[] {
   const rng = createRng(`stock:${day}`)
   const rarities: Rarity[] = [
     'common',
@@ -47,7 +47,7 @@ export function vendorStock(day: string, level: number): Item[] {
     'rare',
   ]
   return rarities.map((rarity) =>
-    generateItem(rng, { ilvl: Math.max(1, level + rng.int(-1, 1)), rarity }),
+    generateItem(rng, { ilvl: Math.max(1, level + rng.int(-1, 1)), rarity, weapons }),
   )
 }
 

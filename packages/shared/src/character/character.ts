@@ -3,13 +3,15 @@ import {
   EQUIP_SLOTS,
   SETS,
   slotOf,
+  type BaseId,
   type EquipSlot,
   type Mods,
   type SetId,
   type StatKey,
 } from '../data/items'
-import type { SkillId } from '../data/skills'
+import type { SkillDef, SkillId } from '../data/skills'
 import { UNITS } from '../data/units'
+import { CLASSES, classMods, TALENTS, TIER_POINTS, talentDef, type ClassId } from '../data/classes'
 import { createRng } from '../rng/rng'
 import { generateItem, itemMods, type Item, type LootLuck } from '../items/items'
 import { acceptQuest, type QuestDef, type QuestState } from '../quests/quests'
@@ -24,35 +26,30 @@ import {
 
 export const ATTRS = ['str', 'dex', 'vit', 'int', 'spi'] as const
 export type Attr = (typeof ATTRS)[number]
-export const ATTR_INFO: Record<Attr, string> = {
-  str: '+1% damage',
+const ATTR_INFO: Record<Attr, string> = {
+  str: '',
   dex: '+0.2% crit chance',
   vit: '+6 health',
   int: '+0.5% cooldown reduction',
   spi: '+0.1 health/s regen',
 }
-export const PLAYER_SKILLS = [
-  'slash',
-  'bash',
-  'whirlwind',
-  'slam',
-] as const satisfies readonly SkillId[]
-export type PlayerSkill = (typeof PLAYER_SKILLS)[number]
+/** What a point in an attribute does for this class (the primary also gives +1% damage). */
+export const attrInfo = (cls: ClassId, a: Attr) =>
+  [CLASSES[cls].primary === a && '+1% damage', ATTR_INFO[a]].filter(Boolean).join(', ') || '—'
 
 export const BAG_SIZE = 40
 export const STASH_SIZE = 40
 export const MAX_LEVEL = 60
-export const MAX_SKILL_RANK = 5
-/** Per skill rank: damage bonus. */
-export const SKILL_RANK_DMG = 0.15
 
 export interface Character extends CraftingState {
+  cls: ClassId
   level: number
   xp: number
   attrPoints: number
   attrs: Record<Attr, number>
   skillPoints: number
-  skillRanks: Partial<Record<PlayerSkill, number>>
+  /** Talent ranks by node id (data/classes TALENTS). */
+  talents: Record<string, number>
   equipment: Partial<Record<EquipSlot, Item>>
   bag: (Item | null)[]
   gold: number
@@ -79,9 +76,12 @@ export type ItemLoc = { bag: number } | { equip: EquipSlot }
 
 export const xpToNext = (level: number) => Math.floor(100 * level ** 1.8 + 50 * level)
 
-export function createCharacter(seed: string | number = 'starter'): Character {
+export function createCharacter(
+  seed: string | number = 'starter',
+  cls: ClassId = 'warden',
+): Character {
   const rng = createRng(seed)
-  const starter = (base: 'rusty_sword' | 'tin_lantern'): Item => ({
+  const starter = (base: BaseId): Item => ({
     id: rng.int(0, 2 ** 30).toString(36),
     base,
     rarity: 'common',
@@ -90,13 +90,14 @@ export function createCharacter(seed: string | number = 'starter'): Character {
     affixes: [],
   })
   return {
+    cls,
     level: 1,
     xp: 0,
     attrPoints: 0,
     attrs: { str: 5, dex: 5, vit: 5, int: 5, spi: 5 },
     skillPoints: 0,
-    skillRanks: {},
-    equipment: { mainHand: starter('rusty_sword'), lantern: starter('tin_lantern') },
+    talents: {},
+    equipment: { mainHand: starter(CLASSES[cls].starter), lantern: starter('tin_lantern') },
     bag: Array<Item | null>(BAG_SIZE).fill(null),
     gold: 0,
     potions: 2,
@@ -136,11 +137,35 @@ export function spendAttr(c: Character, a: Attr): boolean {
   return true
 }
 
-export function rankSkill(c: Character, s: PlayerSkill): boolean {
-  if (c.skillPoints <= 0 || (c.skillRanks[s] ?? 0) >= MAX_SKILL_RANK) return false
+/** Points spent in one branch of the character's tree. */
+export const branchPoints = (c: Character, branch: number) =>
+  TALENTS.filter((t) => t.cls === c.cls && t.branch === branch).reduce(
+    (n, t) => n + (c.talents[t.id] ?? 0),
+    0,
+  )
+
+/** Why a talent can't take another point, or null if it can. */
+export function canLearnTalent(c: Character, id: string): string | null {
+  const t = talentDef(id)
+  if (!t || t.cls !== c.cls) return 'Not your class'
+  if ((c.talents[id] ?? 0) >= t.max) return 'Maxed'
+  if (branchPoints(c, t.branch) < t.tier * TIER_POINTS)
+    return `Needs ${t.tier * TIER_POINTS} points in ${CLASSES[c.cls].branches[t.branch]}`
+  if (c.skillPoints <= 0) return 'No skill points'
+  return null
+}
+
+export function learnTalent(c: Character, id: string): boolean {
+  if (canLearnTalent(c, id)) return false
   c.skillPoints--
-  c.skillRanks[s] = (c.skillRanks[s] ?? 0) + 1
+  c.talents[id] = (c.talents[id] ?? 0) + 1
   return true
+}
+
+/** Refunds every talent point. shortcut: free respec; charge gold once the economy is server-side. */
+export function resetTalents(c: Character) {
+  c.skillPoints += Object.values(c.talents).reduce((a, b) => a + b, 0)
+  c.talents = {}
 }
 
 export function addToBag(c: Character, item: Item): boolean {
@@ -156,8 +181,17 @@ function put(c: Character, l: ItemLoc, item: Item | null) {
   else if (item) c.equipment[l.equip] = item
   else delete c.equipment[l.equip]
 }
-const fits = (item: Item | null, l: ItemLoc) =>
-  !item || 'bag' in l || BASES[item.base].slot === slotOf(l.equip)
+/** Why this character can't wear an item (class weapons, two-handed bows), or null. */
+export function cantEquip(c: Character, item: Item): string | null {
+  const b = BASES[item.base] as { slot: string; weapon?: string }
+  const cls = CLASSES[c.cls]
+  if (b.weapon && !(cls.weapons as readonly string[]).includes(b.weapon))
+    return `${cls.name}s can't use ${b.weapon}s`
+  if (b.slot === 'offHand' && cls.twoHanded) return 'Bows need both hands'
+  return null
+}
+const fits = (c: Character, item: Item | null, l: ItemLoc) =>
+  !item || 'bag' in l || (BASES[item.base].slot === slotOf(l.equip) && !cantEquip(c, item))
 
 /** Moves/swaps an item between bag cells and equipment slots; refuses moves into the wrong slot. */
 export function moveItem(c: Character, from: ItemLoc, to: ItemLoc): boolean {
@@ -165,7 +199,7 @@ export function moveItem(c: Character, from: ItemLoc, to: ItemLoc): boolean {
   if ('bag' in to && (to.bag < 0 || to.bag >= BAG_SIZE)) return false
   const a = get(c, from)
   const b = get(c, to)
-  if (!a || !fits(a, to) || !fits(b, from)) return false
+  if (!a || !fits(c, a, to) || !fits(c, b, from)) return false
   put(c, to, a)
   put(c, from, b)
   return true
@@ -200,8 +234,11 @@ export function setBonuses(c: Character): { set: SetId; count: number; mods: Mod
   }))
 }
 
-/** Final combat stats from class base, level, attributes, gear, set bonuses and skill ranks. */
-export function computeStats(c: Character): CombatStats {
+/**
+ * Final combat stats from class base, level, attributes, gear, set bonuses and talents.
+ * `dark`: night outdoors or underground (Shade passive).
+ */
+export function computeStats(c: Character, opts: { dark?: boolean } = {}): CombatStats {
   const sum: Partial<Record<StatKey, number>> = {}
   const skill: CombatStats['skill'] = {}
   const add = (m: Mods) => {
@@ -220,21 +257,28 @@ export function computeStats(c: Character): CombatStats {
   for (const b of setBonuses(c)) b.mods.forEach(add)
   partyMods(c).forEach(add)
   buffMods(c).forEach(add) // the caller prunes expired buffs first
-  for (const id of PLAYER_SKILLS) {
-    const rank = c.skillRanks[id] ?? 0
-    if (rank) (skill[id] ??= { cd: 1, dmg: 1 }).dmg *= 1 + rank * SKILL_RANK_DMG
+  add(classMods(c.cls, !!opts.dark))
+  for (const [id, rank] of Object.entries(c.talents)) {
+    const t = talentDef(id)
+    if (!t || t.cls !== c.cls || !rank) continue
+    for (let r = 0; r < rank; r++) if (t.mods) add(t.mods)
+    if (t.rune) {
+      const cur = (skill[t.rune.skill] ??= { cd: 1, dmg: 1 })
+      cur.patch = { ...cur.patch, ...t.rune.patch } as Partial<SkillDef>
+    }
   }
 
   const v = (k: StatKey) => sum[k] ?? 0
   const attr = (a: Attr) => c.attrs[a] + v(a)
-  const base = UNITS.warden.stats
+  const cls = CLASSES[c.cls]
+  const base = UNITS[cls.unit].stats
   const weapon = c.equipment.mainHand
   const [wMin, wMax] =
     weapon && 'damage' in BASES[weapon.base]
       ? (BASES[weapon.base] as { damage: readonly [number, number] }).damage
       : [2, 4]
   const wk = 1 + 0.1 * (weapon?.upgrade ?? 0)
-  const dmgMult = (1 + (v('damagePct') + attr('str')) / 100) * (1 + 0.04 * (c.level - 1))
+  const dmgMult = (1 + (v('damagePct') + attr(cls.primary)) / 100) * (1 + 0.04 * (c.level - 1))
   return {
     ...combatStats(base),
     level: c.level,
@@ -247,7 +291,7 @@ export function computeStats(c: Character): CombatStats {
     ],
     armor: Math.round((base.armor + v('armor')) * (1 + v('armorPct') / 100)),
     critChance: Math.min(0.75, base.critChance + (0.2 * attr('dex') + v('critChance')) / 100),
-    critMult: base.critMult + v('critMult') / 100,
+    critMult: (base.critMult ?? 1.5) + v('critMult') / 100,
     speed: base.speed * (1 + v('moveSpeedPct') / 100),
     lifeSteal: v('lifeSteal') / 100,
     hpRegen: 0.1 * attr('spi') + v('hpRegen'),

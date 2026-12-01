@@ -6,6 +6,9 @@ import type { Dir, MoveState } from '@ithyra/shared'
 // body: placeholder silhouette size inside the frame.
 export const characters = {
   warden: { color: '#4fa3ff', body: [12, 20] },
+  ranger: { color: '#5fbf6a', body: [11, 20] },
+  arcanist: { color: '#a070e8', body: [11, 21] },
+  assassin: { color: '#4a4068', body: [10, 19] },
   npc: { color: '#d9a441', body: [12, 20] },
   // companions
   brann: { color: '#b06a3a', body: [14, 17] },

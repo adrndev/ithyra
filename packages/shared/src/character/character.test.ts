@@ -7,7 +7,9 @@ import {
   equipFromBag,
   gainXp,
   moveItem,
-  rankSkill,
+  learnTalent,
+  canLearnTalent,
+  cantEquip,
   spendAttr,
   unequip,
   xpToNext,
@@ -30,8 +32,8 @@ describe('character', () => {
     expect(c).toMatchObject({ level: 3, xp: 5, attrPoints: 10, skillPoints: 2 })
     expect(spendAttr(c, 'vit')).toBe(true)
     expect(c.attrs.vit).toBe(6)
-    expect(rankSkill(c, 'slash')).toBe(true)
-    expect(c.skillRanks.slash).toBe(1)
+    expect(learnTalent(c, 'edge')).toBe(true)
+    expect(c.talents.edge).toBe(1)
   })
 
   it('equips into the right slot only, swaps, and fills the second ring slot', () => {
@@ -92,10 +94,41 @@ describe('character', () => {
       set: { id: 'ashen', piece: 'ashen_grips' },
     })
     expect(computeStats(c).skill.slam).toEqual({ cd: 0.6, dmg: 1.5 })
+  })
+})
 
-    c.skillPoints = 2
-    rankSkill(c, 'slam')
-    rankSkill(c, 'slam')
-    expect(computeStats(c).skill.slam!.dmg).toBeCloseTo(1.5 * 1.3)
+describe('classes and talents', () => {
+  it('opens tiers after 2 points per tier in the branch; runes rewrite the skill', () => {
+    const c = createCharacter('t', 'arcanist')
+    c.skillPoints = 10
+    expect(canLearnTalent(c, 'fuel')).toMatch(/Needs 2 points/)
+    expect(canLearnTalent(c, 'edge')).toBe('Not your class')
+    learnTalent(c, 'ember')
+    learnTalent(c, 'ember')
+    expect(learnTalent(c, 'fuel')).toBe(true)
+    expect(computeStats(c).skill.fireball!.dmg).toBeCloseTo(1.12)
+    learnTalent(c, 'fuel')
+    learnTalent(c, 'cinders')
+    learnTalent(c, 'cinders')
+    expect(learnTalent(c, 'twin_flame')).toBe(true)
+    expect(computeStats(c).skill.fireball!.patch).toEqual({ count: 2, spread: 14 })
+    expect(c.skillPoints).toBe(3)
+  })
+
+  it('starts with the class weapon and refuses other classes’ weapons', () => {
+    const r = createCharacter('r', 'ranger')
+    expect(r.equipment.mainHand?.base).toBe('short_bow')
+    expect(cantEquip(r, item({ base: 'iron_sword' }))).toMatch(/can't use swords/)
+    expect(cantEquip(r, item({ base: 'wooden_shield' }))).toMatch(/both hands/)
+    addToBag(r, item({ base: 'iron_sword' }))
+    expect(equipFromBag(r, 0)).toBe(false)
+  })
+
+  it('Shades hit harder in the dark; the primary attribute drives damage', () => {
+    const s = createCharacter('s', 'shade')
+    const day = computeStats(s).damage[1]
+    expect(computeStats(s, { dark: true }).damage[1]).toBeGreaterThan(day)
+    s.attrs.dex += 50
+    expect(computeStats(s).damage[1]).toBeGreaterThan(day)
   })
 })

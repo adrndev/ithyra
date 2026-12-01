@@ -1,3 +1,4 @@
+import type { WeaponKind } from '../data/items'
 import { createRng, type Rng } from '../rng/rng'
 import { SKILLS, type SkillDef, type SkillId } from '../data/skills'
 import { UNITS, type UnitDef, type UnitKind } from '../data/units'
@@ -168,6 +169,8 @@ export interface SimWorld {
   luck: LootLuck
   /** Set by the client from the world clock and weather. */
   conditions: WorldConditions
+  /** The player's class weapons, for class-smart drops (set by the client). */
+  weapons?: readonly WeaponKind[]
   /** Weather/night damage multipliers per element (world/weather.ts elementMods). */
   elementMult: Partial<Record<Element, number>>
 }
@@ -314,8 +317,10 @@ function tryCast(w: SimWorld, u: Unit, id: SkillId, tx: number, ty: number): boo
   const len = Math.hypot(dx, dy)
   if (len < 0.001) [dx, dy] = DIR_VEC[u.m.facing]
   else [dx, dy] = [dx / len, dy / len]
-  u.action = { skill: SKILLS[id], t: 0, dx, dy, fired: false, hit: [] }
-  u.cooldowns[id] = SKILLS[id].cooldown * (1 - u.stats.cdr) * (u.stats.skill[id]?.cd ?? 1)
+  const patch = u.stats.skill[id]?.patch
+  const def = patch ? { ...SKILLS[id], ...patch } : SKILLS[id] // talent runes rewrite the skill
+  u.action = { skill: def, t: 0, dx, dy, fired: false, hit: [] }
+  u.cooldowns[id] = def.cooldown * (1 - u.stats.cdr) * (u.stats.skill[id]?.cd ?? 1)
   u.m.facing = dirOf(dx, dy)
   w.events.push({ type: 'windup', unit: u.id, skill: id })
   return true
@@ -731,7 +736,7 @@ export function stepWorld(w: SimWorld, input: PlayerInput, dt: number) {
         : u.def.loot
       const mf = ps.magicFind + (u.elite ? 100 : 0)
       // Scatter around the corpse so several drops don't stack into one pickup.
-      for (const loot of rollLoot(w.rng, def, u.stats.level, mf, ps.goldFind, w.luck))
+      for (const loot of rollLoot(w.rng, def, u.stats.level, mf, ps.goldFind, w.luck, w.weapons))
         dropLoot(w, u.m.x, u.m.y, loot, 4, 14)
     }
   }
@@ -826,6 +831,14 @@ export function openChest(w: SimWorld, id: number) {
     return
   }
   const ps = w.player.stats
-  for (const loot of rollLoot(w.rng, CHESTS[c.tier], ps.level, ps.magicFind, ps.goldFind, w.luck))
+  for (const loot of rollLoot(
+    w.rng,
+    CHESTS[c.tier],
+    ps.level,
+    ps.magicFind,
+    ps.goldFind,
+    w.luck,
+    w.weapons,
+  ))
     dropLoot(w, c.x, c.y + 4, loot, 14, 26)
 }

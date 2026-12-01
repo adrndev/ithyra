@@ -26,6 +26,9 @@ export const useGameStore = defineStore('game', {
     journal: false,
     party: false,
     codex: false,
+    talents: false,
+    /** Character creation (class picker). */
+    classSelect: false as boolean | 'first',
     toastKind: 'info' as 'info' | 'reward',
   }),
   actions: {

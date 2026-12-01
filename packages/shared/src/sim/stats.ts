@@ -1,5 +1,5 @@
 import type { Rng } from '../rng/rng'
-import type { SkillId } from '../data/skills'
+import type { SkillDef, SkillId } from '../data/skills'
 
 export interface Stats {
   level: number
@@ -25,7 +25,8 @@ export interface CombatStats extends Stats {
   magicFind: number
   goldFind: number
   lightRadius: number
-  skill: Partial<Record<SkillId, { cd: number; dmg: number }>>
+  /** Per-skill multipliers, and talent runes that rewrite the skill (`patch`). */
+  skill: Partial<Record<SkillId, { cd: number; dmg: number; patch?: Partial<SkillDef> }>>
   /** Damage multiplier against a unit kind (bestiary). */
   vs?: Partial<Record<string, number>>
 }

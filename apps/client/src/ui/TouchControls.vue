@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { CLASSES } from '@ithyra/shared'
 import { gameApi, useGameStore } from '../stores/game'
 import { useHudStore } from '../stores/hud'
 import { iconUrl } from './icons'
@@ -11,11 +12,9 @@ import { iconUrl } from './icons'
  */
 const hud = useHudStore()
 const store = useGameStore()
-const SKILLS = [
-  { id: 'bash', icon: 'skill_bash' },
-  { id: 'whirlwind', icon: 'skill_whirlwind' },
-  { id: 'slam', icon: 'skill_slam' },
-] as const
+/** The class's skills: slot 0 is the big attack button, 1-3 sit around it. */
+const skills = computed(() => CLASSES[store.char?.cls ?? 'warden'].skills)
+const SLOTS = ['s1', 's2', 's3'] as const
 /** Keep receiving this finger's moves/up even when it slides off the control. */
 function capture(el: Element, id: number) {
   try {
@@ -24,8 +23,7 @@ function capture(el: Element, id: number) {
     // synthetic events (tests) have no active pointer
   }
 }
-type Btn =
-  'slash' | 'bash' | 'whirlwind' | 'slam' | 'dodge' | 'interact' | 'potion' | 'tame' | 'auto'
+type Btn = 's0' | 's1' | 's2' | 's3' | 'dodge' | 'interact' | 'potion' | 'tame' | 'auto'
 const held = ref(new Set<Btn>())
 
 function press(a: Btn, down: boolean, e: PointerEvent) {
@@ -99,6 +97,8 @@ const panelOpen = computed(
     store.party ||
     store.journal ||
     store.codex ||
+    store.talents ||
+    store.classSelect ||
     !!store.talk ||
     !!store.screen,
 )
@@ -154,26 +154,26 @@ watch(panelOpen, (open) => {
     <div v-if="!panelOpen" class="pad">
       <button
         class="tb big"
-        :class="{ on: held.has('slash') }"
+        :class="{ on: held.has('s0') }"
         aria-label="Attack"
-        @pointerdown="press('slash', true, $event)"
-        @pointerup="press('slash', false, $event)"
-        @pointercancel="press('slash', false, $event)"
+        @pointerdown="press('s0', true, $event)"
+        @pointerup="press('s0', false, $event)"
+        @pointercancel="press('s0', false, $event)"
       >
-        <img :src="iconUrl('skill_slash')" alt="" />
+        <img :src="iconUrl(`skill_${skills[0]}`)" alt="" />
       </button>
       <button
-        v-for="(s, i) in SKILLS"
-        :key="s.id"
+        v-for="(slot, i) in SLOTS"
+        :key="slot"
         class="tb skill"
-        :class="[`s${i}`, { on: held.has(s.id), ready: cd(s.id) === 0 }]"
-        :aria-label="s.id"
-        @pointerdown="press(s.id, true, $event)"
-        @pointerup="press(s.id, false, $event)"
-        @pointercancel="press(s.id, false, $event)"
+        :class="[`s${i}`, { on: held.has(slot), ready: cd(skills[i + 1]!) === 0 }]"
+        :aria-label="skills[i + 1]"
+        @pointerdown="press(slot, true, $event)"
+        @pointerup="press(slot, false, $event)"
+        @pointercancel="press(slot, false, $event)"
       >
-        <img :src="iconUrl(s.icon)" alt="" />
-        <span class="cd" :style="{ height: `${cd(s.id) * 100}%` }" />
+        <img :src="iconUrl(`skill_${skills[i + 1]}`)" alt="" />
+        <span class="cd" :style="{ height: `${cd(skills[i + 1]!) * 100}%` }" />
       </button>
       <button
         class="tb dodge"

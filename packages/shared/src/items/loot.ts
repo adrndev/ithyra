@@ -1,5 +1,5 @@
 import type { Rng } from '../rng/rng'
-import { RARITIES, type Rarity } from '../data/items'
+import { RARITIES, type Rarity, type WeaponKind } from '../data/items'
 import { generateItem, type Item, type LootLuck } from './items'
 import type { CompanionId } from '../data/companions'
 
@@ -31,13 +31,14 @@ export function rollLoot(
   magicFind: number,
   goldFind: number,
   luck: LootLuck,
+  weapons?: readonly WeaponKind[],
 ): LootDrop[] {
   const out: LootDrop[] = []
   for (let n = 0; n < (def.items ?? 1); n++) {
     if (!rng.chance(def.item)) continue
-    let item = generateItem(rng, { ilvl: level, magicFind, luck })
+    let item = generateItem(rng, { ilvl: level, magicFind, luck, weapons })
     if (n === 0 && def.minRarity && RARITIES.indexOf(item.rarity) < RARITIES.indexOf(def.minRarity))
-      item = generateItem(rng, { ilvl: level, luck, rarity: def.minRarity })
+      item = generateItem(rng, { ilvl: level, luck, rarity: def.minRarity, weapons })
     out.push({ kind: 'item', item })
   }
   if (rng.chance(0.6)) {

@@ -14,6 +14,7 @@ import {
   type SetId,
   type Slot,
   type StatKey,
+  type WeaponKind,
 } from '../data/items'
 import { gemMods } from '../data/crafting'
 
@@ -123,6 +124,8 @@ export interface ItemOptions {
   luck?: LootLuck
   /** Force a rarity (chests, tests). */
   rarity?: Rarity
+  /** The finder's class weapons: 60% of drops skip weapons they can't use (class-smart loot). */
+  weapons?: readonly WeaponKind[]
 }
 
 export function generateItem(rng: Rng, opts: ItemOptions): Item {
@@ -170,7 +173,11 @@ export function generateItem(rng: Rng, opts: ItemOptions): Item {
     }
     rarity = 'rare'
   }
-  const bases = (Object.keys(BASES) as BaseId[]).filter((b) => BASES[b].level <= ilvl)
+  const smart = opts.weapons && rng.chance(0.6)
+  const bases = (Object.keys(BASES) as BaseId[]).filter((b) => {
+    const w = (BASES[b] as { weapon?: WeaponKind }).weapon
+    return BASES[b].level <= ilvl && (!smart || !w || opts.weapons!.includes(w))
+  })
   // Favor bases near the item level so better bases replace starter ones as you progress.
   const base = weightedPick(
     rng,

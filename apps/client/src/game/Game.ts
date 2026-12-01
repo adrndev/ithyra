@@ -107,7 +107,11 @@ import {
   gainXp,
   moveItem,
   pickUpDrops,
-  rankSkill,
+  learnTalent,
+  cantEquip,
+  resetTalents,
+  CLASSES,
+  type ClassId,
   RARITIES,
   RARITY,
   setPlayerStats,
@@ -134,7 +138,6 @@ import {
   type EquipSlot,
   type ItemLoc,
   type MapLight,
-  type PlayerSkill as SheetSkill,
   type Rarity,
   type SimEvent,
   type SimWorld,
@@ -157,8 +160,8 @@ import { iconCanvas } from '../ui/icons'
 TextureSource.defaultOptions.scaleMode = 'nearest'
 
 /** Player skills in priority order when several keys are held. */
-const PLAYER_SKILLS = ['slam', 'whirlwind', 'bash', 'slash'] as const satisfies readonly SkillId[]
-type PlayerSkill = (typeof PLAYER_SKILLS)[number]
+/** Skill slot actions, highest priority first when several are held (E, Q, RMB, LMB). */
+const SLOTS = ['s3', 's2', 's1', 's0'] as const
 const RESPAWN_DELAY = 3
 /** A skill tapped while busy (e.g. during another attack's recovery) is retried for this long. */
 const INPUT_BUFFER = 0.3
@@ -234,6 +237,9 @@ interface DropView {
 /** Companion drops and Rift Shards: teal sparkle. */
 const COMPANION_COLOR: [number, number, number] = [0.37, 0.94, 0.82]
 
+/** Linear-ish RGB 0..1 → 0xRRGGBB (sprite tints). */
+const rgbHex = ([r, g, b]: readonly number[]) =>
+  (Math.round(r! * 255) << 16) | (Math.round(g! * 255) << 8) | Math.round(b! * 255)
 const hexRgb = (hex: string) =>
   [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255) as [number, number, number]
 
@@ -441,7 +447,7 @@ export class Game {
   private beamTex!: Texture
   private potionCd = 0
   private fullMsgCd = 0
-  private buffered: { skill: PlayerSkill; t: number } | null = null
+  private buffered: { skill: SkillId; t: number } | null = null
   private deathTimer = 0
   private camX = NaN
   private camY = NaN
@@ -620,7 +626,7 @@ export class Game {
     this.sim = createWorld(
       map,
       seed,
-      { kind: 'warden', x: spawn.x, y: spawn.y },
+      { kind: CLASSES[this.char.cls].unit, x: spawn.x, y: spawn.y },
       enemies,
       this.char.luck,
       {
@@ -746,7 +752,10 @@ export class Game {
       this.char.bounties = { day, list: dailyBounties(day, this.char.level) }
     }
     if (this.stockDay !== day)
-      [this.stock, this.stockDay] = [vendorStock(day, this.char.level), day]
+      [this.stock, this.stockDay] = [
+        vendorStock(day, this.char.level, CLASSES[this.char.cls].weapons),
+        day,
+      ]
   }
 
   private updateNear() {
@@ -995,9 +1004,12 @@ export class Game {
       v.prevY = u.m.y
     }
     const i = this.input
-    for (const a of PLAYER_SKILLS) if (i.consume(a)) this.buffered = { skill: a, t: INPUT_BUFFER }
+    const slotSkill = (a: (typeof SLOTS)[number]) => this.skills[Number(a[1])]!
+    for (const a of SLOTS)
+      if (i.consume(a)) this.buffered = { skill: slotSkill(a), t: INPUT_BUFFER }
     if (this.buffered && (this.buffered.t -= SIM_DT) <= 0) this.buffered = null
-    const held = PLAYER_SKILLS.find((a) => i.isDown(a))
+    const heldSlot = SLOTS.find((a) => i.isDown(a))
+    const held = heldSlot ? slotSkill(heldSlot) : null
     const skill = this.buffered?.skill ?? held ?? null
     const [aimX, aimY] = this.input.touch ? this.autoAim() : this.mouseWorld()
     let input = {
@@ -1013,7 +1025,13 @@ export class Game {
     const manual = input.x || input.y || input.dodge || skill
     const auto = this.auto && !manual && this.levelId.kind === 'dungeon'
     if (auto) {
-      const r = autoplay(this.sim, this.autoState, this.autoExit(), PLAYER_SKILLS, SIM_DT)
+      const r = autoplay(
+        this.sim,
+        this.autoState,
+        this.autoExit(),
+        [...this.skills].reverse(),
+        SIM_DT,
+      )
       input = r.input
       this.autoDoing = r.doing
       if (r.potion) this.drinkPotion()
@@ -1126,8 +1144,18 @@ export class Game {
     this.emitCharacter()
   }
 
+  /** The class's four skills in hotbar order (LMB, RMB, Q, E). */
+  get skills(): readonly SkillId[] {
+    return CLASSES[this.char.cls].skills
+  }
+  /** Shade passive: night outdoors, or underground. */
+  private get dark() {
+    return !this.outdoors || isNight(this.timeOfDay)
+  }
+
   private applyStats() {
-    this.stats = computeStats(this.char)
+    this.stats = computeStats(this.char, { dark: this.dark })
+    this.sim.weapons = CLASSES[this.char.cls].weapons
     if (this.levelId.kind === 'overworld') {
       this.stats.magicFind += this.weather.params.mf + (isNight(this.timeOfDay) ? NIGHT_MF : 0)
       this.stats.goldFind += this.weather.params.gf
@@ -1703,9 +1731,15 @@ export class Game {
   // --- API for the UI (inventory / character panels) ---
   moveItem(from: ItemLoc, to: ItemLoc) {
     if (moveItem(this.char, from, to)) this.applyStats()
+    else this.whyNotEquip('bag' in from ? (this.char.bag[from.bag] ?? null) : null)
   }
   equipFromBag(i: number) {
     if (equipFromBag(this.char, i)) this.applyStats()
+    else this.whyNotEquip(this.char.bag[i] ?? null)
+  }
+  private whyNotEquip(item: Item | null) {
+    const why = item && cantEquip(this.char, item)
+    if (why) this.onToast(why)
   }
   unequip(slot: EquipSlot) {
     if (unequip(this.char, slot)) this.applyStats()
@@ -1718,14 +1752,27 @@ export class Game {
   spendAttr(a: Attr) {
     if (spendAttr(this.char, a)) this.applyStats()
   }
-  rankSkill(s: SheetSkill) {
-    if (rankSkill(this.char, s)) this.applyStats()
+  learnTalent(id: string) {
+    if (learnTalent(this.char, id)) this.applyStats()
+  }
+  resetTalents() {
+    resetTalents(this.char)
+    this.applyStats()
+  }
+  /**
+   * Starts over as another class (character creation). shortcut: replaces the one local
+   * character; real character slots come with accounts (Phase 5).
+   */
+  async newCharacter(cls: ClassId) {
+    this.char = createCharacter(Math.random().toString(36).slice(2), cls)
+    await this.enterLevel({ kind: 'overworld' })
+    this.emitCharacter()
   }
   /** Stats as they would be with bag item `i` equipped (for tooltip comparison). */
   previewEquip(i: number): CombatStats {
     const copy = structuredClone(this.char)
     equipFromBag(copy, i)
-    return computeStats(copy)
+    return computeStats(copy, { dark: this.dark })
   }
   setLootFilter(r: Rarity) {
     this.lootFilter = r
@@ -1795,13 +1842,14 @@ export class Game {
           fx.sparks(e.x, e.y, [1, 0.95, 0.8], 16, 120)
         }
         if (s.kind === 'slam') {
-          fx.ring(e.x, e.y + BODY, 8, s.range, [0.9, 0.65, 0.35], 0.3)
-          fx.sparks(e.x, e.y + BODY, [0.75, 0.6, 0.45], 30, 110, 160, 0.5)
-          fx.flash(e.x, e.y + BODY, s.light!, 90, 0.9, 0.3)
+          const tint = s.light ?? [0.9, 0.65, 0.35] // Frost Nova rings icy, slams earthy
+          fx.ring(e.x, e.y + BODY, 8, s.range, tint, 0.3)
+          fx.sparks(e.x, e.y + BODY, s.light ?? [0.75, 0.6, 0.45], 30, 110, 160, 0.5)
+          fx.flash(e.x, e.y + BODY, tint, 90, 0.9, 0.3)
           fx.shake(0.7)
         }
         if (s.kind === 'dash') fx.sparks(e.x, e.y + BODY, [0.7, 0.6, 0.5], 10, 50, 80)
-        if (s.kind === 'projectile') fx.flash(e.x, e.y, s.light!, 30, 0.8, 0.15)
+        if (s.kind === 'projectile' && s.light) fx.flash(e.x, e.y, s.light, 30, 0.8, 0.15)
         break
       }
       case 'drop': {
@@ -1901,15 +1949,18 @@ export class Game {
       intensity: this.sim.player.dead ? 0 : 0.5,
       radius: 70 + this.stats.lightRadius,
     })
-    const projLights = this.sim.projectiles.map((pr) => ({
-      x: pr.x,
-      y: pr.y,
-      radius: 48,
-      color: pr.skill.light ?? ([1, 1, 1] as [number, number, number]),
-      intensity: 1,
-      flicker: true,
-      haze: 1,
-    }))
+    // Spells and flares light the way; arrows and knives don't.
+    const projLights = this.sim.projectiles
+      .filter((pr) => pr.skill.light)
+      .map((pr) => ({
+        x: pr.x,
+        y: pr.y,
+        radius: 48,
+        color: pr.skill.light!,
+        intensity: 1 / Math.sqrt(pr.skill.count ?? 1), // volleys would stack into a white-out
+        flicker: true,
+        haze: 1,
+      }))
     const ix = Math.floor(this.camX)
     const iy = Math.floor(this.camY)
     this.renderMask()
@@ -2000,14 +2051,24 @@ export class Game {
       let s = this.projectiles.get(pr.id)
       if (!s) {
         s = new Sprite(Texture.WHITE)
-        s.setSize(3, 3)
         s.anchor.set(0.5)
-        s.tint = 0xffd080
+        const look = pr.skill.look ?? 'bolt'
+        if (look === 'bolt') {
+          s.setSize(3, 3)
+          s.tint = pr.skill.light ? rgbHex(pr.skill.light) : 0xffd080
+        } else {
+          // Thin streak along the flight direction, snapped to 8 directions (no smooth rotation).
+          const len = look === 'arrow' ? 5 : 3
+          const a = Math.round(Math.atan2(pr.vy, pr.vx) / (Math.PI / 4)) * (Math.PI / 4)
+          s.setSize(len, 1)
+          s.rotation = a
+          s.tint = look === 'arrow' ? (pr.skill.light ? 0xffb060 : 0xe8dcc0) : 0xc8d0e0
+        }
         this.fx.layer.addChild(s)
         this.projectiles.set(pr.id, s)
       }
       s.position.set(Math.round(pr.x), Math.round(pr.y))
-      if (Math.random() < dt * 40)
+      if (pr.skill.light && Math.random() < dt * 40)
         this.fx.mote(pr.x, pr.y, pr.skill.light ?? [1, 1, 1], -pr.vx * 0.1, -pr.vy * 0.1, 0.3)
     }
     for (const [id, s] of this.projectiles)
@@ -2458,7 +2519,7 @@ export class Game {
         }
       })(),
       cooldowns: Object.fromEntries(
-        PLAYER_SKILLS.map((id) => {
+        this.skills.map((id) => {
           const full = SKILLS[id].cooldown * (1 - pu.stats.cdr) * (pu.stats.skill[id]?.cd ?? 1)
           return [id, Math.max(0, (pu.cooldowns[id] ?? 0) / full)]
         }),

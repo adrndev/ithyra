@@ -33,6 +33,33 @@ export const UNITS = {
     hitbox: { w: 10, h: 6 },
     xp: 0,
   },
+  ranger: {
+    stats: { ...base, maxHp: 100, damage: [8, 12], armor: 6, critChance: 0.1, speed: 95 },
+    radius: 6,
+    hitbox: { w: 10, h: 6 },
+    xp: 0,
+  },
+  arcanist: {
+    stats: { ...base, maxHp: 90, damage: [8, 12], armor: 4, critChance: 0.08, speed: 88 },
+    radius: 6,
+    hitbox: { w: 10, h: 6 },
+    xp: 0,
+  },
+  // Shade class (the night monster below is also called shade).
+  assassin: {
+    stats: {
+      ...base,
+      maxHp: 100,
+      damage: [8, 12],
+      armor: 6,
+      critChance: 0.15,
+      critMult: 1.75,
+      speed: 100,
+    },
+    radius: 6,
+    hitbox: { w: 10, h: 6 },
+    xp: 0,
+  },
   slime: {
     stats: { ...base, maxHp: 32, damage: [4, 6], armor: 2, speed: 52 },
     radius: 7,
