@@ -43,6 +43,23 @@ interface Drop {
   vz: number
 }
 
+interface DripSource {
+  x: number
+  /** Tip (screen y of the stalactite's point) and the floor it drips onto. */
+  tipY: number
+  groundY: number
+  timer: number
+}
+interface Drip {
+  s: Sprite
+  x: number
+  y: number
+  z: number
+  vz: number
+  /** Seconds left swelling at the tip before it lets go. */
+  hang: number
+}
+
 /** Target particle counts at full intensity. */
 const MAX: Record<Kind, number> = { rain: 320, snow: 220, ash: 160, veil: 70 }
 const FIREFLIES = 14
@@ -63,6 +80,12 @@ export class WeatherFx {
   private flies: Firefly[] = []
   private drops: Drop[] = []
   private rippleTimer = 1
+  private dripSources: DripSource[] = []
+  private dripping: Drip[] = []
+  private ceiling = false
+  private ceilingTimer = 0
+  /** A drop landed (sound): position and whether it hit water. */
+  onDrip: (x: number, y: number, water: boolean) => void = () => {}
   /** Fish rings for the lighting pass (lighting.frag draws them). */
   ripples: Ripple[] = []
   /** Lights the fireflies give off this frame. */
@@ -158,6 +181,8 @@ export class WeatherFx {
       return true
     })
 
+    this.updateDrips(dt, camX, camY, isWater, isOpen)
+
     // Fireflies drift over open ground at night, blinking with a tiny light each; more of them
     // hover low over ponds and lakes, where their light pools on the water.
     const calm = night * (1 - Math.min(1, w.rain + w.snow))
@@ -210,6 +235,88 @@ export class WeatherFx {
       return true
     })
     this.lights = this.flies.map((f) => f.light)
+  }
+
+  /** Stalactite tips for this level; `ceiling`: also drip from the unseen roof over open floor. */
+  setDrips(tips: { x: number; y: number }[], ceiling: boolean) {
+    this.dripSources = tips.map((t) => ({
+      x: Math.round(t.x),
+      tipY: t.y,
+      groundY: t.y + 8 + Math.floor(Math.random() * 5),
+      timer: Math.random() * 5,
+    }))
+    this.ceiling = ceiling
+  }
+
+  private updateDrips(
+    dt: number,
+    camX: number,
+    camY: number,
+    isWater: (x: number, y: number) => boolean,
+    isOpen: (x: number, y: number) => boolean,
+  ) {
+    const rnd = (a: number, b: number) => a + Math.random() * (b - a)
+    const inView = (x: number, y: number) =>
+      x > camX - 16 && x < camX + VIEW.w + 16 && y > camY - 16 && y < camY + VIEW.h + 40
+    for (const src of this.dripSources) {
+      if ((src.timer -= dt) > 0 || !inView(src.x, src.tipY)) continue
+      src.timer = rnd(2.5, 7)
+      this.drip(src.x, src.groundY, src.groundY - src.tipY, rnd(0.5, 1.1))
+    }
+    // Drops from the dark roof: they appear mid-air (the ceiling is out of sight) and fall.
+    if (this.ceiling && (this.ceilingTimer -= dt) <= 0) {
+      this.ceilingTimer = rnd(0.35, 0.9)
+      const x = Math.round(rnd(camX, camX + VIEW.w))
+      const y = Math.round(rnd(camY + 20, camY + VIEW.h))
+      if (isOpen(x, y) || isWater(x, y)) this.drip(x, y, rnd(45, 80), 0)
+    }
+    this.dripping = this.dripping.filter((d) => {
+      if (d.hang > 0) {
+        // Swelling at the tip: a dim pixel that brightens before it falls.
+        d.hang -= dt
+        d.s.alpha = 0.35 + 0.5 * (1 - Math.min(1, d.hang))
+      } else {
+        d.vz -= 300 * dt
+        d.z += d.vz * dt
+        d.s.alpha = 0.9
+        d.s.height = d.vz < -90 ? 3 : 2 // streaks once it's fast
+      }
+      if (d.z <= 0) {
+        const water = isWater(d.x, d.y)
+        if (water && this.ripples.length < 8)
+          this.ripples.push({ x: d.x, y: d.y, age: 0.35, strength: 0.55 })
+        else this.splash(d.x, d.y, water)
+        // A couple of droplets bounce off the floor / surface.
+        for (let i = 0; i < 2; i++) {
+          const s = new Sprite(Texture.WHITE)
+          s.setSize(1, 1)
+          s.tint = 0xcfe6ff
+          this.layer.addChild(s)
+          this.drops.push({
+            s,
+            x: d.x,
+            y: d.y,
+            z: 1,
+            vx: (i ? 1 : -1) * rnd(8, 16),
+            vz: rnd(28, 45),
+          })
+        }
+        this.onDrip(d.x, d.y, water)
+        d.s.destroy()
+        return false
+      }
+      d.s.position.set(d.x, Math.round(d.y - d.z))
+      return true
+    })
+  }
+
+  private drip(x: number, y: number, z: number, hang: number) {
+    const s = new Sprite(Texture.WHITE)
+    s.setSize(1, 2)
+    s.anchor.set(0, 1)
+    s.tint = 0xcfe6ff
+    this.layer.addChild(s)
+    this.dripping.push({ s, x, y, z, vz: 0, hang })
   }
 
   private fly(x: number, y: number, water = false) {
@@ -294,6 +401,10 @@ export class WeatherFx {
     for (const s of this.splashes) s.s.destroy()
     for (const f of this.flies) f.s.destroy()
     for (const d of this.drops) d.s.destroy()
+    for (const d of this.dripping) d.s.destroy()
+    this.dripping = []
+    this.dripSources = []
+    this.ceiling = false
     this.drops = []
     this.ripples = []
     this.parts = []

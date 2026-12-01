@@ -44,6 +44,7 @@ export const characters = {
   golem: { color: '#7a7470', body: [18, 20] },
   weaver: { color: '#6a5a7a', body: [30, 20] },
   tidecaller: { color: '#3a6a9a', body: [22, 30] },
+  stalagmaw: { color: '#9aa8b4', body: [26, 26] },
 } as const satisfies Record<string, { color: string; body: readonly [number, number] }>
 
 export type CharKey = keyof typeof characters

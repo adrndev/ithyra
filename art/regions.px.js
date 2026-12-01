@@ -41,4 +41,22 @@ sprite('temple_entrance', { w: 32, h: 28 },
   rect(14, 0, 4, 4, 'u'), px(15, 1, 'z'), px(16, 1, 'z'))
 glow('z', { where: [12, 0, 8, 4], r: 2, strength: 0.4 })
 
-sheet('regions', ['portrait_maera', 'portrait_harbormaster', 'portrait_mirelle', 'portrait_kett', 'cave_entrance', 'temple_entrance'], { pad: 1 })
+// A stalactite: 3 wide at the root, a 1 px point, a wet white tip.
+const tooth = (x, y, len) => [
+  rect(x - 1, y, 3, Math.ceil(len / 2), 'e'), vline(x - 1, y, Math.ceil(len / 2), 'E'),
+  vline(x + 1, y, Math.ceil(len / 2), 'M'), vline(x, y, len, 'e'), px(x, y + len - 1, 'w'),
+]
+// Dripstone Grotto: a pale limestone mouth with stalactite teeth, wet glint and cyan crystals.
+sprite('grotto_entrance', { w: 32, h: 28 },
+  ellipse(16, 17, 15, 11, 'M'), ellipse(16, 16, 14, 10, 's'), ellipse(16, 15, 12, 7, 'e'),
+  ellipse(16, 20, 10, 8, 'k'), rect(6, 20, 20, 8, 'k'), hline(8, 12, 16, 'e'),
+  // stalactite teeth over the dark mouth
+  ...tooth(9, 12, 7), ...tooth(13, 12, 10), ...tooth(18, 12, 6), ...tooth(22, 12, 8),
+  // a falling drop and a puddle glint at the threshold
+  px(13, 25, 'U'), hline(11, 27, 6, 'u'), hline(12, 27, 3, 'U'),
+  // crystals at the feet of the arch
+  poly([3, 27, 4, 21, 6, 27], 'U'), poly([5, 27, 6, 23, 8, 27], 'w'), poly([26, 27, 28, 22, 29, 27], 'U'),
+  line(3, 8, 9, 5, 'M', 2), line(29, 9, 23, 5, 'M', 2), hline(1, 27, 2, 'm'), hline(29, 27, 2, 'm'))
+glow('Uw', { where: [0, 20, 32, 8], r: 2, strength: 0.35 })
+
+sheet('regions', ['portrait_maera', 'portrait_harbormaster', 'portrait_mirelle', 'portrait_kett', 'cave_entrance', 'temple_entrance', 'grotto_entrance'], { pad: 1 })

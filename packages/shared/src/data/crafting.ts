@@ -286,6 +286,8 @@ export const LORE: Record<string, string> = {
   crab: 'Saltshell crabs: armor first, appetite second, manners never.',
   drowned: 'Sailors the sea would not keep. They still remember their ships, if nothing else.',
   siren: 'Her song carries for miles over water. It is never a happy one.',
+  stalagmaw:
+    'Ten thousand years of dripping water, stacked into a jaw. The Veil taught it to bite.',
   tidecaller:
     'The bell-ringer of the Sunken Temple. Every toll pulls the tide, and the Veil, closer.',
 }

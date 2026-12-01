@@ -261,6 +261,22 @@ export const UNITS = {
       kit: { slam: 'tide_slam', fan: 'tide_fan', charge: 'charge', adds: 'drowned' },
     },
   },
+  stalagmaw: {
+    name: 'The Stalagmaw',
+    stats: { ...base, maxHp: 1000, damage: [13, 20], armor: 24, speed: 40 },
+    radius: 13,
+    hitbox: { w: 22, h: 10 },
+    xp: 360,
+    glow: [0.55, 0.85, 1],
+    loot: { item: 1, items: 3, minRarity: 'rare', gold: [70, 120], potion: 1, shards: [7, 13] },
+    ai: {
+      type: 'boss',
+      skill: 'dripstone_fan',
+      aggro: 220,
+      leash: 9999,
+      kit: { slam: 'cave_in', fan: 'dripstone_fan', charge: 'charge', adds: 'golem' },
+    },
+  },
 } satisfies Record<string, UnitDef>
 
 export const unitName = (kind: string) =>

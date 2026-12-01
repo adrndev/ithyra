@@ -129,6 +129,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Whisperwood + Saltglass Coast overworlds (`tools/gen-regions.ts`, `shared/data/regions.ts`), region travel via map-edge `travel` objects, per-region weather; dungeon biomes Hollowroot Caves + Sunken Temple (`shared/data/biomes.ts`: enemy pool, boss, shapes, pools, light, ambient)
 - [x] Monster families Fae (wolf, pixie, bramble), Drowned (crab, drowned, siren), Cavern (spider, spinner, golem); bosses Mother Weaver + the Tidecaller (generic boss `kit`); Act 2 (8 main + 4 side quests; visit / biome-depth / named-boss objectives); companions Mirelle & Kett; NPCs Maera, Harbormaster Ione
 - [x] 30 tier 2–3 item bases, 16 legendaries, sets Wildheart + Tideborn
+- [x] Dripstone Grotto (user request): procedural cavern biome (`shared/dungeon/cavern.ts`, `layout: 'cavern'`), entrance in Mossvale, stalagmites/stalactites, roof drips with splashes/ripples/plinks, damp floor, boss the Stalagmaw
 - Deferred: class resources (rage/focus/mana/energy — cooldowns only for now), skill tree pan/zoom UI, subclass at 30, region-specific fish/nodes, real region maps in Tiled, monster/boss sprites (placeholders), waypoints/fast travel menu, rift waves per region use the biome pool.
 - **DoD:** met for content — each class has a path Mossvale (1–10) → Whisperwood (10–20) → Saltglass (20–30) with quests leading on; balance of the 1→30 curve still to be playtested.
 

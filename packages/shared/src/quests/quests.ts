@@ -150,7 +150,7 @@ export function dailyBounties(day: string, level: number): QuestDef[] {
   const rng = createRng(`bounty:${day}`)
   // Bounties follow the player's level band: the region and dungeon they're working through.
   const band = level < 10 ? 'crypt' : level < 20 ? 'cave' : 'temple'
-  const kinds: Record<BiomeId, UnitKind[]> = {
+  const kinds: Record<typeof band, UnitKind[]> = {
     crypt: ['slime', 'pyromancer', 'boar'],
     cave: ['wolf', 'pixie', 'bramble', 'spider'],
     temple: ['crab', 'drowned', 'siren'],

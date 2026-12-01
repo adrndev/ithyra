@@ -188,7 +188,20 @@ const BIOME_TILES: Record<BiomeId, Parameters<typeof generateFloor>[0]['tiles']>
   crypt: { floor: [10, 11], wallFace: 12, wallTop: 13, water: 6, torch: 9, stairs: 14 },
   cave: { floor: [20, 21], wallFace: 22, wallTop: 23, water: 6, torch: 18, stairs: 14 },
   temple: { floor: [24, 25], wallFace: 26, wallTop: 27, water: 6, torch: 28, stairs: 14 },
+  grotto: {
+    floor: [29, 30],
+    wallFace: 31,
+    wallTop: 32,
+    water: 6,
+    torch: 33,
+    stairs: 14,
+    stalagmite: 34,
+    stalactites: [35, 36],
+  },
 }
+/** The dungeon's biome: the entrance's (a region can have several), else the region's. */
+const biomeOf = (id: { region: RegionId; biome?: BiomeId }): BiomeId =>
+  id.biome ?? REGIONS[id.region].biome
 const ELITE_COLOR: Record<EliteAffix, [number, number, number]> = {
   molten: [1, 0.45, 0.15],
   swift: [0.3, 0.9, 1],
@@ -216,7 +229,7 @@ const INTERACT_TALK = 22
 /** `from`: the region we walked in from (picks the arrival spawn). */
 type LevelId =
   | { kind: 'overworld'; region: RegionId; from?: RegionId }
-  | { kind: 'dungeon'; seed: string; depth: number; region: RegionId }
+  | { kind: 'dungeon'; seed: string; depth: number; region: RegionId; biome?: BiomeId }
 interface Prop {
   kind:
     'entrance' | 'portal' | 'chest' | 'opened' | 'board' | 'stash' | 'decor' | 'node' | 'station'
@@ -493,6 +506,10 @@ export class Game {
       preference: 'webgl',
     })
     await loadRaceSprites()
+    this.weatherFx.onDrip = (x, y, water) => {
+      const p = this.sim?.player.m
+      if (p) this.audio.drip(Math.max(0, 1 - Math.hypot(p.x - x, p.y - y) / 220), water)
+    }
     Object.assign(this.viewport.style, {
       position: 'relative',
       overflow: 'hidden',
@@ -597,9 +614,9 @@ export class Game {
             // Monsters match you, but never drop below the region's band.
             level: Math.max(REGIONS[id.region].levels[0], this.char.level) + id.depth - 1,
             boss: id.depth === BOSS_DEPTH,
-            biome: REGIONS[id.region].biome,
+            biome: biomeOf(id),
             tileset: { firstgid: 1, source: 'tilesets/placeholder.tsj' },
-            tiles: BIOME_TILES[REGIONS[id.region].biome],
+            tiles: BIOME_TILES[biomeOf(id)],
           })
         : null
     this.level = await loadMap(
@@ -680,11 +697,17 @@ export class Game {
         this.addProp('station', STATION_SPRITE[o.name]!, o.x, o.y).name = o.name
       if (o.type === 'stash') this.addProp('stash', 'stash', o.x, o.y)
       if (o.type === 'prop') this.addProp('decor', o.name, o.x, o.y)
-      if (o.type === 'dungeon') this.addProp('entrance', `${o.name}_entrance`, o.x, o.y) // crypt/cave/temple
+      if (o.type === 'dungeon')
+        this.addProp('entrance', `${o.name}_entrance`, o.x, o.y).name = o.name // a BiomeId
       if (o.type === 'exit' && o.name === 'portal') this.addProp('portal', 'portal', o.x, o.y)
     }
     for (const c of this.sim.chests)
       this.addProp('chest', `chest_${c.tier}`, c.x, c.y).chestId = c.id
+    // Dripping stalactites; cavern biomes also drip from the unseen ceiling over open floor.
+    this.weatherFx.setDrips(
+      map.objects.filter((o) => o.type === 'drip').map((o) => ({ x: o.x, y: o.y })),
+      id.kind === 'dungeon' && BIOMES[biomeOf(id)].layout === 'cavern',
+    )
     this.spawnFollowers()
     this.explored = new Uint8Array(map.width * map.height)
     this.minimap.width = map.width * 2
@@ -692,8 +715,7 @@ export class Game {
     this.minimap.style.display = id.kind === 'dungeon' ? '' : 'none'
     this.camX = this.camY = NaN
     this.levelId = id
-    if (id.kind === 'dungeon')
-      this.quest({ type: 'depth', depth: id.depth, biome: REGIONS[id.region].biome })
+    if (id.kind === 'dungeon') this.quest({ type: 'depth', depth: id.depth, biome: biomeOf(id) })
     else {
       this.quest({ type: 'visit', region: id.region })
       this.refreshDaily()
@@ -707,7 +729,7 @@ export class Game {
   get place() {
     const id = this.levelId
     if (id.kind === 'overworld') return REGIONS[id.region].name
-    const biome = BIOMES[REGIONS[id.region].biome]
+    const biome = BIOMES[biomeOf(id)]
     return `${biome.name} · ${id.depth === BOSS_DEPTH ? unitName(biome.boss) : `Floor ${id.depth}`}`
   }
 
@@ -740,6 +762,7 @@ export class Game {
           seed: Math.random().toString(36).slice(2, 8),
           depth: 1,
           region: id.region,
+          biome: prop.name && prop.name in BIOMES ? (prop.name as BiomeId) : undefined,
         })
         return
       }
@@ -1275,14 +1298,14 @@ export class Game {
   /** Grade, sun, clouds, fog and wetness for the lighting pass. */
   private worldLook(): WorldLook {
     const w = this.weather.params
-    if (!this.outdoors)
+    if (this.levelId.kind === 'dungeon')
       return {
         sun: { dx: 0, dy: 1, length: 0, strength: 0 },
         clouds: 0,
         wind: [0, 0],
         fog: 0,
         fogColor: [0.75, 0.78, 0.85],
-        wet: 0,
+        wet: BIOMES[biomeOf(this.levelId)].wet ?? 0, // damp caves: puddles mirror the lights
         rain: 0,
         tint: [1, 1, 1],
         flash: 0,
@@ -2047,9 +2070,7 @@ export class Game {
         ...[...this.dropViews.values()].flatMap((v) => (v.light ? [v.light] : [])),
         ...projLights,
       ],
-      this.levelId.kind === 'dungeon'
-        ? BIOMES[REGIONS[this.levelId.region].biome].ambient
-        : this.worldAmbient(),
+      this.levelId.kind === 'dungeon' ? BIOMES[biomeOf(this.levelId)].ambient : this.worldAmbient(),
     )
     this.debugGfx.visible = this.debug
     if (this.debug) this.drawDebug()

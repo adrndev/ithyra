@@ -411,6 +411,33 @@ export const SKILLS = skill({
     light: [0.45, 0.75, 1],
     element: 'frost',
   },
+  // The Stalagmaw (Dripstone Grotto): the ceiling comes down, stone shards rain sideways.
+  cave_in: {
+    kind: 'slam',
+    cooldown: 5.5,
+    windup: 1,
+    recovery: 0.6,
+    coef: 1.9,
+    range: 66,
+    knockback: 200,
+    moveMult: 0,
+    light: [0.6, 0.85, 1],
+    status: { kind: 'stun', time: 0.8, power: 0 },
+  },
+  dripstone_fan: {
+    kind: 'projectile',
+    cooldown: 3,
+    windup: 0.6,
+    recovery: 0.4,
+    coef: 0.8,
+    range: 175,
+    knockback: 50,
+    moveMult: 0,
+    projectileSpeed: 125,
+    count: 6,
+    spread: 80,
+    light: [0.55, 0.85, 1],
+  },
   // Enemies
   claw: {
     kind: 'melee',

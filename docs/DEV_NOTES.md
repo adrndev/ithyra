@@ -4,6 +4,14 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-12-04 — Session 26: Dripstone Grotto (procedural caves, user request)
+- **Biome `grotto`** (`layout: 'cavern'`, `wet: 0.7`): entrance object `dungeon`/`grotto` in Mossvale (tile 44,36). The dungeon `LevelId` now carries `biome` from the entrance name (`biomeOf(id)`, falls back to the region's), so a region can have several dungeons.
+- **`shared/dungeon/cavern.ts`:** whole-floor cellular automata (fill 0.40–0.62 biased by coarse value noise, 5× 4-5 rule incl. self, 2 widening passes), pockets ≥ 40 cells joined by a biased 3-wide random walk, crumbs filled; lakes from a second noise kept only if the cave stays one piece; lone stalagmites (all 8 neighbours open, so they never block); "rooms" = farthest-point samples with 2-tile clearance (population/start/exit/chests reuse the room code). Boss floors force a 30×20 ellipse arena. Test: 40 seeds, single connected cave, every object reachable.
+- **Organic walls:** in cavern floors the rock tile (`gtop`, terrain `rock`) goes in the *ground* layer, so the terrain bake rounds cave edges; faces stay tiles with a ragged transparent top (a jagged per-tile lip read as a picket fence → smooth wave).
+- **Stalactites:** an `above` layer `ceiling` with 2 stalactite tiles under 40% of faces; each emits a `drip` object at the main tip (`STALACTITE_TIPS`). `WeatherFx.setDrips`: drops swell at the tip, fall, splash (2 droplets) or ring the water (`ripples`); cavern floors also drip from the unseen roof over open floor. `Ambience.drip` plinks by distance.
+- New tiles appended to the placeholder tileset (gids 29–36: floors, face, rock, crystal light, stalagmite, 2 stalactites); the generator still reproduces the old tiles exactly. Boss **the Stalagmaw** (placeholder, kit `cave_in` stun slam + `dripstone_fan`, golem adds); enemies reuse slime/crab/golem/spider.
+- Known: wall tiles next to a light are lit as whole squares (existing per-tile wall lighting, more visible on blended rock).
+
 ## 2026-12-04 — Session 25: sunken water (user report: "looks shallow, same level as ground")
 - **lighting.frag:** the surface now sits `BANK` = 5 px below the ground. On the north shore (`up` < BANK, the water field's run to the north shore) the shader paints the bank's earth face: the ground color just above, pulled to wet brown, with strata rows, darker toward the waterline and a 1 px ground-overhang row on top. Land pixels right above water get a 1 px light lip.
 - Everything else measures from the waterline (`min(shore, up - BANK)`): depth bands, the stepped shadow the bank throws on the water (was a light turquoise rim + bright foam, the main "raised/shallow" cue), a thin broken lap line, and reflections mirrored about the bank top. Deep colors darker, depth ramp 2.5 tiles.

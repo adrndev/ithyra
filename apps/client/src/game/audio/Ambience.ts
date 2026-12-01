@@ -161,4 +161,22 @@ export class Ambience {
     src.start(t)
     src.stop(t + 3.6)
   }
+
+  /** A cave drip: a short sine "plink" sweeping up (water) or a dull tick (stone); `level` 0..1. */
+  drip(level: number, water: boolean) {
+    const ctx = this.ctx
+    if (!ctx || level < 0.02) return
+    const t = ctx.currentTime
+    const o = ctx.createOscillator()
+    const g = ctx.createGain()
+    const f = water ? 900 + Math.random() * 700 : 1800 + Math.random() * 900
+    o.frequency.setValueAtTime(f, t)
+    o.frequency.exponentialRampToValueAtTime(f * (water ? 2.2 : 0.7), t + (water ? 0.06 : 0.03))
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(0.05 * level, t + 0.004)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (water ? 0.18 : 0.06))
+    o.connect(g).connect(this.master)
+    o.start(t)
+    o.stop(t + 0.2)
+  }
 }

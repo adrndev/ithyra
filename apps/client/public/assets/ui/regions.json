@@ -119,6 +119,26 @@
     "w": 32,
     "h": 28
    }
+  },
+  "grotto_entrance": {
+   "frame": {
+    "x": 0,
+    "y": 66,
+    "w": 32,
+    "h": 28
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 28
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 28
+   }
   }
  },
  "meta": {
@@ -127,7 +147,7 @@
   "format": "RGBA8888",
   "size": {
    "w": 98,
-   "h": 65
+   "h": 94
   },
   "scale": "1"
  }

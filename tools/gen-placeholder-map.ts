@@ -37,8 +37,17 @@ const tiles = [
   'twall',
   'ttop',
   'brazier',
+  // Dripstone Grotto (cavern biome)
+  'gfloor',
+  'gfloor2',
+  'gwall',
+  'gtop',
+  'crystal',
+  'stalagmite',
+  'stalactite',
+  'stalactite2',
 ] as const
-const collides = new Set(['wall', 'water', 'rock', 'cwall', 'ctop', 'tree', 'vwall', 'vtop', 'twall', 'ttop'])
+const collides = new Set(['wall', 'water', 'rock', 'cwall', 'ctop', 'tree', 'vwall', 'vtop', 'twall', 'ttop', 'gwall', 'gtop', 'stalagmite'])
 const rng = createRng('placeholder')
 // Blended terrains (docs/MAPS.md): group, edge roughness, rim shade where it meets another terrain.
 const terrain: Partial<Record<(typeof tiles)[number], [string, number, number?]>> = {
@@ -57,6 +66,9 @@ const terrain: Partial<Record<(typeof tiles)[number], [string, number, number?]>
   vfloor2: ['cave', 0.3],
   tfloor: ['temple', 0.08],
   tfloor2: ['temple', 0.08],
+  gfloor: ['grotto', 0.3],
+  gfloor2: ['grotto', 0.3],
+  gtop: ['rock', 0.4], // cavern rock sits in the ground layer, so cave edges come out rounded
 }
 
 // --- tileset image ---
@@ -96,6 +108,33 @@ const base: Record<(typeof tiles)[number], number[]> = {
   twall: [92, 132, 128],
   ttop: [20, 34, 38],
   brazier: [0, 0, 0],
+  gfloor: [86, 94, 104],
+  gfloor2: [80, 88, 98],
+  gwall: [142, 138, 128],
+  gtop: [20, 22, 28],
+  crystal: [0, 0, 0],
+  stalagmite: [0, 0, 0],
+  stalactite: [0, 0, 0],
+  stalactite2: [0, 0, 0],
+}
+/** Limestone cone (stalactite: hanging from y0 down to the tip; stalagmite: tip up). */
+const LIME = [196, 190, 174]
+function cone(ox: number, oy: number, cx: number, y0: number, tip: number, hw: number) {
+  const up = tip < y0
+  for (let y = Math.min(y0, tip); y <= Math.max(y0, tip); y++) {
+    const t = Math.abs(y - y0) / (Math.abs(tip - y0) + 1) // 0 at the base, →1 at the tip
+    const half = hw * (1 - t)
+    for (let x = 0; x < T; x++) {
+      const d = x + 0.5 - cx
+      if (Math.abs(d) > half + 0.3) continue
+      const edge = Math.abs(d) > half - 0.9
+      let c = shade(LIME, d < -half * 0.3 ? 1.12 : d > half * 0.35 ? 0.62 : 0.86)
+      if (edge) c = shade(LIME, 0.5)
+      if ((Math.abs(y - y0) % 4 === 2) && !edge) c = shade(c, 0.9) // growth rings
+      if (y === tip) c = up ? shade(LIME, 1.15) : [200, 228, 250] // wet tip catches the light
+      set(ox + x, oy + y, c)
+    }
+  }
 }
 tiles.forEach((name, i) => {
   const ox = (i % COLS) * T
@@ -136,6 +175,53 @@ tiles.forEach((name, i) => {
         c = x % 8 === 0 || y % 8 === (name === 'tfloor' ? 0 : 4) ? shade(base.tfloor, 0.7) : (x + y) % 9 === 0 ? shade(base.tfloor, 1.15) : c
       if (name === 'twall') c = y < 3 ? shade(base.twall, 1.3) : y % 5 === 4 || x % 8 === 0 ? shade(base.twall, 0.65) : y === 8 ? shade([200, 170, 90], 1) : c
       if (name === 'ttop') c = x === 0 || y === 0 ? shade(base.ttop, 1.6) : base.ttop
+      // Dripstone Grotto: wet limestone floor, flowstone wall face, crystals and dripstones
+      if (name === 'gfloor' || name === 'gfloor2') {
+        c = rng.chance(0.06) ? shade(base[name], 1.25) : rng.chance(0.05) ? shade(base[name], 0.75) : c
+        if (name === 'gfloor2' && (x === y + 3 || x === 15 - y) && y > 4 && y < 12) c = shade(base[name], 0.7)
+      }
+      if (name === 'gwall') {
+        // Flowstone: soft vertical runnels of varying length, darker and wetter toward the foot.
+        const tone = [1.1, 1, 0.84, 0.95, 1.14, 0.9, 0.8, 1.04, 1, 0.86, 1.12, 0.94, 0.82, 1.06, 0.98, 0.9][x]!
+        const runEnd = [9, 13, 6, 11, 14, 8, 12, 10, 7, 13, 9, 12, 6, 14, 10, 8][x]!
+        c = shade(c, y < runEnd ? tone : 0.92 - (y - runEnd) * 0.03)
+        if (y < 3) c = shade(base.gwall, 1.15)
+        else if (y > 13) c = shade(base.gwall, 0.5)
+        else if (y === runEnd) c = shade(base.gwall, 0.72)
+        // Ragged top: the rock above shows through, so a run of faces doesn't read as a box.
+        const lip = [1, 1, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1][x]!
+        if (y < lip) continue
+        if (y === lip) c = shade(base.gwall, 1.25)
+      }
+      if (name === 'gtop') c = shade(base.gtop, 0.95 + (((x * 5 + y * 3) % 7) / 7) * 0.12) // no seams: it's blended
+      if (['crystal', 'stalagmite', 'stalactite', 'stalactite2'].includes(name)) {
+        if (x !== 0 || y !== 0) continue // transparent tiles: drawn once per tile below
+        if (name === 'crystal') {
+          // three cyan crystal prisms growing out of the wall's foot
+          const prism = (cx: number, top: number, w: number) => {
+            for (let yy = top; yy <= 14; yy++)
+              for (let xx = cx - w; xx <= cx + w; xx++) {
+                if (yy - top < Math.abs(xx - cx)) continue // pointed top
+                set(ox + xx, oy + yy, xx < cx ? [150, 240, 255] : xx === cx ? [90, 200, 240] : [40, 120, 180])
+              }
+          }
+          prism(5, 7, 1)
+          prism(9, 4, 2)
+          prism(12, 9, 1)
+        } else if (name === 'stalagmite') {
+          for (let xx = 3; xx <= 12; xx++) set(ox + xx, oy + 15, [20, 22, 28], 110) // contact shadow
+          cone(ox, oy, 7.5, 14, 2, 5)
+        } else if (name === 'stalactite') {
+          cone(ox, oy, 3.5, 0, 6, 2.2)
+          cone(ox, oy, 8.5, 0, 14, 3.6)
+          cone(ox, oy, 13.5, 0, 8, 2.4)
+        } else {
+          cone(ox, oy, 4.5, 0, 11, 3.2)
+          cone(ox, oy, 10.5, 0, 7, 2.4)
+          cone(ox, oy, 14.5, 0, 4, 1.6)
+        }
+        continue
+      }
       if (name === 'mushroom' || name === 'brazier') {
         // transparent tiles: glowing mushroom cluster / a blue-flame brazier
         if (name === 'mushroom') {
@@ -238,6 +324,14 @@ writeFileSync(
               { name: 'light', type: 'color', value: '#ff9a70ff' },
               { name: 'light_radius', type: 'int', value: 60 },
               { name: 'light_intensity', type: 'float', value: 0.6 },
+            ]
+          : []),
+        ...(n === 'stalagmite' ? [{ name: 'shape', type: 'string', value: 'round' }] : []),
+        ...(n === 'crystal'
+          ? [
+              { name: 'light', type: 'color', value: '#ff60d0ff' },
+              { name: 'light_radius', type: 'int', value: 80 },
+              { name: 'light_intensity', type: 'float', value: 0.7 },
             ]
           : []),
         ...(n === 'brazier'

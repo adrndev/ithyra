@@ -1,10 +1,12 @@
 import { createRng, type Rng } from '../rng/rng'
 import { BIOMES, type BiomeDef, type BiomeId } from '../data/biomes'
 import type { TiledMap, TiledObject, TiledProperty, TiledTilesetRef } from '../world/tiled'
+import { carveCavern, FLOOR, STALAGMITE, WALL, WATER } from './cavern'
 
 /**
  * Procedural dungeon floor → Tiled JSON, so floors go through the same parser/renderer as authored maps.
  * Pipeline: rooms → shapes → corridors (MST + loops) → pools → validation → walls/torches → population.
+ * Cavern biomes swap the first steps for one cellular-automata cave (cavern.ts).
  */
 
 export interface DungeonTiles {
@@ -14,6 +16,9 @@ export interface DungeonTiles {
   water: number
   torch: number
   stairs: number
+  /** Cavern biomes: a solid floor column, and stalactites hanging over the floor below a wall face. */
+  stalagmite?: number
+  stalactites?: readonly number[]
 }
 
 export interface DungeonOptions {
@@ -43,9 +48,11 @@ export interface Room {
   cy: number
 }
 
-const WALL = 0
-const FLOOR = 1
-const WATER = 2
+/** Tip (x, y px inside the tile) of the main cone of each stalactite tile, in DungeonTiles order. */
+export const STALACTITE_TIPS: readonly [number, number][] = [
+  [8, 14],
+  [4, 11],
+]
 
 export const ELITE_AFFIXES = ['molten', 'swift', 'vampiric'] as const
 export type EliteAffix = (typeof ELITE_AFFIXES)[number]
@@ -205,11 +212,25 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
   const rng = createRng(seed)
   const g = new Uint8Array(W * H) // all WALL
   const biome = BIOMES[o.biome ?? 'crypt']
-  const rooms = placeRooms(rng, W, H, o.boss, biome)
-  for (const r of rooms) carveRoom(rng, g, W, r)
-  const edges = connect(rng, rooms)
-  for (const [a, b] of edges) carveCorridor(rng, g, W, rooms[a]!, rooms[b]!)
-  for (const r of rooms) g[r.cy * W + r.cx] = FLOOR // centers always walkable
+  const retry = (): FloorInfo => {
+    if (attempt >= 20) throw new Error(`Dungeon generation failed for seed ${o.seed}`)
+    return generateFloor(o, attempt + 1)
+  }
+  let rooms: Room[]
+  let edges: [number, number][]
+  if (biome.layout === 'cavern') {
+    const cave = carveCavern(rng, W, H, o.boss)
+    g.set(cave.g)
+    rooms = cave.rooms
+    if (rooms.length < 4) return retry()
+    edges = connect(rng, rooms) // no corridors: only dead-end detection for chests
+  } else {
+    rooms = placeRooms(rng, W, H, o.boss, biome)
+    for (const r of rooms) carveRoom(rng, g, W, r)
+    edges = connect(rng, rooms)
+    for (const [a, b] of edges) carveCorridor(rng, g, W, rooms[a]!, rooms[b]!)
+  }
+  for (const r of rooms) if (g[r.cy * W + r.cx] === WALL) g[r.cy * W + r.cx] = FLOOR // centers walkable
 
   // Start = the room farthest from the arena (boss) or a random room; exit = farthest walkable room from start.
   const startRoom = o.boss
@@ -258,10 +279,7 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
     if (!ok) for (const i of changed) g[i] = FLOOR
   }
   dist = floodDistances(g, W, H, startRoom.cx, startRoom.cy)
-  if (dist[exitRoom.cy * W + exitRoom.cx]! < 0) {
-    if (attempt >= 20) throw new Error(`Dungeon generation failed for seed ${o.seed}`)
-    return generateFloor(o, attempt + 1)
-  }
+  if (dist[exitRoom.cy * W + exitRoom.cx]! < 0) return retry()
 
   // --- tiles ---
   const t = o.tiles
@@ -269,22 +287,37 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
   const walls = new Array<number>(W * H).fill(0)
   const deco = new Array<number>(W * H).fill(0)
   const collision = new Array<number>(W * H).fill(0)
+  const ceiling = new Array<number>(W * H).fill(0)
+  const drips: { x: number; y: number }[] = []
+  const cavern = biome.layout === 'cavern'
   const floorAt = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < W && y < H && g[y * W + x] !== WALL
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const i = y * W + x
-      if (g[i] === FLOOR) ground[i] = rng.chance(0.15) ? rng.pick(t.floor) : t.floor[0]!
-      else if (g[i] === WATER) ground[i] = t.water
+      if (g[i] === FLOOR || g[i] === STALAGMITE) {
+        ground[i] = rng.chance(0.15) ? rng.pick(t.floor) : t.floor[0]!
+        if (g[i] === STALAGMITE) walls[i] = collision[i] = t.stalagmite ?? t.wallTop
+      } else if (g[i] === WATER) ground[i] = t.water
       else {
         collision[i] = t.wallTop
+        if (cavern) ground[i] = t.wallTop
         let near = false
         for (let dy = -1; dy <= 1; dy++)
           for (let dx = -1; dx <= 1; dx++) near ||= floorAt(x + dx, y + dy)
         if (floorAt(x, y + 1)) {
           walls[i] = t.wallFace // wall with floor below shows its face (top-down 3/4 view)
           if (rng.chance(biome.lights)) deco[i] = t.torch
-        } else if (near) walls[i] = t.wallTop
+          // Stalactites hang off the ceiling edge into the row below (drawn over walkers).
+          else if (t.stalactites && rng.chance(0.4)) {
+            const k = rng.int(0, t.stalactites.length - 1)
+            ceiling[i + W] = t.stalactites[k]!
+            const tip = STALACTITE_TIPS[k % STALACTITE_TIPS.length]!
+            drips.push({ x: x * 16 + tip[0], y: (y + 1) * 16 + tip[1] })
+          }
+        } else if (cavern)
+          ground[i] = t.wallTop // blended rock: rounded cave edges
+        else if (near) walls[i] = t.wallTop
       }
     }
   const cell = (x: number, y: number) => ({ x: (x + 0.5) * 16, y: (y + 1) * 16 - 1 })
@@ -314,6 +347,17 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
       properties,
     })
   obj('spawn', 'player', startRoom.cx, startRoom.cy)
+  // Drip sources at stalactite tips (client: falling drops, splashes, plinks).
+  for (const d of drips)
+    objects.push({
+      id: objects.length + 1,
+      name: '',
+      type: 'drip',
+      ...d,
+      width: 0,
+      height: 0,
+      properties: [],
+    })
   obj('exit', o.boss ? 'portal' : 'stairs', exitRoom.cx, exitRoom.cy)
 
   const floorCells = (r: Room) => {
@@ -376,6 +420,7 @@ export function generateFloor(o: DungeonOptions, attempt = 0): FloorInfo {
       layer(2, 'walls', walls),
       layer(3, 'deco', deco),
       layer(4, 'collision', collision, [prop('collision', true)]),
+      ...(drips.length ? [layer(5, 'ceiling', ceiling, [prop('above', true)])] : []),
       { type: 'objectgroup', name: 'objects', objects },
     ],
   }

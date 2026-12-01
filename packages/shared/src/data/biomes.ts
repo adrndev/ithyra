@@ -2,7 +2,7 @@ import type { RoomShape } from '../dungeon/generate'
 import type { UnitKind } from './units'
 
 /** Dungeon biomes (GDD §7): enemy pool, boss, room shapes, water and light palette. */
-export type BiomeId = 'crypt' | 'cave' | 'temple'
+export type BiomeId = 'crypt' | 'cave' | 'temple' | 'grotto'
 
 export interface BiomeDef {
   name: string
@@ -17,6 +17,10 @@ export interface BiomeDef {
   lights: number
   /** Fixed ambient light underground. */
   ambient: { color: [number, number, number]; saturation: number }
+  /** 'cavern' = one procedural cave per floor instead of rooms + corridors. */
+  layout?: 'rooms' | 'cavern'
+  /** Damp floor (0..1): darker ground and puddles that mirror light. */
+  wet?: number
 }
 
 export const BIOMES: Record<BiomeId, BiomeDef> = {
@@ -49,5 +53,17 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
     poolSize: 0.28,
     lights: 0.14,
     ambient: { color: [0.26, 0.36, 0.44], saturation: 0.8 },
+  },
+  grotto: {
+    name: 'Dripstone Grotto',
+    enemies: ['slime', 'slime', 'crab', 'golem', 'spider'],
+    boss: 'stalagmaw',
+    shapes: ['cave'],
+    pools: 0,
+    poolSize: 0,
+    lights: 0.1,
+    ambient: { color: [0.36, 0.42, 0.5], saturation: 0.8 },
+    layout: 'cavern',
+    wet: 0.7,
   },
 }

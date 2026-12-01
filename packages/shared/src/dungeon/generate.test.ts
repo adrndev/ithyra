@@ -79,4 +79,36 @@ describe('generateFloor', () => {
     expect(names).toContain('weaver')
     expect(names.every((n) => ['spider', 'spinner', 'golem', 'weaver'].includes(n))).toBe(true)
   })
+
+  it('grotto floors are one connected cave with lakes, stalagmites and drips', () => {
+    const tiles = { ...opts(0).tiles, stalagmite: 8, stalactites: [9, 9] }
+    const t0 = performance.now()
+    for (let s = 0; s < 40; s++) {
+      const boss = s % 4 === 0
+      const f = generateFloor(opts(`g${s}`, { biome: 'grotto', boss, tiles }))
+      const m = parseTiledMap(f.map)
+      const walk = Uint8Array.from(m.solid, (v) => (v ? 0 : 1))
+      const tile = (o: { x: number; y: number }) =>
+        [Math.floor(o.x / 16), Math.floor((o.y - 1) / 16)] as const
+      const dist = floodDistances(
+        walk,
+        m.width,
+        m.height,
+        ...tile(m.objects.find((o) => o.type === 'spawn')!),
+      )
+      for (const o of m.objects.filter((o) => o.type !== 'drip'))
+        expect(dist[tile(o)[1] * m.width + tile(o)[0]]! >= 0, `seed g${s}: ${o.type}`).toBe(true)
+      // Every walkable tile belongs to the one cave.
+      expect(
+        walk.every((v, i) => !v || dist[i]! >= 0),
+        `seed g${s}: split cave`,
+      ).toBe(true)
+      expect(f.rooms.length).toBeGreaterThanOrEqual(4)
+      expect(m.objects.some((o) => o.type === 'drip')).toBe(true)
+      expect(m.objects.some((o) => o.type === 'enemy' && o.name === 'stalagmaw')).toBe(boss)
+      expect(m.tileLayers.some((l) => l.above && l.gids.includes(9))).toBe(true)
+      expect(m.tileLayers.some((l) => l.gids.includes(8))).toBe(true)
+    }
+    expect((performance.now() - t0) / 40).toBeLessThan(150)
+  })
 })
