@@ -4,6 +4,14 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-12-03 — Session 24: Drakon race (first real sprite, PixelLab)
+- Drakon (dragon-kin) generated with the PixelLab MCP: 32×32 v3 character (8 rotations) + a 6-frame v3 "attack" for south/east/north (40×40 cells). West ran out of credits → `raceSprites.ts` mirrors the east strip when `attack_west.png` is missing. Walk = rotation with a 1px bob until a walk anim exists.
+- Gotcha: the cloud container can't reach backblaze/api.pixellab.ai (proxy 403). Pixels came back through `pixelart_workbench join … --as rows`, whose inline result is saved under tool-results: a 18px label band on top + flat `#1f252c` background (strip both). Exact enough to use, but re-download originals on a PC.
+- `DEFAULT_RACE = 'drakon'` (shared/data/races.ts): new characters, the picker and `newCharacter` default to it. A browser that already saved `ithyra.race` keeps its race.
+- Sprite races: files in `apps/client/src/game/assets/races/<race>/` (`south|east|north|west.png`, `attack_<dir>.png`), found by `import.meta.glob`, loaded in `Game.init` (`loadRaceSprites`, memoized). `paperdoll.drawSprite` paints worn armor over masked body pixels with the material ramp keyed on luminance (outline + green eyes kept, trim rows on belt/boot/helm edges); weapon/shield stay procedural at hand points, each outlined on its own layer (the sheet already has an outline).
+- Armor mask = heuristic per frame: hip line from the loincloth color (lower body only — the face has the same color), bands head/chest/legs/boots, a half-width per band around the loincloth center so the tail stays bare, forearms beside the legs = gloves, hands = farthest solid pixel per side. shortcut: replace with hand-painted mask sheets when exact masks matter.
+- Attack frames now follow swing progress (first half of the frames = windup, second = strike) for any frame count; placeholder races still show 2 frames.
+
 ## 2026-12-03 — Session 23: races, visible gear, helmet toggle
 - `RACES` (human/elf/dwarf/orc) give small stat mods; `Character.race` + `hideHelmet`; `appearance(c)` = `{ race, gear: slot → base }` (helmet dropped when hidden), the future network look.
 - `apps/client/src/game/assets/paperdoll.ts` composites race body + gear layers into one canvas per (look, state, dir, frame), cached by a look key; only the player view has `look` (others keep `char` placeholders). Order per facing: weapon behind the body facing up/right (right hand is the far side), shield behind facing left. Placeholder art is procedural on purpose (character frames, not UI): material colors from the base id, weapons by `BASES[].weapon`. When sheets arrive, swap the draw functions for drawImage from body/overlay frames.

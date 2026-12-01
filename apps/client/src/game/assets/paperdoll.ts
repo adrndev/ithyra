@@ -1,6 +1,7 @@
 import { Texture } from 'pixi.js'
 import { BASES, type Appearance, type RaceId, type VisibleSlot } from '@ithyra/shared'
 import { anims, FRAME, type AnimState, type Dir } from './manifest'
+import { MASK_SLOTS, spriteFrames, type SpriteFrame } from './raceSprites'
 
 /**
  * Player sprites as layers: race body, then each worn item, composited into one canvas per
@@ -21,6 +22,8 @@ interface RaceLook {
   tusks?: boolean
 }
 const RACE_LOOK: Record<RaceId, RaceLook> = {
+  // sprite race (raceSprites.ts); these numbers only shape its roll and its look until the sheet loads
+  drakon: { skin: '#ad2341', hair: '#610f37', h: 24, torsoW: 10, headW: 8 },
   human: { skin: '#e0ac84', hair: '#5a3a22', h: 22, torsoW: 8, headW: 7 },
   elf: { skin: '#f0d2b4', hair: '#efe0a0', h: 24, torsoW: 7, headW: 6, ears: true },
   dwarf: { skin: '#d89a74', hair: '#a0522d', h: 18, torsoW: 10, headW: 8, beard: true },
@@ -346,12 +349,22 @@ function drawFrame(look: Appearance, state: AnimState, dir: Dir, i: number): HTM
     g.fillRect(16 - s / 2 + (i % 2) * 3, FRAME - s - 1 + (i >> 1) * 3, 4, 3)
     return c
   }
+  const sprite = spriteFrames(look.race)
+  if (sprite) {
+    drawSprite(g, look, state, dir, i, sprite)
+    return c
+  }
   const G = geometry(r, state, dir, i)
   for (const layer of order(G)) {
     if (layer === 'body') drawBody(g, r, G)
     else if (look.gear[layer]) drawGear(g, layer, look.gear[layer]!, G, state, i, r)
   }
-  // 1px dark outline around everything drawn so the figure reads on any ground
+  addOutline(g)
+  return c
+}
+
+/** 1px dark outline around everything drawn so far, so the figure reads on any ground. */
+function addOutline(g: Ctx) {
   const img = g.getImageData(0, 0, FRAME, FRAME)
   const a = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < FRAME && y < FRAME - 2 ? img.data[(y * FRAME + x) * 4 + 3]! : 0
@@ -367,7 +380,87 @@ function drawFrame(look: Appearance, state: AnimState, dir: Dir, i: number): HTM
   o.width = o.height = FRAME
   o.getContext('2d')!.putImageData(out, 0, 0)
   g.drawImage(o, 0, 0)
-  return c
+}
+
+const lighten = (hex: string) =>
+  '#' +
+  [1, 3, 5]
+    .map((i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16)
+      return Math.round(v + (255 - v) * 0.35)
+        .toString(16)
+        .padStart(2, '0')
+    })
+    .join('')
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+
+/** A sprite race: the sheet frame with worn armor painted over its masked pixels (shading kept). */
+function drawSprite(
+  g: Ctx,
+  look: Appearance,
+  state: AnimState,
+  dir: Dir,
+  i: number,
+  sprite: NonNullable<ReturnType<typeof spriteFrames>>,
+) {
+  const attack = state === 'attack'
+  const f: SpriteFrame = attack ? sprite.attack[dir][i]! : sprite.idle[dir]
+  const bob = state === 'walk' ? i % 2 : state === 'idle' ? i : 0
+  const body = document.createElement('canvas')
+  body.width = body.height = FRAME
+  const bg = body.getContext('2d')!
+  bg.drawImage(f.img, 0, 0)
+  const img = bg.getImageData(0, 0, FRAME, FRAME)
+  const d = img.data
+  const tones = MASK_SLOTS.map((s) => {
+    const base = look.gear[s]
+    if (!base) return null
+    const [main, trim] = material(base)
+    return { lo: rgb(dark(main, 0.6)), mid: rgb(main), hi: rgb(lighten(main)), trim: rgb(trim), s }
+  })
+  for (let p = 0; p < f.mask.length; p++) {
+    const t = f.mask[p] && tones[f.mask[p]! - 1]
+    if (!t) continue
+    const [r, gg, b] = [d[p * 4]!, d[p * 4 + 1]!, d[p * 4 + 2]!]
+    const lum = (0.2126 * r + 0.7152 * gg + 0.0722 * b) / 255
+    if (lum < 0.06 || gg > r + 20) continue // outline and the green eyes show through
+    const y = Math.floor(p / FRAME)
+    const [y0, y1] = f.bands[t.s]
+    const edge = t.s === 'boots' ? y === y0 : t.s === 'chest' || t.s === 'head' ? y === y1 : false
+    d.set(edge ? t.trim : lum < 0.15 ? t.lo : lum < 0.45 ? t.mid : t.hi, p * 4)
+  }
+  bg.putImageData(img, 0, 0)
+
+  const r = RACE_LOOK[look.race]
+  const G: Geo = {
+    cx: f.cx,
+    headX: f.cx - 4,
+    headY: f.bands.head[0],
+    headW: 8,
+    torsoX: f.cx - 4,
+    torsoY: f.chestY,
+    torsoW: 8,
+    torsoH: f.bands.chest[1] - f.chestY + 1,
+    legY: f.bands.legs[0],
+    legH: f.bands.boots[1] - f.bands.legs[0] + 1,
+    hands: [f.main, f.off],
+    side: dir === 'left' || dir === 'right',
+    dir,
+    step: -1,
+  }
+  // the weapon strikes on the second half of the swing
+  const strike = attack && i >= sprite.attack[dir].length / 2 ? 1 : 0
+  for (const layer of order(G)) {
+    if (layer === 'body') g.drawImage(body, 0, -bob)
+    else if ((layer === 'mainHand' || layer === 'offHand') && look.gear[layer]) {
+      const c = document.createElement('canvas')
+      c.width = c.height = FRAME
+      const lg = c.getContext('2d')!
+      drawGear(lg, layer, look.gear[layer]!, G, state, strike, r)
+      addOutline(lg)
+      g.drawImage(c, 0, -bob)
+    }
+  }
 }
 
 const cache = new Map<string, Texture[]>()
@@ -380,9 +473,9 @@ export function getPlayerFrames(look: Appearance, state: AnimState, dir: Dir): T
   const key = `${lookKey(look)}|${state}.${dir}`
   let frames = cache.get(key)
   if (!frames) {
-    frames = Array.from({ length: anims[state].frames }, (_, i) =>
-      Texture.from(drawFrame(look, state, dir, i)),
-    )
+    const sprite = state === 'attack' && spriteFrames(look.race)
+    const n = sprite ? sprite.attack[dir].length : anims[state].frames
+    frames = Array.from({ length: n }, (_, i) => Texture.from(drawFrame(look, state, dir, i)))
     cache.set(key, frames)
   }
   return frames

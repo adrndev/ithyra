@@ -1,24 +1,36 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { CLASSES, RACES, SKILL_NAMES, type ClassId, type RaceId } from '@ithyra/shared'
+import {
+  CLASSES,
+  DEFAULT_RACE,
+  RACES,
+  SKILL_NAMES,
+  type ClassId,
+  type RaceId,
+} from '@ithyra/shared'
 import { gameApi, useGameStore } from '../stores/game'
 import { previewUrl } from '../game/assets/paperdoll'
+import { loadRaceSprites } from '../game/assets/raceSprites'
 import { iconUrl } from './icons'
 
 /** Character creation: pick a race (the body you see in game), then a class to start. */
 const store = useGameStore()
 const IDS = Object.keys(CLASSES) as ClassId[]
 const RACE_IDS = Object.keys(RACES) as RaceId[]
-const race = ref<RaceId>(store.char?.race ?? 'human')
+const race = ref<RaceId>(store.char?.race ?? DEFAULT_RACE)
 const hover = ref<ClassId>(store.char?.cls ?? 'warden')
+// sprite races draw a placeholder until their sheets load; redraw then
+const ready = ref(false)
+void loadRaceSprites().then(() => (ready.value = true))
 // The in-game sprite: race body holding the hovered class's starting weapon, in 4 directions.
+const look = (r: RaceId) => {
+  void ready.value // re-render once the sheets are in
+  return { race: r, gear: { mainHand: CLASSES[hover.value].starter } }
+}
 const previews = computed(() =>
-  (['down', 'left', 'right', 'up'] as const).map((d) =>
-    previewUrl({ race: race.value, gear: { mainHand: CLASSES[hover.value].starter } }, d),
-  ),
+  (['down', 'left', 'right', 'up'] as const).map((d) => previewUrl(look(race.value), d)),
 )
-const raceSprite = (r: RaceId) =>
-  previewUrl({ race: r, gear: { mainHand: CLASSES[hover.value].starter } })
+const raceSprite = (r: RaceId) => previewUrl(look(r))
 async function pick(cls: ClassId) {
   try {
     // per-viewer convenience until accounts exist

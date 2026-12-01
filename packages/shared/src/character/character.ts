@@ -11,7 +11,7 @@ import {
 } from '../data/items'
 import type { SkillDef, SkillId } from '../data/skills'
 import { UNITS } from '../data/units'
-import { RACES, type RaceId } from '../data/races'
+import { DEFAULT_RACE, RACES, type RaceId } from '../data/races'
 import { CLASSES, classMods, TALENTS, TIER_POINTS, talentDef, type ClassId } from '../data/classes'
 import { createRng } from '../rng/rng'
 import { generateItem, itemMods, type Item, type LootLuck } from '../items/items'
@@ -83,7 +83,7 @@ export const xpToNext = (level: number) => Math.floor(100 * level ** 1.8 + 50 * 
 export function createCharacter(
   seed: string | number = 'starter',
   cls: ClassId = 'warden',
-  race: RaceId = 'human',
+  race: RaceId = DEFAULT_RACE,
 ): Character {
   const rng = createRng(seed)
   const starter = (base: BaseId): Item => ({

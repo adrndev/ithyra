@@ -138,6 +138,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Visible equipment (paper doll): legs, boots, chest, gloves, head, off-hand, main hand composited over the body per frame, colored by material (leather/chain/scale/plate), weapons by kind (sword/axe/bow/wand/dagger), layer order per facing; cached per look
 - [x] Helmet toggle on the character sheet; hidden helmets keep their stats; `appearance(c)` (shared) is the serializable look for multiplayer snapshots
 - Needs assets: race body sheets + equipment overlay sheets aligned to the same 32×32 frames and anim set (see `docs/ASSETS.md` "Layered characters"); the user will draw gear to fit every race. Then `drawBody`/`drawGear` in `paperdoll.ts` become drawImage calls from the sheets. Deferred: rarity/set looks, companions/NPCs on the same system.
+- [x] Drakon race (default): real PixelLab sprite (rotations + attack), armor painted over a per-frame mask that leaves the tail bare (`assets/raceSprites.ts`). Missing: walk anim, west attack (mirrored), hand-painted masks
 - **DoD:** create a character as any race + class, equip a helmet, chest, boots and a weapon and see each on the sprite in all 4 directions while walking and attacking; toggle the helmet off and on.
 
 ## Phase 11 — Crafting, gathering, fishing, collections ✅

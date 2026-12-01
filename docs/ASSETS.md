@@ -23,6 +23,7 @@ The user owns spritesheets and will provide them later. Until then the game runs
 - One **base body sheet per race** (same frame size, anchor and animation set for every race).
 - **Equipment overlays** per item base (helmet, chest, legs, gloves, boots, main hand, off-hand), drawn on the same frames so they line up with every body; ideally the same overlay fits all races (or per-race variants where bodies differ, e.g. a short dwarf).
 - Draw order per direction (weapon/shield behind the body when facing up, hair under helmets); a "no helmet" look shows the race's hair.
+- **Drakon is the first real race sheet** (PixelLab): `apps/client/src/game/assets/races/drakon/` — `south|east|north|west.png` 32×32 rotations + `attack_<dir>.png` strips of 40×40 cells (feet aligned to the rotation at load). Any race with a folder there is drawn from it instead of the placeholder. Armor masks are guessed per frame (`raceSprites.ts`); a hand-painted mask sheet can replace that.
 - Questions for the user's sheets: are they already split into body + gear layers? Which races? Do overlays share frames across races?
 
 ## Asset list needed (logical keys)

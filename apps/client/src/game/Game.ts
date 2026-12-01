@@ -111,6 +111,7 @@ import {
   appearance,
   type Appearance,
   type RaceId,
+  DEFAULT_RACE,
   BIOMES,
   REGIONS,
   unitName,
@@ -157,6 +158,7 @@ import {
 import { anims, characters, type AnimState, type CharKey } from './assets/manifest'
 import { getFrames } from './assets/textures'
 import { getPlayerFrames } from './assets/paperdoll'
+import { loadRaceSprites } from './assets/raceSprites'
 import { BORDER, VIEW } from './constants'
 import { Input } from './input'
 import { loadMap, type LoadedMap } from './map/loadMap'
@@ -490,6 +492,7 @@ export class Game {
       antialias: false,
       preference: 'webgl',
     })
+    await loadRaceSprites()
     Object.assign(this.viewport.style, {
       position: 'relative',
       overflow: 'hidden',
@@ -1822,7 +1825,7 @@ export class Game {
    * Starts over as another class (character creation). shortcut: replaces the one local
    * character; real character slots come with accounts (Phase 5).
    */
-  async newCharacter(cls: ClassId, race: RaceId = 'human') {
+  async newCharacter(cls: ClassId, race: RaceId = DEFAULT_RACE) {
     this.char = createCharacter(Math.random().toString(36).slice(2), cls, race)
     await this.enterLevel({ kind: 'overworld', region: 'mossvale' })
     this.emitCharacter()
@@ -2063,7 +2066,14 @@ export class Game {
     const a = u.action
     // Attack frames follow the skill's phase (windup → strike) instead of a clock; dashes look like rolls.
     const state: AnimState = a && a.skill.kind !== 'dash' ? 'attack' : a?.fired ? 'roll' : m.state
-    this.animate(v, state, m.facing, a && a.skill.kind !== 'dash' ? Number(a.fired) : -1, dt)
+    // 0..1 through the swing: the first half of the frames is the windup, the second the strike
+    const phase =
+      a && a.skill.kind !== 'dash'
+        ? a.fired
+          ? 0.5 + 0.5 * Math.min(0.99, (a.t - a.skill.windup) / Math.max(0.01, a.skill.recovery))
+          : (0.5 * a.t) / Math.max(0.01, a.skill.windup)
+        : -1
+    this.animate(v, state, m.facing, phase, dt)
     // Enemy telegraph: pulse red during windup so attacks can be read and dodged.
     const telegraph = u.team === 'enemy' && a && !a.fired
     const has = (k: string) => u.statuses.some((s) => s.kind === k)
@@ -2088,12 +2098,12 @@ export class Game {
     v.flash.alpha = v.flashT > 0 ? 1 : 0
   }
 
-  /** frame >= 0 pins a frame (attacks); -1 = time-based animation. */
+  /** phase 0..1 picks the frame by progress (attacks); -1 = time-based animation. */
   private animate(
     v: View,
     state: AnimState,
     facing: Unit['m']['facing'],
-    frame: number,
+    phase: number,
     dt: number,
   ) {
     const key = `${state}.${facing}`
@@ -2103,7 +2113,11 @@ export class Game {
       ? getPlayerFrames(v.look, state, facing)
       : getFrames(v.char, state, facing)
     const tex =
-      frames[frame >= 0 ? frame : Math.floor(v.animTime * anims[state].fps) % frames.length]!
+      frames[
+        phase >= 0
+          ? Math.min(frames.length - 1, Math.floor(phase * frames.length))
+          : Math.floor(v.animTime * anims[state].fps) % frames.length
+      ]!
     v.body.texture = tex
     v.flash.texture = tex
   }
