@@ -209,15 +209,7 @@ function drawBody(g: Ctx, r: RaceLook, G: Geo) {
   }
 }
 
-function drawGear(
-  g: Ctx,
-  slot: VisibleSlot,
-  base: string,
-  G: Geo,
-  state: AnimState,
-  i: number,
-  r: RaceLook,
-) {
+function drawGear(g: Ctx, slot: VisibleSlot, base: string, G: Geo, ang: number, r: RaceLook) {
   const [main, trim] = material(base)
   const hh = G.torsoY - G.headY
   switch (slot) {
@@ -271,19 +263,11 @@ function drawGear(
       const weapon = (BASES[base as keyof typeof BASES] as { weapon?: string }).weapon
       const col = WEAPON_COLOR[base] ?? '#d8dee8'
       const [hx, hy] = G.hands[0]!
-      // Attack strike frame: the weapon points the way you face.
-      const strike = state === 'attack' && i === 1
-      const [dx, dy] = strike
-        ? G.dir === 'left'
-          ? [-1, 0]
-          : G.dir === 'right'
-            ? [1, 0]
-            : G.dir === 'up'
-              ? [0, -1]
-              : [0, 1]
-        : [0, -1]
-      const line = (len: number, c: string, ox = 0, oy = 0) => {
-        for (let k = 0; k < len; k++) rect(g, c, hx + ox + dx * k, hy + oy + dy * k, 1, 1)
+      const [cos, sin] = [Math.cos(ang), Math.sin(ang)]
+      const px = (k: number, side = 0) =>
+        [hx + Math.round(cos * k - sin * side), hy + Math.round(sin * k + cos * side)] as const
+      const line = (from: number, to: number, c: string) => {
+        for (let k = from; k <= to; k++) rect(g, c, ...px(k), 1, 1)
       }
       if (weapon === 'bow') {
         // a D-shaped bow held upright in front of the hand
@@ -294,27 +278,38 @@ function drawGear(
         return
       }
       if (weapon === 'wand') {
-        line(6, '#6e4426')
-        rect(g, col, hx + dx * 6, hy + dy * 6, 1, 1)
+        line(0, 5, '#6e4426')
+        rect(g, col, ...px(6), 1, 1)
         return
       }
       const len = weapon === 'dagger' ? 4 : 8
       rect(g, '#7a4e10', hx, hy, 1, 1) // grip
-      line(len, col, dx || 0, dy || -1)
-      if (weapon === 'axe')
-        rect(g, col, hx + dx * len - (dy ? 1 : 0), hy + dy * len - (dx ? 1 : 0), 2, 2)
-      else
-        rect(
-          g,
-          '#c89020',
-          hx - (dy ? 1 : 0),
-          hy - (dx ? 1 : 0) + (dy ? -1 : 0),
-          dy ? 3 : 1,
-          dy ? 1 : 3,
-        ) // guard
+      line(1, len, col)
+      if (weapon === 'axe') for (const k of [len - 1, len]) rect(g, col, ...px(k, 1), 1, 1)
+      else for (const sd of [-1, 1]) rect(g, '#c89020', ...px(1, sd), 1, 1) // guard
       return
     }
   }
+}
+
+/** Facing as a screen angle (radians, y down). */
+const FACE: Record<Dir, number> = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }
+/**
+ * Where the blade points on attack frame i of n: raised back during the windup (first half), then
+ * sweeping 120° across the facing during the strike (second half). One strike frame = straight ahead.
+ */
+function swingAngle(G: Geo, i: number, n: number) {
+  const half = Math.ceil(n / 2)
+  const deg = Math.PI / 180
+  // swing from the weapon-hand side across the body: which way round depends on the hand's side
+  const k = G.side
+    ? G.dir === 'left'
+      ? -1
+      : 1
+    : (G.dir === 'down' ? 1 : -1) * Math.sign(G.hands[0]![0] - G.cx || 1)
+  if (i < half) return FACE[G.dir] - k * 110 * deg
+  const m = n - half
+  return FACE[G.dir] + k * (m > 1 ? -60 + (120 * (i - half)) / (m - 1) : 0) * deg
 }
 
 /** Back-to-front order of gear per facing (weapon behind the body when facing away, etc.). */
@@ -357,7 +352,9 @@ function drawFrame(look: Appearance, state: AnimState, dir: Dir, i: number): HTM
   const G = geometry(r, state, dir, i)
   for (const layer of order(G)) {
     if (layer === 'body') drawBody(g, r, G)
-    else if (look.gear[layer]) drawGear(g, layer, look.gear[layer]!, G, state, i, r)
+    // the weapon only comes out to swing; idle and walking it is stowed
+    else if (look.gear[layer] && (layer !== 'mainHand' || state === 'attack'))
+      drawGear(g, layer, look.gear[layer]!, G, swingAngle(G, i, anims.attack.frames), r)
   }
   addOutline(g)
   return c
@@ -448,15 +445,17 @@ function drawSprite(
     dir,
     step: -1,
   }
-  // the weapon strikes on the second half of the swing
-  const strike = attack && i >= sprite.attack[dir].length / 2 ? 1 : 0
+  const ang = swingAngle(G, i, sprite.attack[dir].length)
   for (const layer of order(G)) {
     if (layer === 'body') g.drawImage(body, 0, -bob)
-    else if ((layer === 'mainHand' || layer === 'offHand') && look.gear[layer]) {
+    else if (
+      look.gear[layer] &&
+      (layer === 'offHand' || (layer === 'mainHand' && attack)) // weapon only while swinging
+    ) {
       const c = document.createElement('canvas')
       c.width = c.height = FRAME
       const lg = c.getContext('2d')!
-      drawGear(lg, layer, look.gear[layer]!, G, state, strike, r)
+      drawGear(lg, layer, look.gear[layer]!, G, ang, r)
       addOutline(lg)
       g.drawImage(c, 0, -bob)
     }
