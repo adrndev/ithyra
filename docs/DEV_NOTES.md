@@ -4,6 +4,15 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-12-03 — Session 22: Phase 10 (classes, regions, Act 2, items)
+- **Classes** are data (`data/classes.ts`): unit, primary attribute (+1% damage/pt), 4 skills in hotbar order, weapons, passive. Input actions are now slots `s0..s3` (LMB/RMB/Q/E) mapped to the class's skills; autoplay casts them E→LMB. Old per-skill ranks are gone: skill points go into talents. A rune is `{ skill, patch: Partial<SkillDef> }` merged at cast time in `tryCast` (`stats.skill[id].patch`), so trees can change counts/ranges/statuses without new code.
+- Player unit for the Shade is `assassin` (`shade` is the night monster). Companion `rankTalent` already existed → class ones are `learnTalent` / `canLearnTalent`, type `ClassTalentDef`.
+- Class picker shows on first visit (`classSelect: 'first'`, no close button) and the class is remembered in localStorage; Playwright (`navigator.webdriver`) skips it unless `?pick`.
+- **Regions**: `LevelId` carries `region` (dungeons too, which sets the biome). Travel = `travel` objects at map edges + `from_<region>` spawns; quests get `visit`, biome-scoped `depth` (default crypt) and named `boss` (default Bone Warden). World-event rift waves use the region's biome enemies. Bounties follow the level band.
+- **Bosses**: `ai.kit = { slam, fan, charge, adds }`; the Bone Warden keeps the default kit.
+- **Tileset** gained 14 tiles appended at the end (gids stable; Mossvale unchanged). `gen-regions.ts` also opens Mossvale's east wall and adds its `travel`/`from_whisperwood` objects.
+- Gotchas: a fresh pxl sheet must be added to `icons.ts` SHEETS (prettier splits that array; edit it by line); `Object.entries` over a union of set piece maps widens to `any` (cast); a committed test failed once because I chained `;` instead of `&&` before `git commit` — always gate the commit on the test result.
+
 ## 2026-12-02 — Session 21: lantern in walls, round rock shadows, autoplay threats (user reports)
 - **Lantern stuck in walls:** carried lights sit 8–10 px above the feet; standing just below a wall that point is inside the wall tile, and every ray along the wall row was blocked (a thin cone). `Game.lightY` drops such lights onto the feet's tile (lantern, glow and elite lights).
 - **Rocks cast square shadows from lights:** only sun shadows knew about `shape: round`. Now `blocks()` tests the ray segment against the rock's disc (centre (0.5, 0.6) of the tile, r 6) in `reaches()`, including the pixel's own tile, and grass in a rock tile outside the disc counts as ground (no more lit square around rocks).

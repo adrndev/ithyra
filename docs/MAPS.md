@@ -53,17 +53,23 @@ Tileset tile property **`terrain`** (string) opts a tile into per-pixel edge ble
 | Class (Type) | Name | Meaning |
 |---|---|---|
 | `spawn` | `player` | Player start. **Required.** Use a point object; it marks the feet position. |
-| `npc` | `elder` / `guard` / `trader` / `smith` / `fisher` / `innkeeper` / `brann` / `lys` | Town NPC; behavior and dialogue from `shared/data/npcs.ts`. `innkeeper` runs the tavern (mercenaries); `brann`/`lys` are story companions and vanish from the map once recruited. |
+| `spawn` | `from_<region>` | Where you arrive when walking in from that region (e.g. `from_mossvale`); falls back to `player`. |
+| `travel` | region id: `mossvale` / `whisperwood` / `saltglass` | Region exit at the map edge: walking within ~16 px of it loads that region (`shared/data/regions.ts`). Leave the tile walkable. |
+| `npc` | `elder` / `guard` / `trader` / `smith` / `fisher` / `innkeeper` / `brann` / `lys` / `maera` / `harbormaster` / `mirelle` / `kett` | Town NPC; behavior and dialogue from `shared/data/npcs.ts`. `innkeeper` runs the tavern (mercenaries); `brann`/`lys`/`mirelle`/`kett` are story companions and vanish from the map once recruited. |
 | `board` | any | Bounty board (F opens daily bounties). |
 | `stash` | any | Stash chest (F opens the stash). |
 | `prop` | pxl sprite name (e.g. `anvil`) | Decorative prop drawn from the art sheets. |
 | `light` | any | Light source, see above. |
-| `dungeon` | any (e.g. `crypt`) | Dungeon entrance: walking into it starts a new generated run. |
+| `dungeon` | biome: `crypt` / `cave` / `temple` | Dungeon entrance (sprite `<name>_entrance`): walking into it starts a new generated run; the biome comes from the region (`regions.ts`), floors are leveled to the region's band. |
 | `chest` | `wooden` / `iron` / `gilded` | Chest; bool property `mimic` makes it a mimic. |
 | `exit` | `stairs` / `portal` | Used by generated floors (stairs down, portal home after the boss). |
-| `enemy` | unit kind: `slime`, `pyromancer`, `boar`, `mimic`, `boss` | Enemy spawn point (optional props: `level` int, `elite` = `molten`/`swift`/`vampiric`); respawns 25 s after death once the player is away. Unknown kinds fail with an error listing valid ones. |
+| `enemy` | unit kind: `slime`, `pyromancer`, `boar`, `shade`, `mimic`, `boss`; Whisperwood `wolf`, `pixie`, `bramble`; coast `crab`, `drowned`, `siren`; caves `spider`, `spinner`, `golem`; bosses `weaver`, `tidecaller` | Enemy spawn point (optional props: `level` int, `elite` = `molten`/`swift`/`vampiric`); respawns 25 s after death once the player is away. Unknown kinds fail with an error listing valid ones. |
 
 Custom properties on objects are kept, so later phases can read them (dialogue id, shop id, etc.).
+
+## Regions (Phase 10)
+- `test-field.tmj` (Mossvale, 1–10), `whisperwood.tmj` (10–20), `saltglass.tmj` (20–30) are placeholders from `tools/gen-placeholder-map.ts` / `tools/gen-regions.ts`; replace them with Tiled maps keeping the `travel` / `from_*` / `dungeon` objects. Give enemies a `level` property in the region's band.
+- New tiles (tileset ids, append-only): `sand`, `moss`, `tree` (collides, round shadow), `mushroom` (purple light), `plank`, cave `vfloor*`/`vwall`/`vtop`, temple `tfloor*`/`twall`/`ttop`, `brazier` (blue light).
 
 ## Not supported yet
 - Flipped/rotated tiles render unflipped.

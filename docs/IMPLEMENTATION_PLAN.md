@@ -124,12 +124,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - Deferred: wind sway (needs foliage sprites), music + Howler (needs audio assets), NPCs walking between schedule spots, snow/ash regions
 - **DoD:** watch a full day cycle with a thunderstorm at dusk — the showcase moment.
 
-## Phase 10 — Content expansion I (regions 2–3, classes)
-- [ ] Remaining classes: Ranger, Arcanist, Shade (skills + trees)
-- [ ] Whisperwood + Saltglass Coast overworlds, 2 new dungeon biomes (sunken temple, cave)
-- [ ] Monster families ×3, 2 bosses, Act 2 story, companions Mirelle & Kett
-- [ ] Item bases for tiers 2–3, +15 legendaries, +2 sets
-- **DoD:** level 1→30 playable path with all 4 classes.
+## Phase 10 — Content expansion I (regions 2–3, classes) ✅
+- [x] Classes Warden / Ranger / Arcanist / Shade (`shared/data/classes.ts`): base units, primary attribute, 4 skills each (12 new), passives (Shade +20% in darkness), class weapons (bows two-handed); talent trees 3 branches × 4 tiers (48 nodes, tiers open per 2 points, gold runes rewrite a skill via `stats.skill[id].patch`), free respec; class picker (remembered per browser), talents panel (T); class-smart drops (60%)
+- [x] Whisperwood + Saltglass Coast overworlds (`tools/gen-regions.ts`, `shared/data/regions.ts`), region travel via map-edge `travel` objects, per-region weather; dungeon biomes Hollowroot Caves + Sunken Temple (`shared/data/biomes.ts`: enemy pool, boss, shapes, pools, light, ambient)
+- [x] Monster families Fae (wolf, pixie, bramble), Drowned (crab, drowned, siren), Cavern (spider, spinner, golem); bosses Mother Weaver + the Tidecaller (generic boss `kit`); Act 2 (8 main + 4 side quests; visit / biome-depth / named-boss objectives); companions Mirelle & Kett; NPCs Maera, Harbormaster Ione
+- [x] 30 tier 2–3 item bases, 16 legendaries, sets Wildheart + Tideborn
+- Deferred: class resources (rage/focus/mana/energy — cooldowns only for now), skill tree pan/zoom UI, subclass at 30, region-specific fish/nodes, real region maps in Tiled, monster/boss sprites (placeholders), waypoints/fast travel menu, rift waves per region use the biome pool.
+- **DoD:** met for content — each class has a path Mossvale (1–10) → Whisperwood (10–20) → Saltglass (20–30) with quests leading on; balance of the 1→30 curve still to be playtested.
 
 ## Phase 11 — Crafting, gathering, fishing, collections ✅
 - [x] Gathering nodes + tools; materials (pouch), professions
