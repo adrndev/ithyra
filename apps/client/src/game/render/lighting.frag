@@ -178,34 +178,51 @@ void main() {
   bool onSprite = texture(uMask, screen / uMaskSize).a > 0.5;
   vec4 wf = onSprite || (w.x < 0.0 || w.y < 0.0 || w.x >= mapPx.x || w.y >= mapPx.y)
     ? vec4(0.0) : texture(uWater, w / mapPx);
-  if (wf.r > 0.0) {
+  // Bank top: a 1 px light lip on land right above water (the edge the ground drops from).
+  if (!onSprite && wf.r == 0.0 && w.y + 1.0 < mapPx.y && texture(uWater, (w + vec2(0.0, 1.0)) / mapPx).r > 0.0)
+    col *= 1.18;
+  // The surface sits BANK px below the ground: the north shore shows the bank's earth face.
+  const float BANK = 5.0;
+  float up = wf.g > 0.99 ? 1e3 : wf.g * 255.0 - 0.5;
+  bool bankFace = wf.r > 0.0 && up < BANK;
+  if (bankFace) {
+    // Face color = the ground just above, darkened and pulled toward wet earth; strata rows,
+    // darker toward the waterline.
+    vec2 ls = vec2(w.x, w.y - up - 1.0) - uCam;
+    vec3 land = texture(uTexture, (ls - uOutputFrame.xy) * uInputSize.zw).rgb;
+    float k = up / BANK;
+    col = mix(land * 0.6, vec3(0.3, 0.22, 0.15), 0.6) * (1.0 - 0.45 * k);
+    if (mod(floor(up) + floor(w.x / 5.0 + noise(vec2(w.x * 0.2, 1.0)) * 2.0), 3.0) < 0.5) col *= 0.8;
+    if (up < 1.0) col = land * 0.72; // ground overhang
+  } else if (wf.r > 0.0) {
     float T = uTileSize;
-    // Rounded shoreline: exact per-pixel distances, so depth and foam follow the blended shape.
-    float shore = wf.r * 255.0 - 0.5;
-    float up = wf.g > 0.99 ? 1e3 : wf.g * 255.0 - 0.5;
-    float depth = clamp(shore / (3.0 * T), 0.0, 1.0);
-    // Four depth bands (shallow turquoise → deep blue), dithered where they meet.
-    float band = clamp(floor(depth * 3.0 + 0.5 + (bayer4(w) - 0.5) * 0.45), 0.0, 3.0);
-    vec3 water = band < 0.5 ? vec3(0.26, 0.58, 0.6) : band < 1.5 ? vec3(0.15, 0.4, 0.5)
-      : band < 2.5 ? vec3(0.08, 0.24, 0.38) : vec3(0.05, 0.15, 0.3);
-    col = mix(col, water, 0.85);
+    // Distance to the waterline: the bank foot on the north, the shore elsewhere.
+    float shore = min(wf.r * 255.0 - 0.5, up - BANK);
+    up -= BANK;
+    float depth = clamp(shore / (2.5 * T), 0.0, 1.0);
+    // Four depth bands (turquoise rim → deep blue), dithered where they meet.
+    float band = clamp(floor(depth * 3.0 + 0.6 + (bayer4(w) - 0.5) * 0.45), 0.0, 3.0);
+    vec3 water = band < 0.5 ? vec3(0.17, 0.44, 0.5) : band < 1.5 ? vec3(0.11, 0.32, 0.44)
+      : band < 2.5 ? vec3(0.06, 0.19, 0.33) : vec3(0.03, 0.11, 0.24);
+    col = mix(col, water, 0.9);
     // Drifting wave dashes on 2 px rows: light crests, darker troughs.
     float row = floor(w.y / 2.0);
     float crest = noise(vec2(w.x * 0.07 + uTime * 0.25, row * 0.45 + uTime * 0.05)) * 0.6
                 + noise(vec2(w.x * 0.05 - uTime * 0.18 + 13.0, row * 0.4 - 7.0)) * 0.4;
-    if (crest > 0.7) col += vec3(0.1, 0.16, 0.16) * (1.0 - depth * 0.4);
-    else if (crest < 0.3) col *= 0.9;
+    if (crest > 0.7) col += vec3(0.08, 0.13, 0.14) * (1.0 - depth * 0.4);
+    else if (crest < 0.3) col *= 0.88;
 
-    // Mirror whatever stands on the north shore, with a pixel-snapped horizontal wobble.
+    // Mirror whatever stands on the north shore (mirror line = top of the bank),
+    // with a pixel-snapped horizontal wobble.
     if (uReflections > 0.5 && up < 999.0) {
       float wave = floor((noise(vec2(w.y * 0.35, uTime * 1.3)) - 0.5) * 3.0 + 0.5);
-      vec2 rs = vec2(w.x + wave, w.y - 2.0 * up) - uCam;
+      vec2 rs = vec2(w.x + wave, w.y - 2.0 * up - BANK) - uCam;
       vec2 ruv = (rs - uOutputFrame.xy) * uInputSize.zw;
       vec2 maxUv = uOutputFrame.zw * uInputSize.zw;
       if (all(greaterThanEqual(ruv, vec2(0.0))) && all(lessThan(ruv, maxUv))) {
         vec4 r = texture(uTexture, ruv);
-        float fade = (1.0 - clamp(up / (4.0 * T), 0.0, 1.0)) * 0.55;
-        col = mix(col, r.rgb * vec3(0.75, 0.9, 1.0), fade * r.a);
+        float fade = (1.0 - clamp(up / (4.0 * T), 0.0, 1.0)) * 0.5;
+        col = mix(col, r.rgb * vec3(0.6, 0.8, 0.95), fade * r.a);
       }
     }
 
@@ -222,12 +239,13 @@ void main() {
       col = mix(col, vec3(0.72, 0.86, 0.94), min(1.0, ring) * life * 0.75 * r.w);
     }
 
-    // Shore: lighter shallows, a foam line, and a second one that breathes in and out.
-    if (shore < 5.0) col = mix(col, vec3(0.42, 0.74, 0.72), 0.3);
-    float foam = 1.0 + floor(noise(vec2(w.x * 0.25 + uTime * 0.8, w.y * 0.25 - uTime * 0.5)) * 2.5);
-    float surf = foam + 2.0 + floor(1.5 + 1.5 * sin(uTime * 1.3 + (w.x + w.y) * 0.04));
-    if (shore <= foam) col = mix(col, vec3(0.85, 0.95, 1.0), 0.6);
-    else if (abs(shore - surf) < 0.5) col = mix(col, vec3(0.85, 0.95, 1.0), 0.22);
+    // Shore: the bank shades the water under it (stepped), with a thin broken lap line at the
+    // waterline and a faint second one that breathes in and out.
+    col *= shore < 2.0 ? 0.62 : shore < 4.0 ? 0.78 : shore < 6.0 ? 0.9 : 1.0;
+    float lap = noise(vec2(w.x * 0.3 + uTime * 0.6, w.y * 0.3 - uTime * 0.4));
+    if (shore < 1.0 && lap > 0.45) col = mix(col, vec3(0.75, 0.88, 0.92), 0.45);
+    float surf = 4.0 + floor(1.5 + 1.5 * sin(uTime * 1.3 + (w.x + w.y) * 0.04));
+    if (abs(shore - surf) < 0.5 && lap > 0.35) col = mix(col, vec3(0.75, 0.88, 0.92), 0.14);
     glint = 0.22; // water mirrors light sources: warm glow pools on the surface
     // Sun glints only on wave crests.
     sparkle = step(0.985, hash(floor(w / 2.0) + floor(uTime * 2.0))) * step(0.66, crest);
@@ -246,7 +264,7 @@ void main() {
       sparkle = uRain * 0.5 * step(0.993, hash(floor(w / 2.0) + floor(uTime * 7.0)));
     }
   }
-  if (wf.r > 0.0) sparkle += uRain * 0.3 * step(0.994, hash(floor(w / 2.0) + floor(uTime * 7.0) + 5.0));
+  if (wf.r > 0.0 && !bankFace) sparkle += uRain * 0.3 * step(0.994, hash(floor(w / 2.0) + floor(uTime * 7.0) + 5.0));
 
   // Sun (walls throw directional shadows) and drifting cloud shadows dim only the ambient light.
   float shade = ground ? sunShadow(w) * 0.42 : 0.0;

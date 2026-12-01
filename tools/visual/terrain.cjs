@@ -25,6 +25,7 @@ const [SP, pre] = process.argv.slice(2)
         G.sim.player.m.y = y * 16 + 8
         G.sim.player.hp = 99999
         if (tod !== undefined) G.timeOfDay = tod
+        G.forceWeather = 'clear'
       },
       [tx, ty, tod],
     )
@@ -37,7 +38,7 @@ const [SP, pre] = process.argv.slice(2)
     'bake ms',
     await g(async () => {
       const t = performance.now()
-      await window.__game.enterLevel({ kind: 'overworld' })
+      await window.__game.enterLevel({ kind: 'overworld', region: 'mossvale' })
       return Math.round(performance.now() - t)
     }),
   )
@@ -47,7 +48,7 @@ const [SP, pre] = process.argv.slice(2)
   // Dungeon: enter floor 1 and look at a water pool if the floor has one.
   await g(() => {
     window.__game.paused = false
-    window.__game.enterLevel({ kind: 'dungeon', seed: 'terrain', depth: 1 })
+    window.__game.enterLevel({ kind: 'dungeon', seed: 'terrain', depth: 1, region: 'mossvale' })
   })
   for (let i = 0; i < 60 && (await g(() => window.__game.loading)); i++) await p.waitForTimeout(100)
   await p.waitForTimeout(500)

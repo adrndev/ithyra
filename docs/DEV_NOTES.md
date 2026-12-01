@@ -4,6 +4,11 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-12-04 — Session 25: sunken water (user report: "looks shallow, same level as ground")
+- **lighting.frag:** the surface now sits `BANK` = 5 px below the ground. On the north shore (`up` < BANK, the water field's run to the north shore) the shader paints the bank's earth face: the ground color just above, pulled to wet brown, with strata rows, darker toward the waterline and a 1 px ground-overhang row on top. Land pixels right above water get a 1 px light lip.
+- Everything else measures from the waterline (`min(shore, up - BANK)`): depth bands, the stepped shadow the bank throws on the water (was a light turquoise rim + bright foam, the main "raised/shallow" cue), a thin broken lap line, and reflections mirrored about the bank top. Deep colors darker, depth ramp 2.5 tiles.
+- `tools/visual/terrain.cjs` was stale (LevelId needs `region`) and now forces clear weather.
+
 ## 2026-12-03 — Session 24: Drakon race (first real sprite, PixelLab)
 - Drakon (dragon-kin) generated with the PixelLab MCP: 32×32 v3 character (8 rotations) + a 6-frame v3 "attack" for south/east/north (40×40 cells). West ran out of credits → `raceSprites.ts` mirrors the east strip when `attack_west.png` is missing. Walk = rotation with a 1px bob until a walk anim exists.
 - Gotcha: the cloud container can't reach backblaze/api.pixellab.ai (proxy 403). Pixels came back through `pixelart_workbench join … --as rows`, whose inline result is saved under tool-results: a 18px label band on top + flat `#1f252c` background (strip both). Exact enough to use, but re-download originals on a PC.
