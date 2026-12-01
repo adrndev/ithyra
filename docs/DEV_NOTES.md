@@ -4,6 +4,11 @@ Append newest entries at the top. Keep entries short: what was done, decisions, 
 
 ---
 
+## 2026-12-02 — Session 21: lantern in walls, round rock shadows, autoplay threats (user reports)
+- **Lantern stuck in walls:** carried lights sit 8–10 px above the feet; standing just below a wall that point is inside the wall tile, and every ray along the wall row was blocked (a thin cone). `Game.lightY` drops such lights onto the feet's tile (lantern, glow and elite lights).
+- **Rocks cast square shadows from lights:** only sun shadows knew about `shape: round`. Now `blocks()` tests the ray segment against the rock's disc (centre (0.5, 0.6) of the tile, r 6) in `reaches()`, including the pixel's own tile, and grass in a rock tile outside the disc counts as ground (no more lit square around rocks).
+- **Autoplay ignored enemies:** a foe given up after 8 s without progress stayed skipped even when it stood next to the player. Threats (< 70 px, or aggro'd within 160 px) are always fought unless they're unreachable (`blocked`, set when A* finds no path; cleared on sweeps). Test added.
+
 ## 2026-12-02 — Session 20: water look, fish ripples, fireflies over water (user request)
 - **Water (lighting.frag):** 4 depth bands (shallow turquoise → deep blue) with a narrow ordered-dither seam (`bayer4`), drifting wave dashes on 2 px rows (light crests / darker troughs), lighter shallows, a second foam line that breathes; sun glints only on crests (the old sparkle field read as static).
 - **Gotcha:** Pixi compiles our filter as **GLSL ES 1.00** (its compat header `#define in varying`…), so no array constructors / non-constant indexing of const arrays — the first Bayer version blacked out the screen. Arithmetic Bayer instead. Check the browser console for shader errors when the frame goes black.

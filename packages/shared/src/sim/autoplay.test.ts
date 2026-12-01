@@ -83,4 +83,26 @@ describe('autoplay', () => {
       expect(w.chests).toHaveLength(0)
     }
   })
+  it('fights an enemy beside it even after giving up on it', () => {
+    const f = generateFloor({
+      seed: 'near',
+      depth: 1,
+      level: 1,
+      boss: false,
+      tiles: { floor: [1, 2], wallFace: 3, wallTop: 3, water: 5, torch: 6, stairs: 7 },
+      tileset: { firstgid: 1, ...tileset },
+    })
+    const map = parseTiledMap(f.map)
+    const spawn = map.objects.find((o) => o.type === 'spawn')!
+    const w = createWorld(map, 'near', { kind: 'warden', x: spawn.x, y: spawn.y }, [
+      { kind: 'slime', x: spawn.x + 30, y: spawn.y, level: 1 },
+      { kind: 'slime', x: spawn.x + 400, y: spawn.y + 400, level: 1 },
+    ])
+    const near = w.units.find((u) => u.team === 'enemy')!
+    const s = createAutoState()
+    s.skip.add(`u${near.id}`)
+    const a = autoplay(w, s, null, ['slash'], SIM_DT)
+    expect(a.doing).toBe('fight')
+    expect(s.goal).toBe(`u${near.id}`)
+  })
 })

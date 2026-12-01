@@ -20,6 +20,8 @@ export interface AutoState {
   /** Target's HP last frame: hurting it counts as progress too. */
   hp: number
   skip: Set<string>
+  /** Goals with no path at all; unlike `skip`, a nearby attacker in here stays ignored. */
+  blocked: Set<string>
   /** Sweeps over skipped goals before taking the exit. */
   retries: number
 }
@@ -34,12 +36,15 @@ export const createAutoState = (): AutoState => ({
   best: Infinity,
   hp: Infinity,
   skip: new Set(),
+  blocked: new Set(),
   retries: 0,
 })
 
 /** Seconds without progress before a goal is given up (mob behind water, loot the bag can't take). */
 const GIVE_UP = 4
 const POTION_AT = 0.35
+const THREAT_NEAR = 70
+const THREAT_AGGRO = 160
 
 export interface AutoResult {
   input: PlayerInput
@@ -82,12 +87,20 @@ export function autoplay(
   ]
   if (open.length && s.retries < 2 && open.every((k) => s.skip.has(k))) {
     s.skip.clear()
+    s.blocked.clear()
     s.retries++
   }
-  const foe = nearest(
-    w.units.filter((u) => u.team === 'enemy' && !u.dead).map((u) => ({ u, x: u.m.x, y: u.m.y })),
-    (t) => `u${t.u.id}`,
+  const foes = w.units
+    .filter((u) => u.team === 'enemy' && !u.dead)
+    .map((u) => ({ u, x: u.m.x, y: u.m.y }))
+  // Never walk past a fight: anything close, or hunting us, is fought even if given up before.
+  const threats = foes.filter(
+    (f) =>
+      !s.blocked.has(`u${f.u.id}`) &&
+      (dist(f.x, f.y) < THREAT_NEAR || (f.u.aggro && dist(f.x, f.y) < THREAT_AGGRO)),
   )
+  for (const t of threats) s.skip.delete(`u${t.u.id}`)
+  const foe = nearest(threats, (t) => `u${t.u.id}`) ?? nearest(foes, (t) => `u${t.u.id}`)
   const drop = nearest(w.drops, (d) => `d${d.id}`)
   const chest = nearest(w.chests, (c) => `c${c.id}`)
   // Grab nearby loot before walking off to a distant fight (drops expire).
@@ -147,7 +160,10 @@ export function autoplay(
   s.repath -= dt
   if ((tile !== s.goalTile && s.repath <= 0) || s.stuck > 0.5) {
     const path = findPath(w.map, pt[0], pt[1], gt[0], gt[1], 6000)
-    if (!path) return giveUp()
+    if (!path) {
+      s.blocked.add(target.key)
+      return giveUp()
+    }
     ;[s.path, s.goalTile, s.repath, s.stuck] = [path, tile, 0.3, 0]
   }
   while (s.path.length && s.path[0]![0] === pt[0] && s.path[0]![1] === pt[1]) s.path.shift()

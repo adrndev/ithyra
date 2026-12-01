@@ -1897,7 +1897,7 @@ export class Game {
     const p = this.views.get(this.sim.player.id)!.root.position
     Object.assign(this.lanternLight, {
       x: p.x,
-      y: p.y - 10,
+      y: this.lightY(p.x, p.y, 10),
       intensity: this.sim.player.dead ? 0 : 0.5,
       radius: 70 + this.stats.lightRadius,
     })
@@ -2176,12 +2176,25 @@ export class Game {
   }
 
   /** Night creatures and the Gilded Thief glow. */
+  /**
+   * Height of a light carried `up` px above the feet at (x, y). Standing just below a wall that
+   * point is inside the wall tile, where the shadow pass would bury it; drop it onto the feet's
+   * tile instead.
+   */
+  private lightY(x: number, y: number, up: number) {
+    const m = this.level.map
+    const T = m.tileSize
+    const ty = Math.floor((y - up) / T)
+    const solid = m.occluder[ty * m.width + Math.floor(x / T)]
+    return solid ? Math.max(y - up, Math.floor(y / T) * T + 0.5) : y - up
+  }
+
   private glowLights(): (MapLight & { haze: number })[] {
     return this.sim.units
       .filter((u) => u.def.glow && !u.dead)
       .map((u) => ({
         x: u.m.x,
-        y: u.m.y - 8,
+        y: this.lightY(u.m.x, u.m.y, 8),
         radius: 40,
         color: [...u.def.glow!] as [number, number, number],
         intensity: 0.8,
@@ -2212,7 +2225,7 @@ export class Game {
       .filter((u) => u.elite && !u.dead)
       .map((u) => ({
         x: u.m.x,
-        y: u.m.y - 8,
+        y: this.lightY(u.m.x, u.m.y, 8),
         radius: 34,
         color: ELITE_COLOR[u.elite!],
         intensity: 0.9,

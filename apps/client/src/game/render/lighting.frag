@@ -46,6 +46,10 @@ vec4 tileAt(vec2 t) {
 
 // No sin(): mobile GPUs evaluate sin of large arguments coarsely, so a sin hash turns into
 // blocks that blink as time-driven inputs grow (tablet flicker). Hoskins' hash12 is stable.
+// Round occluders (rocks) are a disc inside their tile, not the whole tile.
+vec2 discAt(vec2 t) { return (t + vec2(0.5, 0.6)) * uTileSize; }
+const float DISC_R = 6.0;
+
 float hash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -79,9 +83,20 @@ float sunShadow(vec2 w) {
     vec2 t = floor(q / uTileSize);
     vec4 d = tileAt(t);
     if (d.r < 0.5) continue;
-    if (d.b < 0.5 || distance(q, (t + vec2(0.5, 0.6)) * uTileSize) < 6.0) return uSun.w;
+    if (d.b < 0.5 || distance(q, discAt(t)) < DISC_R) return uSun.w;
   }
   return 0.0;
+}
+
+bool blocks(vec2 cell, vec2 a, vec2 b) {
+  vec4 d = tileAt(cell);
+  if (d.r < 0.5) return false;
+  if (d.b < 0.5) return true;
+  // Segment a-b against the disc.
+  vec2 c = discAt(cell);
+  vec2 ab = b - a;
+  float k = clamp(dot(c - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+  return distance(a + ab * k, c) < DISC_R;
 }
 
 // Grid walk (Amanatides-Woo) between the light's tile and the pixel's tile; both end tiles are
@@ -92,6 +107,7 @@ bool reaches(vec2 a, vec2 b) {
   vec2 cell = floor(p);
   vec2 end = floor(q);
   if (cell == end) return true;
+  if (blocks(end, a, b)) return false; // a rock shades the rest of its own tile
   vec2 d = q - p;
   vec2 st = sign(d);
   vec2 tDelta = 1.0 / max(abs(d), vec2(1e-6));
@@ -102,7 +118,7 @@ bool reaches(vec2 a, vec2 b) {
     if (tMax.x < tMax.y) { tMax.x += tDelta.x; cell.x += st.x; }
     else { tMax.y += tDelta.y; cell.y += st.y; }
     if (cell == end) return true;
-    if (tileAt(cell).r > 0.5) return false;
+    if (blocks(cell, a, b)) return false;
   }
   return true;
 }
@@ -154,9 +170,9 @@ void main() {
 
   vec2 tile = floor(w / uTileSize);
   vec4 here = tileAt(tile);
-  bool ground = here.r < 0.5;
+  bool ground = here.r < 0.5 || (here.b > 0.5 && distance(w, discAt(tile)) >= DISC_R);
   vec3 haze;
-  vec3 light = lightAt(w, tile, here.r > 0.5, haze);
+  vec3 light = lightAt(w, tile, !ground, haze);
   vec2 mapPx = uMapTiles * uTileSize;
   // Pixels covered by a character/prop show the sprite, not the ground under it.
   bool onSprite = texture(uMask, screen / uMaskSize).a > 0.5;
