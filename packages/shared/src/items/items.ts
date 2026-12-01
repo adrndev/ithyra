@@ -135,9 +135,11 @@ export function generateItem(rng: Rng, opts: ItemOptions): Item {
   const count = () => rng.int(...RARITY[rarity].affixes)
 
   if (rarity === 'legendary') {
-    const options = (Object.keys(LEGENDARIES) as LegendaryId[]).filter(
-      (k) => LEGENDARIES[k].level <= ilvl,
-    )
+    const smartLeg = opts.weapons && rng.chance(0.6) // class-smart: weapons you can wield
+    const options = (Object.keys(LEGENDARIES) as LegendaryId[]).filter((k) => {
+      const w = (BASES[LEGENDARIES[k].base] as { weapon?: WeaponKind }).weapon
+      return LEGENDARIES[k].level <= ilvl && (!smartLeg || !w || opts.weapons!.includes(w))
+    })
     if (options.length) {
       const id = rng.pick(options)
       const def = LEGENDARIES[id]
@@ -155,7 +157,12 @@ export function generateItem(rng: Rng, opts: ItemOptions): Item {
   }
   if (rarity === 'set') {
     const pieces = (Object.keys(SETS) as SetId[]).flatMap((set) =>
-      Object.entries(SETS[set].pieces)
+      (
+        Object.entries(SETS[set].pieces) as [
+          string,
+          { name: string; base: BaseId; level: number },
+        ][]
+      )
         .filter(([, p]) => p.level <= ilvl)
         .map(([piece, p]) => ({ set, piece, p })),
     )

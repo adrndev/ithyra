@@ -65,3 +65,25 @@ describe('rollRarity', () => {
     expect(longest).toBeLessThan(PITY_START + 250)
   })
 })
+
+describe('Phase 10 loot', () => {
+  it('higher item levels bring tier 2-3 bases; class-smart drops favor usable weapons', () => {
+    const rng = createRng('tiers')
+    const weaponOf = (b: string) => (BASES[b as keyof typeof BASES] as { weapon?: string }).weapon
+    let high = 0
+    let usable = 0
+    let weapons = 0
+    for (let i = 0; i < 600; i++) {
+      const it = generateItem(rng, { ilvl: 26, rarity: 'rare', weapons: ['bow'] })
+      if (BASES[it.base].level >= 14) high++
+      const w = weaponOf(it.base)
+      if (w) {
+        weapons++
+        if (w === 'bow') usable++
+      }
+    }
+    expect(high).toBeGreaterThan(200)
+    // 60% of drops are class-smart: usable weapons about double from ~25% to ~50%
+    expect(usable / weapons).toBeGreaterThan(0.4)
+  })
+})
