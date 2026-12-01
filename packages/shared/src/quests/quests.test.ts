@@ -46,7 +46,7 @@ describe('quests', () => {
     for (const id of ['m1', 'm2', 'm3', 'm4', 'm5'])
       c.quests[id] = { step: 0, progress: 0, status: 'done' }
     c.level = 12
-    expect(takeQuest(c, q('a1'))).toBe(true)
+    expect(acceptQuest(c, q('a1'))).toBe(true)
     questEvent(c, QUESTS, { type: 'visit', region: 'saltglass' })
     expect(c.quests.a1!.step).toBe(0) // wrong region
     questEvent(c, QUESTS, { type: 'visit', region: 'whisperwood' })
@@ -54,7 +54,7 @@ describe('quests', () => {
     expect(c.quests.a1!.status).toBe('complete')
     c.quests.a1!.status = 'done'
     for (const id of ['a2', 'a3', 'a4']) c.quests[id] = { step: 0, progress: 0, status: 'done' }
-    takeQuest(c, q('a5'))
+    acceptQuest(c, q('a5'))
     questEvent(c, QUESTS, { type: 'depth', depth: 3, biome: 'crypt' })
     expect(c.quests.a5!.step).toBe(0) // the crypt doesn't count
     questEvent(c, QUESTS, { type: 'depth', depth: 3, biome: 'cave' })
