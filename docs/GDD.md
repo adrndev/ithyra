@@ -50,6 +50,10 @@ Each region has: 1 overworld map (hand-made, tile editor), 2–4 dungeon entranc
 
 Light/dark mechanic: Shade gets bonuses in darkness, Arcanist's spells emit light, Warden can carry a lantern shield, Ranger has flares.
 
+### 3.1b Races & appearance (planned)
+- At creation the player picks a **race** as well as a class (any combination). The race sets the base body sprite (and later a small cosmetic/stat flavor).
+- Worn **armor, helmet, boots, gloves and weapons are visible** on the character (paper-doll layers); the **helmet can be hidden** without losing its stats.
+
 ### 3.2 Attributes
 - **Primary:** Strength, Dexterity, Intelligence, Vitality, Spirit.
 - **Derived:** HP, Resource max/regen, Armor, Evasion, Crit chance/damage, Attack speed, Cast speed, Move speed, Elemental resistances (Fire/Frost/Lightning/Poison/Shadow/Holy), Life steal, Cooldown reduction, Magic find (MF), Gold find (GF), Light radius.

@@ -19,6 +19,12 @@ The user owns spritesheets and will provide them later. Until then the game runs
 - Normal maps or emissive masks included? (If not, we auto-generate approximations.)
 - License terms (redistribution in a public web build).
 
+## Layered characters (races + visible gear, planned)
+- One **base body sheet per race** (same frame size, anchor and animation set for every race).
+- **Equipment overlays** per item base (helmet, chest, legs, gloves, boots, main hand, off-hand), drawn on the same frames so they line up with every body; ideally the same overlay fits all races (or per-race variants where bodies differ, e.g. a short dwarf).
+- Draw order per direction (weapon/shield behind the body when facing up, hair under helmets); a "no helmet" look shows the race's hair.
+- Questions for the user's sheets: are they already split into body + gear layers? Which races? Do overlays share frames across races?
+
 ## Asset list needed (logical keys)
 - **Characters:** 4 classes × anim set; 6 story companions; 6 mercenary variants (palette swaps OK); NPCs (~15).
 - **Monsters:** per family 3–5 types (slimes, beasts, undead, fae, constructs, elementals, voidspawn) + bosses (larger frames, 64×64).

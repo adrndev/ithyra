@@ -132,6 +132,14 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - Deferred: class resources (rage/focus/mana/energy — cooldowns only for now), skill tree pan/zoom UI, subclass at 30, region-specific fish/nodes, real region maps in Tiled, monster/boss sprites (placeholders), waypoints/fast travel menu, rift waves per region use the biome pool.
 - **DoD:** met for content — each class has a path Mossvale (1–10) → Whisperwood (10–20) → Saltglass (20–30) with quests leading on; balance of the 1→30 curve still to be playtested.
 
+## Character appearance — races & visible gear (user request 2026-12-03)
+- [ ] Races chosen at character creation alongside the class (race list + small stat flavor in `shared/data/races.ts`; picker step before/after class; any race × any class)
+- [ ] Race-based character sprite: each race has its own base body sheet (`player.<race>.<anim>.<dir>` keys), the class no longer decides the body
+- [ ] Visible equipment (paper doll): head, chest, legs, gloves, boots, main hand, off-hand drawn as layers over the race body, per base item (and later per rarity/set look); layer order per direction (e.g. weapon behind the body facing up)
+- [ ] Helmet toggle (show/hide, character sheet + setting); hidden helmets still give their stats; other players see it too once multiplayer lands (part of the appearance snapshot)
+- Needs assets: race body sheets + equipment overlay sheets aligned to the same 32×32 frames and anim set (see `docs/ASSETS.md` "Layered characters"). Until they arrive: pxl placeholder bodies per race and simple colored overlay layers per slot to build and test the layering.
+- **DoD:** create a character as any race + class, equip a helmet, chest, boots and a weapon and see each on the sprite in all 4 directions while walking and attacking; toggle the helmet off and on.
+
 ## Phase 11 — Crafting, gathering, fishing, collections ✅
 - [x] Gathering nodes + tools; materials (pouch), professions
 - [x] Fishing minigame (water tiles, fish table by region/weather/time)
